@@ -21,12 +21,24 @@
     .art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,33,21,.8),transparent 49%);pointer-events:none}
     .brand{position:absolute;z-index:1;left:0;right:0;top:clamp(1rem,4svh,3rem);margin:0;text-align:center;color:#fff;font-size:clamp(2.4rem,12vw,4rem);font-weight:800;letter-spacing:-.08em;line-height:1}
     .copy{width:min(100%,36rem);margin:auto;padding:clamp(1.25rem,4vw,3rem)}
-    h1{margin:0;font-size:clamp(2.1rem,8vw,3.25rem);line-height:1.08;letter-spacing:-.045em;margin-bottom:.8rem}
+    h1{margin:0;font-size:clamp(2.1rem,8vw,3.25rem);line-height:1.08;letter-spacing:-.045em;margin-bottom:.45rem}
     .cta,.signin{display:flex;justify-content:center;align-items:center;min-height:3rem;border-radius:.9rem;text-align:center;font-weight:750}
     .cta{background:#1d492e;color:#fff;text-decoration:none;padding:.85rem 1rem}
     .signin{margin-top:.2rem;color:#1d492e;text-underline-offset:3px}
+    .preview-controls{display:flex;align-items:center;gap:.12rem;margin:0 0 .58rem}
+    .preview-controls[hidden]{display:none}
+    .preview-controls button{display:grid;place-items:center;width:2.75rem;height:2.75rem;border:0;border-radius:.75rem;background:transparent;color:#254d34;padding:0;cursor:pointer}
+    .preview-controls button:focus-visible{outline:2px solid #397548;outline-offset:-2px}
+    .preview-dot::after{content:"";display:block;width:.48rem;height:.48rem;border-radius:1rem;background:#8d9b8c;transition:width .22s,background .22s}
+    .preview-dot[aria-pressed="true"]::after{width:1.5rem;background:#1d492e}
+    .motion-toggle svg{width:1.12rem;height:1.12rem;fill:currentColor}
+    .motion-toggle [hidden]{display:none}
+    @keyframes brandIn{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes softLight{from{opacity:0}to{opacity:1}}
+    @media (prefers-reduced-motion:no-preference){.brand{animation:brandIn .55s ease-out both}.art::after{animation:softLight .65s ease-out both}}
+    @media (prefers-reduced-motion:reduce){.preview-dot::after{transition:none}}
     a:focus-visible{outline:3px solid #397548;outline-offset:3px}
-    @media (max-width:759px){main{grid-template-rows:clamp(13.5rem,57svh,33rem) 1fr}.art{min-height:0}.copy{padding:1rem 1.125rem}.signin{min-height:2.75rem}}
+    @media (max-width:759px){main{grid-template-rows:clamp(13.5rem,57svh,33rem) 1fr}.art{min-height:0}.copy{padding:.65rem 1.125rem}.signin{min-height:2.75rem}}
     @media (min-width:760px){main{grid-template-columns:1fr 1fr}.art{min-height:100svh}.copy{padding:3rem}.brand{top:2.5rem}.art img{object-position:50% 42%}}
   </style>
   <script defer src="./start.js"></script>
@@ -39,9 +51,59 @@
     </div>
     <section class="copy" aria-labelledby="headline">
       <h1 id="headline">Dinner, planned.</h1>
+      <div class="preview-controls" id="preview-controls" role="group" aria-label="Mealday feature preview" hidden>
+        <button class="preview-dot" type="button" aria-label="Dinner planning" aria-pressed="true"></button>
+        <button class="preview-dot" type="button" aria-label="Meal swaps" aria-pressed="false"></button>
+        <button class="preview-dot" type="button" aria-label="Grocery list" aria-pressed="false"></button>
+        <button class="motion-toggle" type="button" aria-label="Pause preview">
+          <svg data-pause viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4h3v12H6zm5 0h3v12h-3z"/></svg>
+          <svg data-play viewBox="0 0 20 20" aria-hidden="true" hidden><path d="M6 4l10 6-10 6z"/></svg>
+        </button>
+      </div>
       <a class="cta" href="https://mealday.onrender.com/">Open Mealday</a>
       <a class="signin" href="https://mealday.onrender.com/login.html">Sign in</a>
     </section>
   </main>
+  <script>
+    (() => {
+      const headline = document.getElementById('headline');
+      const controls = document.getElementById('preview-controls');
+      const dots = [...controls.querySelectorAll('.preview-dot')];
+      const toggle = controls.querySelector('.motion-toggle');
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const headlines = ['Dinner, planned.', 'Swap any meal.', 'One grocery list.'];
+      let index = 0;
+      let playing = !reduced.matches;
+      let timer;
+      let animation;
+      controls.hidden = false;
+      function schedule() {
+        clearTimeout(timer);
+        if (playing && !document.hidden) timer = setTimeout(() => show((index + 1) % headlines.length), 3300);
+      }
+      function playback(next) {
+        playing = next;
+        toggle.setAttribute('aria-label', playing ? 'Pause preview' : 'Play preview');
+        toggle.querySelector('[data-play]').toggleAttribute('hidden', playing);
+        toggle.querySelector('[data-pause]').toggleAttribute('hidden', !playing);
+        schedule();
+      }
+      function show(next) {
+        index = next;
+        headline.textContent = headlines[index];
+        dots.forEach((dot, i) => dot.setAttribute('aria-pressed', String(index === i)));
+        if (animation) animation.cancel();
+        if (!reduced.matches && headline.animate) {
+          animation = headline.animate([{ opacity:.08, transform:'translateY(6px)' }, { opacity:1, transform:'translateY(0)' }], { duration:320,easing:'ease-out' });
+        }
+        schedule();
+      }
+      dots.forEach((dot, i) => dot.addEventListener('click', () => { playback(false); show(i); }));
+      toggle.addEventListener('click', () => playback(!playing));
+      document.addEventListener('visibilitychange', schedule);
+      if (reduced.addEventListener) reduced.addEventListener('change', e => { if (e.matches) { if (animation) animation.cancel(); playback(false); } });
+      playback(playing);
+    })();
+  </script>
 </body>
 </html>
