@@ -48,7 +48,7 @@ try{
  const similar=page.locator('dialog .swap-option').filter({hasText:'Spiced paneer rice'});
  assert.match(await similar.innerText(),/No change in estimated grocery spend/);
  const light=page.locator('dialog .swap-option').filter({hasText:'Lighter paneer rice'});
- assert.match(await light.innerText(),/Save AED 9\.00/);
+ assert.match(await light.innerText(),/Estimated saving AED 9\.00/);
  await page.getByRole('searchbox',{name:'Search meals'}).fill('lighter');
  assert.equal(await similar.isVisible(),false);
  await light.getByRole('button',{name:/^Choose Lighter paneer rice/}).click();
