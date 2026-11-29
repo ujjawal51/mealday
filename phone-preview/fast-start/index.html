@@ -24,11 +24,7 @@
     .spark{position:absolute;width:.16em;height:.16em;border-radius:.027em;background:#c5e868;transform:rotate(45deg);top:.21em;right:.025em}
     .spark::after{content:"";position:absolute;width:.08em;height:.08em;border-radius:50%;background:#c5e868;right:-.08em;top:.22em}
     .copy{width:min(100%,36rem);margin:auto;padding:clamp(1.25rem,4vw,3rem);text-align:center}
-    .cta,.signin{display:flex;justify-content:center;align-items:center;min-height:3rem;border-radius:1.15rem;text-align:center;font-weight:750}
-    .cta{position:relative;background:#145335;color:#fff;text-decoration:none;padding:.73rem 2.75rem;box-shadow:0 .3rem .9rem #164d2b26}
-    .cta svg{position:absolute;right:1.1rem;width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:2}
-    .cta:active{background:#103e29}
-    .signin{margin-top:.18rem;color:#214e37;text-underline-offset:3px}
+    .signin{display:flex;justify-content:center;align-items:center;min-height:3rem;text-align:center;font-weight:750;margin-top:.18rem;color:#214e37;text-underline-offset:3px}
     @keyframes brandIn{from{opacity:.15;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0)}}
     @keyframes sparkIn{0%{opacity:0;scale:.3}58%{opacity:1;scale:1.35}100%{scale:1}}
     @keyframes softLight{from{opacity:0}to{opacity:1}}
@@ -43,6 +39,7 @@
     @media (min-width:760px){main{grid-template-columns:1fr 1fr;align-items:center}.art{align-self:center}.copy{padding:3rem}}
   </style>
   <script defer src="./start.js"></script>
+  <noscript><meta http-equiv="refresh" content="5;url=https://mealday.onrender.com/"></noscript>
 </head>
 <body>
   <main>
@@ -51,9 +48,11 @@
     </div>
     <section class="copy" aria-labelledby="headline">
       <h1 class="brand" id="headline"><span class="brand-mark">mealday<span class="spark" aria-hidden="true"></span></span></h1>
-      <a class="cta" href="https://mealday.onrender.com/">Open Mealday <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M8.5 3.5 13 8l-4.5 4.5"/></svg></a>
       <a class="signin" href="https://mealday.onrender.com/login.html">Sign in</a>
     </section>
   </main>
+  <script>
+    window.setTimeout(() => window.location.replace('https://mealday.onrender.com/'), 5000);
+  </script>
 </body>
 </html>
