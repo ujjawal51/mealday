@@ -222,7 +222,7 @@ function recommendationSummary(result){
   return '<p class="plan-personalisation">Suggestions use your '+esc(factors.join(', '))+'.'+(info.recentRemaining?' Some recent meals remain after balancing your ratings and current limits.':'')+(info.lowRatedRemaining?' Some lower-rated meals remain to fit your current limits.':'')+'</p>';
 }
 function swapCostText(cents){
-  return cents>0?'Save AED '+priceMoney(cents/100):cents<0?'Costs AED '+priceMoney(-cents/100)+' more':'No change in estimated grocery spend';
+  return cents>0?'Estimated saving AED '+priceMoney(cents/100):cents<0?'Costs AED '+priceMoney(-cents/100)+' more':'No change in estimated grocery spend';
 }
 function leftoverRows(){return carryoverRows(state.result?.items||[],state.carryoverCandidates||[]);}
 function reviewLeftovers(){
