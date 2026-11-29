@@ -19,106 +19,44 @@
     .art{position:relative;isolation:isolate;min-height:clamp(15rem,54svh,33rem);overflow:hidden;background:#076a36}
     .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 44%}
     .art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#065e32 0%,transparent 30%,transparent 91%,#fcfaf2 100%);pointer-events:none}
-    .brand{position:absolute;z-index:1;left:0;right:0;top:clamp(1rem,4svh,3rem);margin:0;text-align:center;color:white;font-size:clamp(2.5rem,12vw,4.45rem);font-weight:850;letter-spacing:-.075em;line-height:1}
+    .brand{margin:0 0 .65rem;text-align:center;color:#145335;font-size:clamp(2.65rem,12vw,4.45rem);font-weight:850;letter-spacing:-.075em;line-height:1}
     .brand-mark{display:inline-block;position:relative;padding-inline:.31em}
     .spark{position:absolute;width:.16em;height:.16em;border-radius:.027em;background:#c5e868;transform:rotate(45deg);top:.21em;right:.025em}
     .spark::after{content:"";position:absolute;width:.08em;height:.08em;border-radius:50%;background:#c5e868;right:-.08em;top:.22em}
     .copy{width:min(100%,36rem);margin:auto;padding:clamp(1.25rem,4vw,3rem);text-align:center}
-    h1{margin:0;font-size:clamp(1.95rem,8.1vw,3.55rem);line-height:1.1;letter-spacing:-.045em}
     .cta,.signin{display:flex;justify-content:center;align-items:center;min-height:3rem;border-radius:1.15rem;text-align:center;font-weight:750}
     .cta{position:relative;background:#145335;color:#fff;text-decoration:none;padding:.73rem 2.75rem;box-shadow:0 .3rem .9rem #164d2b26}
     .cta svg{position:absolute;right:1.1rem;width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:2}
     .cta:active{background:#103e29}
     .signin{margin-top:.18rem;color:#214e37;text-underline-offset:3px}
-    .preview-controls{display:flex;align-items:center;justify-content:center;gap:.12rem;margin:0 0 .22rem}
-    .preview-controls[hidden]{display:none}
-    .preview-controls button{display:grid;place-items:center;width:2.75rem;height:2.75rem;border:0;border-radius:.75rem;background:transparent;color:#254d34;padding:0;cursor:pointer}
-    .preview-controls button:focus-visible{outline:2px solid #397548;outline-offset:-2px}
-    .preview-dot::after{content:"";display:block;width:.48rem;height:.48rem;border-radius:1rem;background:#8d9b8c;transition:width .22s,background .22s}
-    .preview-dot[aria-pressed="true"]::after{width:1.5rem;background:#1d492e}
-    .motion-toggle svg{width:1.12rem;height:1.12rem;fill:currentColor}
-    .motion-toggle [hidden]{display:none}
     @keyframes brandIn{from{opacity:.15;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0)}}
     @keyframes sparkIn{0%{opacity:0;scale:.3}58%{opacity:1;scale:1.35}100%{scale:1}}
     @keyframes softLight{from{opacity:0}to{opacity:1}}
     @media (prefers-reduced-motion:no-preference){.brand-mark{animation:brandIn .68s cubic-bezier(.2,.7,.25,1) both}.spark{animation:sparkIn .65s .27s ease-out both}.art::after{animation:softLight .65s ease-out both}}
-    @media (prefers-reduced-motion:reduce){.preview-dot::after{transition:none}}
     a:focus-visible{outline:3px solid #397548;outline-offset:3px}
     @media (max-width:759px){
       main{grid-template-rows:clamp(13.5rem,65svh,33rem) 1fr}
       .art{min-height:0;--brand-space:clamp(3.5rem,10svh,5.4rem)}
       .art img{top:var(--brand-space);height:calc(100% - var(--brand-space));object-position:50% 54%}
       .art::after{background:linear-gradient(180deg,#076a36 0%,#076a36 12%,transparent 28%,transparent 94%,#fcfaf2 100%)}
-      .brand{top:clamp(.8rem,3svh,1.8rem)}
       .copy{max-width:26rem;margin:0 auto;padding:.42rem 1.125rem .3rem}
       .signin{min-height:2.75rem}
     }
-    @media (max-width:759px) and (max-height:575px){main{grid-template-rows:clamp(12rem,59svh,22rem) 1fr}.art{--brand-space:2.75rem}.brand{font-size:2.2rem;top:.5rem}}
-    @media (min-width:760px){main{grid-template-columns:1fr 1fr}.art{min-height:100svh}.copy{padding:3rem}.brand{top:2.5rem}.art img{object-position:50% 42%}}
+    @media (max-width:759px) and (max-height:575px){main{grid-template-rows:clamp(12rem,59svh,22rem) 1fr}.art{--brand-space:2.75rem}.brand{font-size:2.55rem}}
+    @media (min-width:760px){main{grid-template-columns:1fr 1fr}.art{min-height:100svh}.copy{padding:3rem}.art img{object-position:50% 42%}}
   </style>
   <script defer src="./start.js"></script>
 </head>
 <body>
   <main>
     <div class="art">
-      <p class="brand"><span class="brand-mark">mealday<span class="spark" aria-hidden="true"></span></span></p>
       <img src="./chef.webp" alt="" width="880" height="1010" fetchpriority="high">
     </div>
     <section class="copy" aria-labelledby="headline">
-      <h1 id="headline">Dinner, planned.</h1>
-      <div class="preview-controls" id="preview-controls" role="group" aria-label="Mealday feature preview" hidden>
-        <button class="preview-dot" type="button" aria-label="Dinner planning" aria-pressed="true"></button>
-        <button class="preview-dot" type="button" aria-label="Meal swaps" aria-pressed="false"></button>
-        <button class="preview-dot" type="button" aria-label="Grocery list" aria-pressed="false"></button>
-        <button class="motion-toggle" type="button" aria-label="Pause preview">
-          <svg data-pause viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4h3v12H6zm5 0h3v12h-3z"/></svg>
-          <svg data-play viewBox="0 0 20 20" aria-hidden="true" hidden><path d="M6 4l10 6-10 6z"/></svg>
-        </button>
-      </div>
+      <h1 class="brand" id="headline"><span class="brand-mark">mealday<span class="spark" aria-hidden="true"></span></span></h1>
       <a class="cta" href="https://mealday.onrender.com/">Open Mealday <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M8.5 3.5 13 8l-4.5 4.5"/></svg></a>
       <a class="signin" href="https://mealday.onrender.com/login.html">Sign in</a>
     </section>
   </main>
-  <script>
-    (() => {
-      const headline = document.getElementById('headline');
-      const controls = document.getElementById('preview-controls');
-      const dots = [...controls.querySelectorAll('.preview-dot')];
-      const toggle = controls.querySelector('.motion-toggle');
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-      const headlines = ['Dinner, planned.', 'Swap any meal.', 'One grocery list.'];
-      let index = 0;
-      let playing = !reduced.matches;
-      let timer;
-      let animation;
-      controls.hidden = false;
-      function schedule() {
-        clearTimeout(timer);
-        if (playing && !document.hidden) timer = setTimeout(() => show((index + 1) % headlines.length), 3300);
-      }
-      function playback(next) {
-        playing = next;
-        toggle.setAttribute('aria-label', playing ? 'Pause preview' : 'Play preview');
-        toggle.querySelector('[data-play]').toggleAttribute('hidden', playing);
-        toggle.querySelector('[data-pause]').toggleAttribute('hidden', !playing);
-        schedule();
-      }
-      function show(next) {
-        index = next;
-        headline.textContent = headlines[index];
-        dots.forEach((dot, i) => dot.setAttribute('aria-pressed', String(index === i)));
-        if (animation) animation.cancel();
-        if (!reduced.matches && headline.animate) {
-          animation = headline.animate([{ opacity:.08, transform:'translateY(6px)' }, { opacity:1, transform:'translateY(0)' }], { duration:320,easing:'ease-out' });
-        }
-        schedule();
-      }
-      dots.forEach((dot, i) => dot.addEventListener('click', () => { playback(false); show(i); }));
-      toggle.addEventListener('click', () => playback(!playing));
-      document.addEventListener('visibilitychange', schedule);
-      if (reduced.addEventListener) reduced.addEventListener('change', e => { if (e.matches) { if (animation) animation.cancel(); playback(false); } });
-      playback(playing);
-    })();
-  </script>
 </body>
 </html>
