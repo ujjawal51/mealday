@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173725">
+  <meta name="color-scheme" content="light">
+  <title>Mealday | Weekly meal planner for UAE homes</title>
+  <meta name="description" content="Plan a week of home-cooked meals for your household and get one grocery list with an estimated budget in AED.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Mealday | Plan your week of dinners">
+  <meta property="og:description" content="Plan meals, swap dishes and get one grocery list for your UAE household.">
+  <link rel="preconnect" href="https://mealday.onrender.com">
+  <style>
+    @font-face{font-family:Exo;src:url('./exo-2-latin.woff2') format('woff2');font-weight:100 900;font-display:swap}
+    *,*::before,*::after{box-sizing:border-box}
+    body{margin:0;background:#f6f5ec;color:#1f2d21;font-family:Exo,system-ui,sans-serif}
+    main{display:grid;min-height:100svh;min-height:100dvh}
+    .art{position:relative;isolation:isolate;min-height:clamp(15rem,54svh,33rem);overflow:hidden;background:#173725}
+    .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 44%}
+    .art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,33,21,.8),transparent 49%);pointer-events:none}
+    .brand{position:absolute;z-index:1;left:0;right:0;top:clamp(1rem,4svh,3rem);margin:0;text-align:center;color:#fff;font-size:clamp(2.4rem,12vw,4rem);font-weight:800;letter-spacing:-.08em;line-height:1}
+    .copy{width:min(100%,36rem);margin:auto;padding:clamp(1.25rem,4vw,3rem)}
+    .eyebrow{margin:0 0 .55rem;color:#385a41;font-size:.82rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+    h1{margin:0;font-size:clamp(2.1rem,8vw,3.25rem);line-height:1.08;letter-spacing:-.045em}
+    .intro{margin:.8rem 0 1.2rem;line-height:1.55;color:#344b39}
+    .cta,.signin{display:flex;justify-content:center;align-items:center;min-height:3rem;border-radius:.9rem;text-align:center;font-weight:750}
+    .cta{background:#1d492e;color:#fff;text-decoration:none;padding:.85rem 1rem}
+    .signin{margin-top:.2rem;color:#1d492e;text-underline-offset:3px}
+    .hint{margin:.1rem 0 0;color:#495c4a;text-align:center;font-size:.85rem;line-height:1.4}
+    a:focus-visible{outline:3px solid #397548;outline-offset:3px}
+    @media (min-width:760px){main{grid-template-columns:1fr 1fr}.art{min-height:100svh}.copy{padding:3rem}.brand{top:2.5rem}.art img{object-position:50% 42%}}
+  </style>
+  <script defer src="./start.js"></script>
+</head>
+<body>
+  <main>
+    <div class="art">
+      <p class="brand">mealday</p>
+      <img src="./chef.webp" alt="" width="880" height="1010" fetchpriority="high">
+    </div>
+    <section class="copy" aria-labelledby="headline">
+      <p class="eyebrow">Weekly meal planner · UAE</p>
+      <h1 id="headline">Your week of dinners, planned.</h1>
+      <p class="intro">Choose your household size, dishes and budget. Swap meals and get one grocery list that accounts for what you already have.</p>
+      <a class="cta" href="https://mealday.onrender.com/">Open Mealday</a>
+      <a class="signin" href="https://mealday.onrender.com/login.html">Sign in to Mealday</a>
+      <p class="hint">Your existing account and saved plans stay in the Mealday app. The app may take a moment to start.</p>
+    </section>
+  </main>
+</body>
+</html>
