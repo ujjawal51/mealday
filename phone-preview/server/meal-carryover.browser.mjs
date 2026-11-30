@@ -40,7 +40,12 @@ try{
  assert.match(await paneerRow.locator('.basket-quantities').textContent(),/Recipe 350 · At home 20 · Needed 330 g/);
  await page.getByText('Using 1 ingredient you already have',{exact:true}).click();
  assert.match(await page.locator('.pantry-used').innerText(),/20 g from home\s+330 g still needed/);
+ await paneerRow.getByRole('checkbox').check();
  await page.getByRole('button',{name:'Back to my week'}).click();
+ await page.getByText('Plan locked',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Rebuild plan',exact:true}).click();
+ await page.getByRole('alert').filter({hasText:/Your plan is locked/}).waitFor();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')).result.plan[0].recipeId),'rich');
  await page.setViewportSize({width:320,height:750});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.getByRole('button',{name:'Swap Monday dinner',exact:true}).click();
@@ -53,6 +58,15 @@ try{
  assert.equal(await similar.isVisible(),false);
  await light.getByRole('button',{name:/^Choose Lighter paneer rice/}).click();
  const report=page.getByRole('dialog');
+ await report.getByText('Review meal swap',{exact:true}).waitFor();
+ assert.match(await report.innerText(),/Paneer · 1 bought pack beyond the new list/);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')).result.plan[0].recipeId),'rich');
+ await report.getByRole('button',{name:'Confirm swap',exact:true}).click();
+ await report.getByRole('button',{name:'Undo swap',exact:true}).click();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')).result.plan[0].recipeId),'rich');
+ await page.getByRole('button',{name:'Swap Monday dinner',exact:true}).click();
+ await page.getByRole('button',{name:/^Choose Lighter paneer rice/}).click();
+ await report.getByRole('button',{name:'Confirm swap',exact:true}).click();
  await report.getByText('Swap updated',{exact:true}).waitFor();
  assert.match(await report.innerText(),/Paneer · 2 → 1 planned packs/);
  assert.match(await report.innerText(),/Estimated change for the whole grocery list/);

@@ -109,9 +109,13 @@ function source(url?:string) {
   try { const parsed = new URL(url||''); return parsed.protocol==='https:' && !parsed.username && !parsed.password ? parsed.href : undefined; }
   catch { return undefined; }
 }
+function recipeDetail(r:Recipe){
+  return {...summary(r),ingredientCost:ingredientCost(r),items:r.items.map(([id,amount])=>({id,name:stock[id].name,unit:stock[id].unit,amount})),
+    nutrition:recipeNutrition(r),steps:r.steps,appliances:r.appliances,source:source(r.sourceUrl),sourceName:r.sourceName||r.authorship,licence:r.licence};
+}
 function planResult(plan:Slot[],p:Profile,kitchen:Record<string,number>) {
   assertPlanPreferences(plan,p);
-  return {plan,meals:plan.map(s=>{
+  return {plan,recipes:Object.fromEntries(plan.map(({recipeId})=>[recipeId,recipeDetail(catalog.get(recipeId)!)])),meals:plan.map(s=>{
     const recipe=catalog.get(s.recipeId)!;
     return {...summary(recipe),ingredientCost:ingredientCost(recipe),day:s.day,meal:s.meal,matchedStyles:(p.preferredStyles||[]).filter(style=>styleCache.get(recipe.id)?.includes(style))};
   }),
@@ -167,8 +171,7 @@ export async function api(request:Request,url:URL) {
     if (path.startsWith('/api/recipe/') && method==='GET') {
       const r=catalog.get(path.slice('/api/recipe/'.length));
       if (!r) return json({error:'Recipe not found.'},404);
-      return json({...summary(r),ingredientCost:ingredientCost(r),items:r.items.map(([id,amount])=>({id,name:stock[id].name,unit:stock[id].unit,amount})),
-        nutrition:recipeNutrition(r),steps:r.steps,appliances:r.appliances,source:source(r.sourceUrl),sourceName:r.sourceName||r.authorship,licence:r.licence});
+      return json(recipeDetail(r));
     }
     if (['/api/plan','/api/quote','/api/swaps','/api/swap'].includes(path) && method==='POST') {
       const body=await readBody(request),p=profile(body.profile),kitchen=pantry(body.pantry);

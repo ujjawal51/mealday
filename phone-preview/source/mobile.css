@@ -1078,3 +1078,12 @@ body[data-view=welcome] .mealday-home{background:#f6f6f6;--setup-bg:#f6f6f6}
 body[data-view=welcome] .home-previews .wizard-footer{background:#f6f6f6}
 @media (max-width:350px){.home-sparkles{right:-22px}}
 @media (max-height:660px) and (orientation:portrait){.home-hero-art{height:clamp(235px,55svh,370px);object-fit:contain;background:linear-gradient(#086727 82%,#f6f6f6 97%)}.home-wordmark{margin-top:17px}}
+
+.plan-protection{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:12px;border:1px solid #dce7ce;border-radius:12px;background:#f2f7e9;color:#28432c}
+.plan-protection p{margin:3px 0 0;font-size:13px;line-height:1.4}
+.plan-protection .button{flex:none;min-height:44px}
+.recipe-servings{display:grid;grid-template-columns:1fr 80px;align-items:center;gap:6px 12px;margin:15px 0;padding:12px;border:1px solid #dce7ce;border-radius:12px;background:#f2f7e9}
+.recipe-servings .control{margin:0;min-width:0}
+.recipe-servings small{grid-column:1/-1;color:#495841}
+.shopping-budget-line{margin:8px 0 4px;color:#44543d}
+.home-first-plan{margin:8px auto;max-width:340px;padding:0 12px;text-align:center;font-size:14px;color:#365240}
