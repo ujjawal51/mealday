@@ -35,6 +35,13 @@ try{
  for(const width of [320,390,768]){
   await page.setViewportSize({width,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  const layout=await board.evaluate(el=>{
+   const picture=el.querySelector('.visual-dish').getBoundingClientRect();
+   const [above,below]=[...el.querySelectorAll('.visual-ingredient-list')].map(list=>list.getBoundingClientRect());
+   return {width:picture.width/ el.getBoundingClientRect().width,above:above.bottom<=picture.top,below:below.top>=picture.bottom,
+    labelSize:parseFloat(getComputedStyle(el.querySelector('.visual-ingredient-list strong')).fontSize)};
+  });
+  assert(layout.width>.8&&layout.above&&layout.below&&layout.labelSize>=13);
  }
  await page.setViewportSize({width:390,height:844});
  await page.getByLabel('Recipe servings').fill('1');
