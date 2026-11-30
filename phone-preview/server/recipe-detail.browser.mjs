@@ -22,26 +22,30 @@ try{
  const inside=page.getByRole('button',{name:'What’s inside',exact:true});
  await inside.click();
  const board=page.locator('.recipe-ingredient-board');
- const callouts=board.locator('.visual-ingredient-list li');
+ const callouts=board.locator('.poster-note');
  assert.equal(await inside.getAttribute('aria-pressed'),'true');
  assert.equal(await board.locator('.visual-dish>img').getAttribute('src'),image);
- assert(await callouts.count()>0&&await callouts.count()<=6);
+ assert(await callouts.count()>0&&await callouts.count()<=5);
  const original=await callouts.first().locator('small').innerText();
  await page.getByLabel('Recipe servings').fill('2');
  await page.getByLabel('Recipe servings').press('Tab');
- await board.getByText('Main ingredients · 2 servings',{exact:true}).waitFor();
+ await board.getByText('2 servings',{exact:true}).waitFor();
  const scaled=await callouts.first().locator('small').innerText();
  assert.equal(Number.parseFloat(scaled),2*Number.parseFloat(original));
  for(const width of [320,390,768]){
   await page.setViewportSize({width,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.waitForFunction(()=>document.querySelectorAll('.poster-wires path').length===document.querySelectorAll('.poster-note').length);
   const layout=await board.evaluate(el=>{
-   const picture=el.querySelector('.visual-dish').getBoundingClientRect();
-   const [above,below]=[...el.querySelectorAll('.visual-ingredient-list')].map(list=>list.getBoundingClientRect());
-   return {width:picture.width/ el.getBoundingClientRect().width,above:above.bottom<=picture.top,below:below.top>=picture.bottom,
-    labelSize:parseFloat(getComputedStyle(el.querySelector('.visual-ingredient-list strong')).fontSize)};
+   const scene=el.querySelector('.poster-scene').getBoundingClientRect();
+   const dish=el.querySelector('.visual-dish').getBoundingClientRect();
+   const frames=[...el.querySelectorAll('.poster-frame')];
+   const pins=[...el.querySelectorAll('.poster-wires rect')].map(pin=>pin.getBoundingClientRect());
+   return {width:dish.width/scene.width,photos:frames.length,notes:el.querySelectorAll('.poster-note').length,
+    pinsOnMeal:pins.every(pin=>pin.left>dish.left&&pin.right<dish.right&&pin.top>dish.top&&pin.bottom<dish.bottom),
+    labelSize:parseFloat(getComputedStyle(el.querySelector('.poster-note strong')).fontSize)};
   });
-  assert(layout.width>.8&&layout.above&&layout.below&&layout.labelSize>=13);
+  assert(layout.width>.8&&layout.pinsOnMeal&&layout.photos===layout.notes&&layout.labelSize>=12);
  }
  await page.setViewportSize({width:390,height:844});
  await page.getByLabel('Recipe servings').fill('1');
@@ -68,5 +72,13 @@ try{
  assert.equal(await page.locator('#recipe-note').inputValue(),'Add lemon next time.');
  assert.equal(await page.getByRole('button',{name:'Remove saved recipe',exact:true}).count(),1);
  console.log('Recipe detail passed: photo, macro cards, servings, save, rating, cooked/undo, notes persistence, ingredient/instruction tabs, guided cooking, back navigation and responsive widths.');
+ const linked=await context.newPage();
+ await linked.goto(origin+'/#ingredients/draft-dal-tadka');
+ const dal=linked.locator('recipe-ingredient-poster');
+ await dal.locator('.dish-cutout img').evaluate(image=>image.decode());
+ assert.equal(await dal.locator('.poster-frame').count(),5);
+ assert.match(await dal.locator('.poster-note').first().innerText(),/red lentils/i);
+ await linked.getByRole('button',{name:'Dish photo',exact:true}).click();
+ assert.equal(await linked.locator('.recipe-cover>img').getAttribute('src'),'/recipes/draft-dal-tadka.webp');
  await context.close();
 }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
