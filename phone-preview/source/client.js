@@ -73,12 +73,12 @@ try{storedCookingHistory=JSON.parse(localStorage.getItem(COOKING_HISTORY_KEY)||'
 let cookingHistory=loadHistory(storedCookingHistory,state.cooked,[...(state.result?.meals||[]),...(state.favorites||[])]);
 let options=null, view=state.result?'week':'welcome', day=state.profile.days[0], busy=false, error='', toastTimer, requestId=0, recipeSequence=0;
 let library={recent:[],respectPreferences:true,q:'',cuisine:'',diet:'',saved:false,rows:[],count:0,next:null,loading:false,error:''};
-let libraryDelay, placementPreview=null, carryoverPlan=null, carryoverFormRows=[], swapIndex=null,shoppingFilter='all',shoppingPricesOpen=false;
-let detail=null, detailTab='ingredients', guidedStep=null, recipeOrigin='week', recipeScroll=0, recipeSequenceId=0;
+let libraryDelay, swapPreview=null, swapUndo=null, placementPreview=null, carryoverPlan=null, carryoverFormRows=[], swapIndex=null,shoppingFilter='all',shoppingPricesOpen=false;
+let detail=null, recipeServings=null, detailTab='ingredients', guidedStep=null, recipeOrigin='week', recipeScroll=0, recipeSequenceId=0;
 const cookingTimer=createCookingTimer({onTick:updateTimerDisplay,onComplete:()=>notify('Your 5-minute timer finished.')});
 let cloudApplying=false,deletingAccount=false;
 const cloudBackup=createCloudBackup({snapshot:()=>({state:structuredClone(state),history:structuredClone(cookingHistory)}),apply:data=>{
-  cloudApplying=true;state=data.state;cookingHistory=loadHistory(data.history);persist();persistHistory();cloudApplying=false;detail=null;guidedStep=null;library.rows=[];library.count=0;
+  cloudApplying=true;swapUndo=null;state=data.state;cookingHistory=loadHistory(data.history);persist();persistHistory();cloudApplying=false;detail=null;guidedStep=null;library.rows=[];library.count=0;
   if(view!=='calories')setView(state.result?'week':'welcome',false);
 },changed:()=>{if(['settings','account'].includes(view))render();if(view==='calories')calorieTracker?.syncAccount();}});
 let calorieTracker=null;
@@ -195,7 +195,7 @@ function week(){
     '<section class="plan-overview" aria-label="Weekly budget and groceries"><div class="overview-card"><span>Grocery estimate</span><div class="overview-cost"><strong>AED '+money(result?.total||0)+'</strong><small> / '+money(p.budget)+'</small></div><progress max="'+p.budget+'" value="'+Math.min(result?.total||0,p.budget)+'" aria-label="Estimated grocery cost against budget"></progress><small class="estimate-disclaimer">Catalogue estimate · delivery not included</small></div>'+
     '<button class="overview-card grocery-link" type="button" data-action="go-shopping"><span>Tap to view</span><strong>Grocery list</strong><small>'+bought+'/'+total+' items bought</small><progress max="'+Math.max(total,1)+'" value="'+bought+'" aria-label="Grocery shopping progress"></progress></button></section>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>':'')+
-    '<section class="meal-list" aria-label="Planned meals">'+(rows||'<div class="empty">Generate your first plan.</div>')+'</section>'+
+    planProtection()+ '<section class="meal-list" aria-label="Planned meals">'+(rows||'<div class="empty">Generate your first plan.</div>')+'</section>'+
     '<div class="week-bottom">'+button(busy?'Planning…':'Rebuild plan','generate','green wide','refresh',busy?'disabled':'')+button('','go-plan','ghost icon-only','settings','aria-label="Plan preferences"')+'</div>'+
     '<div class="week-extras">'+pantryUsedSummary(result)+recommendationSummary(result)+(rows?button('Share plan','share-plan','week-share-link','share'):'')+'</div>';
 }
@@ -205,6 +205,26 @@ function dayPlan(){
   '<header class="day-heading"><h1 tabindex="-1">'+esc(DAYS[day])+' · Meal plan</h1>'+button('Share plan','share-plan','week-share','share',!meals.length?'disabled':'')+'</header>'+
   (meals.length?meals.map(({meal,index})=>'<article class="day-meal surface-card"><button class="meal-open" type="button" data-action="recipe" data-id="'+esc(meal.id)+'"><img src="'+photo(meal)+'" alt=""><span><small>'+esc(cap(meal.meal))+'</small><strong>'+esc(recipeLabel(meal.id,meal.name))+'</strong><span class="meta">'+icon('time')+esc(meal.minutes)+' min · '+state.profile.people+' servings</span></span></button>'+mealComponents(meal)+'<div class="day-actions">'+button('View recipe','recipe','ghost small','','data-id="'+esc(meal.id)+'"')+button('Swap '+cap(meal.meal),'swaps','ghost small','swap','data-index="'+index+'" aria-label="Swap '+esc(DAYS[day]+' '+meal.meal)+'"')+'</div></article>').join(''):'<p class="empty">No meals are planned for this day.</p>')+
   button('Grocery list','go-shopping','green wide','shopping')+'</div>';
+}
+function isPlanLocked(){
+ return state.planLocked??shoppingItems().some(item=>state.checked.includes(item.key));
+}
+function planProtection(){
+ if(!state.result?.plan?.length)return '';
+ const locked=isPlanLocked();
+ return '<section class="surface-card plan-protection"><div><strong>'+(locked?'Plan locked':'Keep this week’s plan')+'</strong><p>'+
+  (locked?'Rebuilding is paused. Review and confirm any individual meal swap.':'Lock your plan when you’re ready to shop.')+'</p></div>'+
+  button(locked?'Unlock plan':'Lock plan','toggle-plan-lock','ghost small','','aria-pressed="'+locked+'" '+(busy?'disabled':''))+'</section>';
+}
+function confirmRecipeVersions(previous,next){
+ for(const [id,old] of Object.entries(previous?.recipes||{})){
+  const latest=next.recipes?.[id];
+  if(!latest)continue;
+  for(const field of ['items','steps','appliances','name']){
+   if(JSON.stringify(old[field])!==JSON.stringify(latest[field]))throw Error('A saved recipe has changed in the catalogue. Your current plan is safe. Rebuild your plan to use the new recipe.');
+  }
+  next.recipes[id]=old;
+ }
 }
 function pantryUsedSummary(result){
  const rows=(result?.items||[]).filter(i=>i.have>0&&i.required>0);
@@ -235,11 +255,30 @@ function reviewLeftovers(){
    '<p id="form-error" role="alert" hidden></p><button class="button green wide" type="submit">Confirm and plan next week</button></form>');
 }
 function showSwapImpact(impact){
-  const changed=impact.rows.map(row=>'<li><strong>'+esc(row.name)+'</strong> · '+row.fromPacks+' → '+row.toPacks+' planned packs<br><small>Expected remaining: '+quantity(row.beforeLeft)+' → '+quantity(row.afterLeft)+' '+esc(row.unit)+'</small></li>').join('');
+  const changed=swapChangeRows(impact);
   openDialog('Swap updated','Estimated change for the whole grocery list.',
-   '<div class="carryover-card"><strong>'+esc(swapCostText(impact.savedCents))+'</strong><p>Estimated weekly groceries: AED '+priceMoney(impact.beforeCents/100)+' → AED '+priceMoney(impact.afterCents/100)+'. This does not include delivery or groceries you already paid for.</p>'+
-   (changed?'<h3>Pack and leftover changes</h3><ul class="swap-impact-list">'+changed+'</ul>':'')+
-   '</div>'+button('View updated grocery list','placement-groceries','green wide','shopping'));
+   '<div class="carryover-card">'+swapEstimate(impact)+changed+'</div>'+button('View updated grocery list','placement-groceries','green wide','shopping')+button('Undo swap','undo-swap','ghost wide'));
+}
+function swapChangeRows(impact){
+  const changed=impact.rows.map(row=>'<li><strong>'+esc(row.name)+'</strong> · '+row.fromPacks+' → '+row.toPacks+' planned packs<br><small>Expected remaining: '+quantity(row.beforeLeft)+' → '+quantity(row.afterLeft)+' '+esc(row.unit)+'</small></li>').join('');
+  return changed?'<h3>Pack and leftover changes</h3><ul class="swap-impact-list">'+changed+'</ul>':'<p>The planned grocery packs and ingredient amounts stay the same.</p>';
+}
+function swapEstimate(impact){
+ return '<strong>'+esc(swapCostText(impact.savedCents))+'</strong><p>Estimated weekly groceries: AED '+priceMoney(impact.beforeCents/100)+' → AED '+priceMoney(impact.afterCents/100)+'. Based on catalogue packs. Delivery and amounts already paid are excluded.</p>';
+}
+function boughtSwapNote(previous,result){
+ const before=new Map(previous.items.map(item=>[item.key,item]));
+ const after=new Map(result.items.map(item=>[item.key,item]));
+ const changed=state.checked.flatMap(key=>{
+  const bought=before.get(key),next=after.get(key);
+  if(!bought)return [];
+  const samePack=next?.pack===bought.pack;
+  if(samePack&&next.packs===bought.packs)return [];
+  if(samePack&&next.packs>bought.packs)return ['<li>'+esc(bought.name)+' · '+(next.packs-bought.packs)+' more '+(next.packs-bought.packs===1?'pack':'packs')+' needed</li>'];
+  if(!next||samePack)return ['<li>'+esc(bought.name)+' · '+(bought.packs-(next?.packs||0))+' bought '+(bought.packs-(next?.packs||0)===1?'pack':'packs')+' beyond the new list</li>'];
+  return ['<li>'+esc(bought.name)+' · pack size changed. Check what you already bought.</li>'];
+ });
+ return changed.length?'<h3>Items marked bought</h3><ul class="swap-impact-list">'+changed.join('')+'</ul>':'';
 }
 function keepChecked(previous,next,checked){
   const before=new Map((previous?.items||[]).map(item=>[item.key,item]));
@@ -247,6 +286,11 @@ function keepChecked(previous,next,checked){
 }
 async function generate(profile=state.profile,rollover=null){
   if(busy)return;
+  if(isPlanLocked()&&!rollover){
+    error='Your plan is locked. Unlock it from My week before rebuilding.';
+    notify(error);if(!dialog.open)render();return;
+  }
+  const previous=state;
   const attempt=++requestId;
   busy=true;error='';
   if(!dialog.open)render();
@@ -255,13 +299,15 @@ async function generate(profile=state.profile,rollover=null){
     const onboarding=['quick-start','setup','account'].includes(view);
     if(onboarding)await new Promise(resolve=>setTimeout(resolve,40));
     const result=await request('/api/plan',{profile,pantry:rollover?.pantry??state.pantry,seed});
-    if(attempt!==requestId)return;
+    if(attempt!==requestId||state!==previous)return;
     if(rollover&&state.result!==rollover.plan)throw Error('Your plan changed. Reopen the pantry update to try again.');
     if(onboarding&&['setup','account'].includes(view)){
       screen.innerHTML=renderGeneration(true);
       await new Promise(resolve=>setTimeout(resolve,720));
     }
-    state={...state,...(rollover?{pantry:rollover.pantry,carryoverCandidates:[]}:{}),profile,result,seed,checked:[],suggestionsReset:false,planHistory:rememberPlan(result)};
+    if(attempt!==requestId||state!==previous)return;
+    swapUndo=null;
+    state={...state,planLocked:false,...(rollover?{pantry:rollover.pantry,carryoverCandidates:[]}:{}),profile,result,seed,checked:[],suggestionsReset:false,planHistory:rememberPlan(result)};
     day=profile.days[0];persist();
     if(onboarding)clearPendingSetup();
     if(dialog.open)dialog.close();
@@ -418,6 +464,7 @@ function shoppingVisible(bought){return shoppingFilter==='all'||(shoppingFilter=
 function shopping(){
  const items=shoppingItems(),extras=state.extraGroceries||[],total=items.length+extras.length;
  const bought=items.filter(i=>state.checked.includes(i.key)).length+extras.filter(i=>i.checked).length;
+ const groceryTotal=state.result?'<p class="shopping-budget-line"><strong>AED '+priceMoney(state.result.total)+'</strong> catalogue estimate · '+esc(state.profile.city||'Dubai')+'</p>':'';
  const groups=new Map();for(const item of items){const category=item.category||'Pantry';if(!groups.has(category))groups.set(category,[]);groups.get(category).push(item);}
  const ordered=[...groups].sort(([a],[b])=>((/vegetable/i.test(a)?0:/pantry|groc|grain/i.test(a)?1:2)-(/vegetable/i.test(b)?0:/pantry|groc|grain/i.test(b)?1:2)));
  let shown=0;
@@ -432,7 +479,7 @@ function shopping(){
  }).join('');
  const extraRows=extraGroceryList();shown+=extras.filter(i=>shoppingVisible(i.checked)).length;
  const tabs=[['all','All'],['todo','To buy'],['bought','Bought']].map(([id,label])=>button(label,'shopping-filter','shopping-tab'+(shoppingFilter===id?' selected':''),'','data-id="'+id+'" aria-pressed="'+(shoppingFilter===id)+'"')).join('');
- return '<div class="shopping-page clean-grocery-list '+(shoppingPricesOpen?'show-prices':'')+'"><header class="grocery-header">'+button('←','go-week','grocery-back','','aria-label="Back to my week"')+'<p>This week</p><h1>Grocery list</h1><div class="grocery-store-pill"><span class="grocery-store-name">'+esc(state.profile.shop)+'</span><span class="grocery-done">'+bought+'/'+total+' done</span></div><span class="shopping-progress-label" aria-live="polite">'+bought+' / '+total+' items bought</span><progress class="shopping-progress" value="'+bought+'" max="'+Math.max(1,total)+'" aria-label="Shopping progress"></progress></header><div class="grocery-actions">'+button('Copy list','copy','grocery-copy')+button('Share','shopping-share','grocery-share')+'</div>'+button('Shop or share','shop-share','ghost wide grocery-handoff','share')+pantryUsedSummary(state.result)+button('+ Add groceries','grocery-add','green wide grocery-add')+'<section class="shopping-list-card"><div class="shopping-groups">'+rows+extraRows+(!shown?'<div class="shopping-empty">'+(shoppingFilter==='bought'?'No items bought yet.':shoppingFilter==='todo'?'Everything is bought. You’re ready to cook!':state.result?'You have enough ingredients for your plan.':'Plan your meals to build a shopping list.')+'</div>':'')+'</div></section><section class="grocery-list-tools"><h2>List tools</h2><div class="shopping-toolbar"><div class="shopping-tabs" role="group" aria-label="Filter shopping list">'+tabs+'</div>'+button('Reset','shopping-reset','shopping-reset','','aria-label="Reset bought items" '+(!bought?'disabled':''))+'</div>'+button(shoppingPricesOpen?'Hide price details':'Prices & product options','shopping-prices','ghost wide','','aria-expanded="'+shoppingPricesOpen+'"')+'</section>'+
+ return '<div class="shopping-page clean-grocery-list '+(shoppingPricesOpen?'show-prices':'')+'"><header class="grocery-header">'+button('←','go-week','grocery-back','','aria-label="Back to my week"')+'<p>This week</p><h1>Grocery list</h1><div class="grocery-store-pill"><span class="grocery-store-name">'+esc(state.profile.shop)+'</span><span class="grocery-done">'+bought+'/'+total+' done</span></div>'+groceryTotal+'<span class="shopping-progress-label" aria-live="polite">'+bought+' / '+total+' items bought</span><progress class="shopping-progress" value="'+bought+'" max="'+Math.max(1,total)+'" aria-label="Shopping progress"></progress></header><div class="grocery-actions">'+button('Copy list','copy','grocery-copy')+button('Share','shopping-share','grocery-share')+'</div>'+button('Shop or share','shop-share','ghost wide grocery-handoff','share')+(state.result?button('Compare receipt','compare-checkout','ghost wide'):'')+planProtection()+pantryUsedSummary(state.result)+button('+ Add groceries','grocery-add','green wide grocery-add')+'<section class="shopping-list-card"><div class="shopping-groups">'+rows+extraRows+(!shown?'<div class="shopping-empty">'+(shoppingFilter==='bought'?'No items bought yet.':shoppingFilter==='todo'?'Everything is bought. You’re ready to cook!':state.result?'You have enough ingredients for your plan.':'Plan your meals to build a shopping list.')+'</div>':'')+'</div></section><section class="grocery-list-tools"><h2>List tools</h2><div class="shopping-toolbar"><div class="shopping-tabs" role="group" aria-label="Filter shopping list">'+tabs+'</div>'+button('Reset','shopping-reset','shopping-reset','','aria-label="Reset bought items" '+(!bought?'disabled':''))+'</div>'+button(shoppingPricesOpen?'Hide price details':'Prices & product options','shopping-prices','ghost wide','','aria-expanded="'+shoppingPricesOpen+'"')+'</section>'+
  (state.result?'<section class="shopping-price-area" aria-label="Grocery pricing"><div class="surface-card shopping-head"><div><p class="section-caption">Estimated grocery total</p><strong>AED '+priceMoney(state.result.total)+'</strong><p class="subtle">'+esc(state.profile.shop)+' · '+esc(state.profile.city||'Dubai')+'<br>Delivery and checkout fees not included</p></div>'+button('Change store','go-plan','ghost small')+'</div>'+storePricePanel()+button('Compare with my checkout','compare-checkout','ghost wide')+'<details class="surface-card price-explanation"><summary>Estimate &amp; pack details</summary><p>Catalogue estimates use assumed pack prices. Selected retailer products are shown separately with source and retrieval time. Delivery fees and checkout availability are not confirmed.</p></details></section>':'')+'<div class="setting-list pantry-shortcut">'+settingRow('Already have something?','go-pantry','Update your pantry to adjust the grocery list')+'</div></div>';
 
 }
@@ -551,7 +598,10 @@ async function changePantry(id,amount){
   if(new Set([...Object.keys(next),...marks]).size>100){notify('Choose up to 100 pantry ingredients.');return false;}
   busy=true;
   try{
-    const result=state.result?await request('/api/quote',{profile:state.profile,pantry:next,plan:state.result.plan}):null;
+    const previous=state;
+    const result=previous.result?await request('/api/quote',{profile:previous.profile,pantry:next,plan:previous.result.plan}):null;
+    if(state!==previous)throw Error('Your kitchen changed. Open the ingredient and try again.');
+    if(result)confirmRecipeVersions(previous.result,result);
     state={...state,checked:result?keepChecked(state.result,result,state.checked):[],pantry:next,pantryMarked:marks,result};
     persist();notify(amount?'Pantry saved.':'Ingredient removed.');return true;
   }catch(err){notify(err.message);return false;}
@@ -560,7 +610,8 @@ async function changePantry(id,amount){
 async function showRecipe(id){
   const active=++recipeSequenceId, origin=view;
   try{
-    const recipe=await request('/api/recipe/'+encodeURIComponent(id));
+    const saved=['week','day'].includes(origin)?state.result?.recipes?.[id]:null;
+    const recipe=saved||await request('/api/recipe/'+encodeURIComponent(id));
     if(active!==recipeSequenceId||view!==origin)return;
     recipeOrigin=origin;
     recipeScroll=window.scrollY;
@@ -569,6 +620,7 @@ async function showRecipe(id){
     if(cookingHistory.events.some(e=>e.recipeId===recipe.id&&!e.name)){cookingHistory={...cookingHistory,events:cookingHistory.events.map(e=>e.recipeId===recipe.id?{...e,name:recipe.name}:e)};persistHistory();}
     detailTab='ingredients';
     guidedStep=null;
+    recipeServings=null;
     setView('recipe');
     screen.querySelector('h1')?.focus({preventScroll:true});
   }catch(err){if(active===recipeSequenceId&&view===origin)notify(err.message);}
@@ -588,7 +640,7 @@ function renderNutrition(r){
     '<details class="nutrition-sources"><summary>Nutrition sources &amp; calculation</summary><p>Per serving, regardless of your household size. Values use the listed ingredient amounts and disclosed edible yields; all listed oil and whole dried lime are counted. Named brands, reference spice blends and bread portions are estimates and can differ from your ingredients. Cooking losses and retained nutrients are not modelled.</p><p>Calculation: ingredient quantity × its source conversion × reference nutrients, summed before rounding. Carbs include fibre when the source reports it; otherwise the source carbohydrate value is retained. Gram, ml and named-serving references keep their original units. These are calculated estimates, not laboratory-tested dishes.</p>'+(missing?'<h3>References still needed</h3><ul>'+missing+'</ul>':'')+'<h3>Matched ingredients</h3><ul>'+rows+'</ul></details></section>';
 }
 function renderRecipeDetail(r){
-  const people=state.profile.people;
+  const people=recipeServings??state.profile.people;
   const isSaved=state.favorites.some(x=>x.id===r.id),cooked=hasCooked(cookingHistory,r.id);
   const index=state.result?.plan.findIndex(slot=>slot.recipeId===r.id)??-1;
   const entry=state.recipeJournal?.[r.id]||{};
@@ -602,10 +654,10 @@ function renderRecipeDetail(r){
   screen.innerHTML=catalogueNotice()+'<article class="recipe-page"><div class="recipe-cover"><img src="'+photo(r)+'" alt=""><span class="recipe-photo-caption">'+(r.photoStatus==='generated'?'AI meal illustration':'Meal illustration')+'</span>'+button('','recipe-back','cover-back','back','aria-label="Back from recipe"')+
     button('','favorite','cover-save'+(isSaved?' is-saved':''),'heart','aria-label="'+(isSaved?'Remove saved recipe':'Save recipe')+'" aria-pressed="'+isSaved+'"' )+'</div><h1 tabindex="-1">'+esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))+'</h1>'+mealComponents(r)+
     (index<0?'<div class="recipe-plan-entry">'+button('Add to my plan','place-recipe','green wide','plus')+'<p>Pick a day and preview the grocery change before saving.</p></div>':'')+
-    renderNutrition(r)+
+    '<div class="recipe-servings"><label for="recipe-servings">Recipe servings</label><input id="recipe-servings" class="control" type="number" min="1" max="24" value="'+people+'"><small>Adjusts the recipe quantities here. Your weekly grocery list stays at '+state.profile.people+' servings.</small></div>'+renderNutrition(r)+
     '<section class="recipe-panel recipe-actions"><h2 class="recipe-kicker">Recipe notes</h2><p>Cook time: '+esc(r.minutes)+' min <span aria-hidden="true">&nbsp; | &nbsp;</span> Serves: '+people+'</p><div>'+button(cooked?'Cooked':'Mark as cooked','cooked','cook-check'+(cooked?' marked':''),'check','aria-pressed="'+cooked+'" aria-label="'+(cooked?'Undo cooked mark':'Mark as cooked')+'"')+'<div class="recipe-rating" role="group" aria-label="Rate this recipe">'+stars+'</div></div>'+(cooked?'<div class="cooking-record-summary"><p>Last cooked: '+esc(cookingDate(lastCook?.cookedAt))+'</p>'+button('Log another cook','log-cook','ghost small','plus')+'</div>':'')+'</section>'+
     '<div class="recipe-tabs" role="group" aria-label="Recipe sections">'+['ingredients','instructions'].map(tab=>button(cap(tab),'recipe-tab','recipe-tab','','data-id="'+tab+'" aria-pressed="'+(detailTab===tab)+'"')).join('')+'</div>'+
-    (detailTab==='ingredients'?ingredientRows:instructions)+'<details class="recipe-panel recipe-quality"><summary>Kitchen test pending · cooking notes</summary><p>Quantities, cooking time and taste have not been validated by Mealday in a kitchen. The '+esc(r.minutes)+' min total is an estimate; allow extra time on your first cook.</p><p>Ingredient amounts are scaled to '+people+' '+(people===1?'serving':'servings')+'. Check ingredient labels for raw, cooked or drained quantities. Your ratings and cooking history are personal feedback.</p></details>'+(guidedStep===null?renderCookingTimer():'')+'<label class="personal-notes"><span>Your notes</span><textarea id="recipe-note" maxlength="2000" placeholder="Add a note to this recipe…">'+esc(entry.note||'')+'</textarea></label>'+
+    (detailTab==='ingredients'?ingredientRows:instructions)+'<details class="recipe-panel recipe-quality"><summary>Kitchen test pending · cooking notes</summary><p>Quantities, cooking time and taste have not been validated by Mealday in a kitchen. The '+esc(r.minutes)+' min total is an estimate; allow extra time on your first cook.</p><p>Ingredient amounts are scaled to '+people+' '+(people===1?'serving':'servings')+'. Check ingredient labels for raw, cooked or drained quantities. Your ratings and cooking history are personal feedback.</p>'+button('Report a recipe issue','report-recipe','ghost small')+'</details>'+(guidedStep===null?renderCookingTimer():'')+'<label class="personal-notes"><span>Your notes</span><textarea id="recipe-note" maxlength="2000" placeholder="Add a note to this recipe…">'+esc(entry.note||'')+'</textarea></label>'+
     (index>=0?button('Swap this meal','swaps','recipe-swap ghost','swap','data-index="'+index+'"'):'')+
     (r.source?'<p class="recipe-source"><a href="'+esc(r.source)+'" target="_blank" rel="noopener noreferrer">'+esc(r.sourceName||'Recipe source')+'</a>'+(r.licence?' · '+esc(r.licence):'')+'</p>':'')+'</article>';
 }
@@ -659,11 +711,14 @@ function filterSwaps(){
 dialog.addEventListener('input',event=>{if(event.target.id==='swap-search')filterSwaps();});
 dialog.addEventListener('change',event=>{if(event.target.id==='swap-sort')filterSwaps();});
 function saveSwapResult(result){
+ confirmRecipeVersions(state.result,result);
+ const previous=state;
  const impact=result.swapImpact;
  const removed=new Map((state.carryoverCandidates||[]).map(row=>[row.key,row]));
  for(const row of impact?.rows||[])if(row.removed)removed.set(row.key,{key:row.key,name:row.name,unit:row.unit});
  state={...state,checked:keepChecked(state.result,result,state.checked),result,carryoverCandidates:[...removed.values()].slice(-100),planHistory:rememberPlan(result)};
  persist();
+ swapUndo={previous,current:state,checked:JSON.stringify(state.checked)};
 }
 function placeRecipe(){
  if(!detail||busy)return;
@@ -689,11 +744,12 @@ async function previewPlacement(index,control){
   const result=await request('/api/swap',{profile,pantry,plan:previous.plan,index,recipeId:recipe.id});
   if(!dialog.open||!control.isConnected||previous!==state.result||profile!==state.profile||pantry!==state.pantry||recipe!==detail)return;
   if(!result.swapImpact)throw Error('The grocery estimate is unavailable. Try again.');
+  confirmRecipeVersions(previous,result);
   placementPreview={previous,profile,pantry,recipe,result};
   const impact=result.swapImpact;
   openDialog('Review plan change',DAYS[slot.day]+' · '+cap(slot.meal),
    '<p>Replace <strong>'+esc(previous.meals[index]?.name||'your current meal')+'</strong> with <strong>'+esc(recipeLabel(recipe.id,recipe.name))+'</strong>.</p>'+
-   '<div class="surface-card carryover-card"><strong>'+esc(swapCostText(impact.savedCents))+'</strong><p>Estimated weekly groceries: AED '+priceMoney(impact.beforeCents/100)+' → AED '+priceMoney(impact.afterCents/100)+'. Not a checkout price.</p></div>'+
+   '<div class="surface-card carryover-card">'+swapEstimate(impact)+swapChangeRows(impact)+boughtSwapNote(previous,result)+'</div>'+
    button('Confirm this meal','confirm-placement','green wide','check')+button('Choose a different day','place-recipe','ghost wide'));
  }catch(error){
   const tip=$('#placement-error',dialog);if(control.isConnected&&tip){tip.hidden=false;tip.textContent=error.message;}
@@ -705,20 +761,40 @@ function confirmPlacement(){
  saveSwapResult(preview.result);
  dialog.close();detail=null;setView('week');
  openDialog('Meal added to your plan','Your grocery list was updated.',
-  button('View grocery list','placement-groceries','green wide','shopping')+button('Back to plan','close','ghost wide'));
+  button('View grocery list','placement-groceries','green wide','shopping')+button('Undo swap','undo-swap','ghost wide')+button('Back to plan','close','ghost wide'));
 }
-async function applySwap(id,buttonNode){
-  if(busy)return;
-  const index=swapIndex,previous=state.result;
-  busy=true;buttonNode.disabled=true;
+async function applySwap(id,control){
+  const index=swapIndex,previous=state.result,profile=state.profile,pantry=state.pantry;
+  if(busy||!previous?.plan?.[index])return;
+  busy=true;control.disabled=true;
   try{
-    const result=await request('/api/swap',{profile:state.profile,pantry:state.pantry,plan:state.result.plan,index,recipeId:id});
-    if(state.result!==previous)throw Error('Your plan changed. Open the swap again.');
-    const impact=result.swapImpact;
-    saveSwapResult(result);dialog.close();detail=null;day=previous.plan[index].day;setView('day');
-    if(impact)showSwapImpact(impact);else notify('Meal swapped. Grocery list updated.');
-  }catch(err){buttonNode.disabled=false;notify(err.message);}
-  finally{busy=false;render();}
+    const result=await request('/api/swap',{profile,pantry,plan:previous.plan,index,recipeId:id});
+    if(!dialog.open||!control.isConnected||state.result!==previous||state.profile!==profile||state.pantry!==pantry)return;
+    if(!result.swapImpact)throw Error('The grocery estimate is unavailable. Try again.');
+    confirmRecipeVersions(previous,result);
+    swapPreview={previous,profile,pantry,result,index,checked:[...state.checked]};
+    openDialog('Review meal swap',DAYS[previous.plan[index].day]+' · '+cap(previous.plan[index].meal),
+      '<p>Replace <strong>'+esc(previous.meals[index].name)+'</strong> with <strong>'+esc(result.meals[index].name)+'</strong>.</p>'+
+      '<div class="carryover-card">'+swapEstimate(result.swapImpact)+swapChangeRows(result.swapImpact)+boughtSwapNote(previous,result)+'</div>'+
+      button('Confirm swap','confirm-swap','green wide','check')+button('Back to meals','swaps','ghost wide','','data-index="'+index+'"'));
+  }catch(err){if(control.isConnected)notify(err.message);}
+  finally{busy=false;control.disabled=false;}
+}
+function confirmSwap(){
+ const preview=swapPreview;swapPreview=null;
+ if(busy||!preview||state.result!==preview.previous||state.profile!==preview.profile||state.pantry!==preview.pantry||JSON.stringify(state.checked)!==JSON.stringify(preview.checked)){
+  notify('Your plan or grocery list changed. Preview the swap again.');return;
+ }
+ saveSwapResult(preview.result);
+ detail=null;day=preview.previous.plan[preview.index].day;setView('day');
+ showSwapImpact(preview.result.swapImpact);
+}
+function undoSwap(){
+ const undo=swapUndo;swapUndo=null;
+ if(busy||!undo||state!==undo.current||JSON.stringify(state.checked)!==undo.checked){notify('Your kitchen changed since this swap.');return;}
+ const previous=undo.previous;
+ state={...state,result:previous.result,checked:previous.checked,carryoverCandidates:previous.carryoverCandidates,planHistory:previous.planHistory};
+ persist();dialog.close();render();notify('Previous meal and grocery list restored.');
 }
 function setView(target,hash=true){
   if(view==='calories'&&target!=='calories')calorieTracker?.leave();
@@ -843,6 +919,7 @@ document.addEventListener('click',async event=>{
   else if(action==='go-pantry')setView('pantry');
   else if(action==='recipe')await showRecipe(id);
   else if(action==='recipe-back')leaveRecipe();
+  else if(action==='report-recipe'&&detail)openFeedback('support',true,'Recipe: '+detail.name+' ('+detail.id+')\n\nWhat needs a correction?\n');
   else if(action==='recipe-tab'&&detail){
     detailTab=id;guidedStep=null;renderRecipeDetail(detail);
     screen.querySelector('.recipe-tab[aria-pressed="true"]')?.focus({preventScroll:true});
@@ -873,6 +950,13 @@ document.addEventListener('click',async event=>{
   }
   else if(action==='swaps')await swaps(Number(index));
   else if(action==='apply-swap')await applySwap(id,b);
+  else if(action==='confirm-swap')confirmSwap();
+  else if(action==='undo-swap')undoSwap();
+  else if(action==='toggle-plan-lock'&&!busy&&state.result?.plan?.length){
+    state.planLocked=!isPlanLocked();persist();render();
+    screen.querySelector('[data-action="toggle-plan-lock"]')?.focus({preventScroll:true});
+    notify(state.planLocked?'This week is locked.':'This week is unlocked.');
+  }
   else if(action==='close'){if(!deletingAccount)dialog.close();}
   else if(action==='refresh-recipes'){if(detail){const id=detail.id;leaveRecipe();await showRecipe(id);}else await loadRecipes();}
   else if(action==='more')await loadRecipes(true);
@@ -1001,6 +1085,12 @@ document.addEventListener('submit',async event=>{
 });
 document.addEventListener('change',async event=>{
   const el=event.target;
+  if(el.id==='recipe-servings'&&detail&&view==='recipe'){
+    const servings=Number(el.value);
+    if(!Number.isInteger(servings)||servings<1||servings>24){el.value=recipeServings??state.profile.people;notify('Choose 1 to 24 servings.');return;}
+    recipeServings=servings;renderRecipeDetail(detail);
+    screen.querySelector('#recipe-servings')?.focus({preventScroll:true});return;
+  }
   if(el.dataset.kitchenItem){
     const id=el.dataset.kitchenItem;
     if(busy){el.checked=kitchenTab==='home'?atHome(id):dislikedPantry().includes(id);return;}
@@ -1019,7 +1109,7 @@ document.addEventListener('change',async event=>{
   if(el.id==='store-price-location'){priceLocation=el.value;refreshStorePrices(true);return;}
   if(el.dataset.wizardField&&wizardDraft){const field=el.dataset.wizardField;wizardDraft[field]=field==='minutes'?Number(el.value):el.value;updateWizardContinue();return;}
   if(el.dataset.extra){const item=state.extraGroceries?.find(x=>x.id===el.dataset.extra);if(item){item.checked=el.checked;persist();screen.innerHTML=shopping();}return;}
-  if(el.dataset.grocery){const id=el.dataset.grocery;state.checked=el.checked?[...new Set([...state.checked,id])]:state.checked.filter(key=>key!==id);persist();screen.innerHTML=shopping();Array.from(screen.querySelectorAll('[data-grocery]')).find(input=>input.dataset.grocery===id)?.focus({preventScroll:true});}
+  if(el.dataset.grocery){const id=el.dataset.grocery;if(el.checked&&state.result?.plan?.length)state.planLocked=true;state.checked=el.checked?[...new Set([...state.checked,id])]:state.checked.filter(key=>key!==id);persist();screen.innerHTML=shopping();Array.from(screen.querySelectorAll('[data-grocery]')).find(input=>input.dataset.grocery===id)?.focus({preventScroll:true});}
   if(el.name==='allergies'&&el.form?.id==='plan-form')syncNoAllergies();
   if(el.id==='cuisine'||el.id==='diet'){library[el.id]=el.value;loadRecipes();}
 });
@@ -1050,7 +1140,7 @@ document.addEventListener('keydown',event=>{
     if(canContinue())nextWizard();
   }
 });
-dialog.addEventListener('close',()=>{if(!dialog.open)swapIndex=null;});
+dialog.addEventListener('close',()=>{if(!dialog.open){swapIndex=null;swapPreview=null;swapUndo=null;}});
 
 const places=['Dubai','Abu Dhabi','Sharjah','Ajman','Ras Al Khaimah','Fujairah','Umm Al Quwain'];
 const supermarkets=['LuLu','Carrefour','Spinneys','Waitrose','Union Coop','Nesto','Choithrams','Any supermarket'];
@@ -1162,7 +1252,7 @@ function welcome(){
     return '<button type="button" class="preview-phone '+position+'" data-action="preview-slide" data-id="'+index+'" tabindex="-1" aria-label="'+esc(item.description)+'"><span class="preview-device">'+item.body+'</span></button>';
   }).join('');
   const dots=productPreviews.map((item,index)=>'<button type="button" class="preview-dot" data-action="preview-slide" data-id="'+index+'" aria-label="'+esc(item.title)+'" aria-pressed="'+(index===previewSlide)+'"></button>').join('');
-  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline"><div class="home-hero"><div class="home-wordmark">mealday<span class="home-sparkles" aria-hidden="true"><i></i><i></i><i></i></span></div><img class="home-hero-art" src="/mealday-welcome-chef.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async"></div><h1 id="home-headline">Your smart meal<br class="home-break"> planner made delicious.</h1><div class="home-start">'+button('Sign in / Create account','account-login','home-signin')+button('Get started','start-setup','home-guest','','aria-label="Get started"')+'</div></section><section class="home-previews" aria-label="Explore Mealday"><div class="preview-carousel" aria-label="Mealday feature previews">'+previews+'</div><div class="preview-controls"><div class="preview-dots">'+dots+'</div>'+button(previewAutoplayIcon(),'preview-toggle','preview-autoplay','','aria-label="'+(previewAutoplayPaused?'Play slideshow':'Pause slideshow')+'" aria-pressed="'+previewAutoplayPaused+'"')+'</div><div class="wizard-footer">'+button('Quick start','quick-start','green wide','right')+'<div class="welcome-account-links">'+button('Log in','account-login')+button('Sign up','account-signup')+button('Guided setup','start-setup')+button('Calorie tracker','open-calories')+'</div></div></section></div>';
+  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline"><div class="home-hero"><div class="home-wordmark">mealday<span class="home-sparkles" aria-hidden="true"><i></i><i></i><i></i></span></div><img class="home-hero-art" src="/mealday-welcome-chef.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async"></div><h1 id="home-headline">Your smart meal<br class="home-break"> planner made delicious.</h1><p class="home-first-plan">Try a full meal plan and grocery list as a guest. No card needed.</p><div class="home-start">'+button('Sign in / Create account','account-login','home-signin')+button('Get started','start-setup','home-guest','','aria-label="Get started"')+'</div></section><section class="home-previews" aria-label="Explore Mealday"><div class="preview-carousel" aria-label="Mealday feature previews">'+previews+'</div><div class="preview-controls"><div class="preview-dots">'+dots+'</div>'+button(previewAutoplayIcon(),'preview-toggle','preview-autoplay','','aria-label="'+(previewAutoplayPaused?'Play slideshow':'Pause slideshow')+'" aria-pressed="'+previewAutoplayPaused+'"')+'</div><div class="wizard-footer">'+button('Quick start','quick-start','green wide','right')+'<div class="welcome-account-links">'+button('Log in','account-login')+button('Sign up','account-signup')+button('Guided setup','start-setup')+button('Calorie tracker','open-calories')+'</div></div></section></div>';
 }
 let previewAutoplayPaused=Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),previewHovered=false;
 const previewSlideshow=createPreviewSlideshow({count:productPreviews.length,initial:previewSlide,
@@ -1427,7 +1517,7 @@ function syncNoAllergies(){
 function planSettings(){
   const p=state.profile;
   const group=(title,name,values,selected)=>'<fieldset class="surface-card plan-section pref-choices"><legend>'+esc(title)+'</legend>'+chips(name,values,selected||[])+'</fieldset>';
-  return '<header class="utility-heading preferences-heading"><div><h1>Preferences</h1><p>Edit any choice here, then rebuild your week.</p></div>'+button('Scan a meal','open-calories','ghost preference-camera','camera')+'</header>'+
+  return '<header class="utility-heading preferences-heading"><div><h1>Preferences</h1><p>Edit your preferences for the next plan. Locked plans are managed from My week.</p></div>'+button('Scan a meal','open-calories','ghost preference-camera','camera')+'</header>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>':'')+
     '<form id="plan-form" class="plan-form">'+group('Cooking days','days',DAYS.map((x,i)=>[i,x.slice(0,3)]),p.days)+
     '<div class="surface-card plan-section"><label class="field">Household servings<input class="control" name="people" type="number" min="1" max="12" required value="'+esc(p.people)+'"></label><label class="field">Weekly budget (AED)<input class="control" name="budget" type="number" min="20" max="5000" step=".01" required value="'+esc(p.budget)+'"></label><label class="field">Maximum cooking time'+dropdown('minutes',[15,20,30,45,60,90,120,240,1440],p.minutes)+'</label></div>'+
@@ -1466,12 +1556,12 @@ function settings(){
 function readFeedbackDraft(){
   try{return localStorage.getItem(feedbackDraftKey)||'';}catch{return '';}
 }
-function openFeedback(kind,showForm=false){
+function openFeedback(kind,showForm=false,initialMessage=''){
   if(kind==='rating'&&!showForm){
     openDialog('Enjoying Mealday?','', '<div class="rating-welcome"><img src="/chef.png" alt="" width="120" height="120"><p>Tell us what’s working and what we could do better.</p>'+button('Sure!','rating-continue','wide')+button('Not today','close','ghost wide')+'</div>');
     dialog.classList.toggle('rating-dialog',true);return;
   }
-  const raw=readFeedbackDraft();
+  const raw=initialMessage?'':readFeedbackDraft();
   let draft={};
   try{const saved=JSON.parse(raw);if(saved?.kind===kind)draft=saved;}catch{}
   const isRating=kind==='rating',isSupport=kind==='support';
@@ -1480,7 +1570,7 @@ function openFeedback(kind,showForm=false){
   openDialog(title,'Your submission goes privately to the Mealday team.',
     '<form id="feedback-form"><input type="hidden" name="kind" value="'+kind+'">'+
     (isRating?'<label class="field">Your rating<select class="control" name="rating" required><option value="">Choose a rating</option>'+[5,4,3,2,1].map(n=>'<option value="'+n+'" '+(draft.rating===n?'selected':'')+'>'+n+' out of 5</option>').join('')+'</select></label>':'')+
-    '<label class="field">'+question+'<textarea class="control" name="message" maxlength="2000" rows="5" '+(isRating?'':'required')+'>'+esc(draft.message||'')+'</textarea></label>'+
+    '<label class="field">'+question+'<textarea class="control" name="message" maxlength="2000" rows="5" '+(isRating?'':'required')+'>'+esc(initialMessage||draft.message||'')+'</textarea></label>'+
     (isSupport?'<label class="field">Reply email (optional)<input class="control" name="replyEmail" type="email" autocomplete="email" maxlength="254"></label><p class="quick-help">Add your email if you’d like a reply. Keep passwords and payment details out of your message.</p>':'')+
     '<p class="notice" role="alert" hidden></p><button class="button green wide" type="submit">'+(isSupport?'Send message':'Send feedback')+'</button></form>');
   if(draft.kind)feedbackAttempts.set($('#feedback-form',dialog),{draft:raw});
