@@ -18,6 +18,31 @@ try{
  assert.match(await page.locator('.recipe-actions>p').innerText(),/Cook time: 30 min.*Serves: 1/);
  assert.equal(await page.getByRole('button',{name:'Ingredients',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('.recipe-quality').getAttribute('open'),null);
+ const cover=page.locator('.recipe-cover>img'),image=await cover.getAttribute('src');
+ const inside=page.getByRole('button',{name:'What’s inside',exact:true});
+ await inside.click();
+ const board=page.locator('.recipe-ingredient-board');
+ const callouts=board.locator('.visual-ingredient-list li');
+ assert.equal(await inside.getAttribute('aria-pressed'),'true');
+ assert.equal(await board.locator('.visual-dish>img').getAttribute('src'),image);
+ assert(await callouts.count()>0&&await callouts.count()<=6);
+ const original=await callouts.first().locator('small').innerText();
+ await page.getByLabel('Recipe servings').fill('2');
+ await page.getByLabel('Recipe servings').press('Tab');
+ await board.getByText('Main ingredients · 2 servings',{exact:true}).waitFor();
+ const scaled=await callouts.first().locator('small').innerText();
+ assert.equal(Number.parseFloat(scaled),2*Number.parseFloat(original));
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:844});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.getByLabel('Recipe servings').fill('1');
+ await page.getByLabel('Recipe servings').press('Tab');
+ await page.getByRole('button',{name:'Dish photo',exact:true}).click();
+ assert.equal(await cover.getAttribute('src'),image);
+ assert.equal(await board.count(),0);
+
  if(process.env.RECIPE_SCREENSHOT==='1')console.log('RECIPE_SCREENSHOT '+(await page.screenshot()).toString('base64'));
  await page.getByRole('button',{name:'Save recipe',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Remove saved recipe',exact:true}).getAttribute('aria-pressed'),'true');
  await page.getByRole('button',{name:'Rate 4 out of 5',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Rate 4 out of 5',exact:true}).getAttribute('aria-pressed'),'true');
