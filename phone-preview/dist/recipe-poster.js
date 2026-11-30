@@ -111,11 +111,11 @@ export function ingredientPoster({recipe, title, image, caption, entries, servin
   }).join('');
   const src = dal ? '/recipes/poster-dal-tadka.webp' : image;
   return '<recipe-ingredient-poster class="recipe-ingredient-board" data-recipe="'+esc(recipe.id)+'">'+
-    '<header><span class="poster-brand">Mealday</span><h2>What’s<br>in your<br><span>'+esc(title)+'?</span></h2></header>'+
+    '<span class="poster-brand">Mealday</span>'+
     '<div class="poster-scene"><div class="visual-dish'+(dal?' dish-cutout':' dish-crop')+'"><img src="'+esc(src)+'" alt="'+esc(title)+'"></div>'+
     '<svg class="poster-wires" aria-hidden="true" focusable="false"></svg>'+
     '<ol class="poster-notes" aria-label="Featured ingredients">'+labels+'</ol></div>'+
-    '<footer><span>'+servings+' '+(servings===1?'serving':'servings')+'</span><span>'+esc(caption)+'</span></footer></recipe-ingredient-poster>';
+    '<footer>'+esc(caption)+'</footer></recipe-ingredient-poster>';
 }
 
 // Read the rendered frame edges so the leaders meet the meal even when names wrap or text is enlarged.

@@ -29,7 +29,8 @@ try{
  const original=await callouts.first().locator('small').innerText();
  await page.getByLabel('Recipe servings').fill('2');
  await page.getByLabel('Recipe servings').press('Tab');
- await board.getByText('2 servings',{exact:true}).waitFor();
+ assert.doesNotMatch(await board.innerText(),/what’s\s+in your|\b\d+ servings?\b/i);
+ assert.equal(await board.getByRole('heading').count(),0);
  const scaled=await callouts.first().locator('small').innerText();
  assert.equal(Number.parseFloat(scaled),2*Number.parseFloat(original));
  for(const width of [320,390,768]){

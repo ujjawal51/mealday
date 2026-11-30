@@ -1481,10 +1481,7 @@ body[data-view=recipe] .recipe-cover-ingredients{background:#f5efe2;border-radiu
   padding:5.5% 5% 4%;color:#105e37;
   background:radial-gradient(ellipse at 66% 34%,#fffaf0 0%,#f6f0e4 62%,#f1eadb 100%)
 }
-.recipe-ingredient-board header{position:relative;margin:0 0 5%}
-.poster-brand{position:absolute;top:0;right:0;font:800 clamp(13px,4.5cqw,23px)/1 var(--app-font);letter-spacing:-.065em}
-.recipe-ingredient-board h2{margin:0;max-width:100%;color:#146b3d;text-align:left;font:1000 clamp(29px,8.9cqw,60px)/.88 system-ui,sans-serif;letter-spacing:-.048em;text-transform:uppercase;overflow-wrap:anywhere}
-.recipe-ingredient-board h2 span{display:inline-block;max-width:100%;text-wrap:balance}
+.poster-brand{display:block;text-align:right;margin-bottom:2%;font:800 clamp(13px,4.5cqw,23px)/1 var(--app-font);letter-spacing:-.065em}
 .poster-scene{position:relative;isolation:isolate;display:grid;grid-template-columns:29% 42% 29%;grid-template-rows:auto auto auto;align-items:start}
 .poster-notes{display:contents;list-style:none;margin:0;padding:0}
 .visual-dish{position:relative;z-index:0;grid-area:2/1/3/4;align-self:center;justify-self:center;width:88%;aspect-ratio:1.32;margin:-7cqw 0 -9cqw;pointer-events:none}
@@ -1509,4 +1506,4 @@ body[data-view=recipe] .recipe-cover-ingredients{background:#f5efe2;border-radiu
 .poster-note strong{margin-top:4px;font-weight:750;font-size:clamp(12px,3.35cqw,18px);line-height:1.15;text-transform:uppercase}
 .poster-note strong b{font-size:.88em;font-weight:600;color:#337456}
 .poster-note small{margin-top:2px;font-size:clamp(12px,3.25cqw,17px);line-height:1.18;color:#405943;font-variant-numeric:tabular-nums}
-.recipe-ingredient-board footer{margin:5% 0 0;padding-top:2%;border-top:1px solid #a8b29b;display:flex;justify-content:space-between;gap:8px;color:#465842;font:500 clamp(11px,3cqw,15px)/1.3 ui-monospace,monospace}
+.recipe-ingredient-board footer{margin:5% 0 0;padding-top:2%;border-top:1px solid #a8b29b;text-align:right;color:#465842;font:500 clamp(11px,3cqw,15px)/1.3 ui-monospace,monospace}
