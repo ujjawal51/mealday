@@ -1,4 +1,5 @@
 import {loadCalorieTracker} from './lazy-calories.js';
+import {posterIngredients, ingredientPoster, registerIngredientPoster} from './recipe-poster.js';
 import {ingredientPicture} from './ingredient-pictures.js';
 import {publicImage} from './catalogue-schema.js';
 import {illustratedPhotoIds} from './illustrated-photo-ids.js';
@@ -607,22 +608,24 @@ async function changePantry(id,amount){
   }catch(err){notify(err.message);return false;}
   finally{busy=false;kitchenRenderFocus(id);}
 }
-async function showRecipe(id){
+async function showRecipe(id,initialVisual='dish'){
   const active=++recipeSequenceId, origin=view;
   try{
     const saved=['week','day'].includes(origin)?state.result?.recipes?.[id]:null;
     const recipe=saved||await request('/api/recipe/'+encodeURIComponent(id));
     if(active!==recipeSequenceId||view!==origin)return;
-    recipeOrigin=origin;
-    recipeScroll=window.scrollY;
+    if(origin!=='recipe'){
+      recipeOrigin=origin;
+      recipeScroll=window.scrollY;
+    }
     detail=recipe;
     state.recentRecipeIds=[id,...(state.recentRecipeIds||[]).filter(x=>x!==id)].slice(0,10);persist();
     if(cookingHistory.events.some(e=>e.recipeId===recipe.id&&!e.name)){cookingHistory={...cookingHistory,events:cookingHistory.events.map(e=>e.recipeId===recipe.id?{...e,name:recipe.name}:e)};persistHistory();}
     detailTab='ingredients';
     guidedStep=null;
     recipeServings=null;
-    recipeVisual='dish';
-    setView('recipe');
+    recipeVisual=initialVisual;
+    setView('recipe',initialVisual!=='ingredients');
     screen.querySelector('h1')?.focus({preventScroll:true});
   }catch(err){if(active===recipeSequenceId&&view===origin)notify(err.message);}
 }
@@ -640,43 +643,25 @@ function renderNutrition(r){
     (!result.complete?'<p class="nutrition-explanation">Missing nutrition data for '+esc(result.missing.map(x=>x.name).join(', '))+'. Complete macros need verified data for these ingredients.</p>':'')+
     '<details class="nutrition-sources"><summary>Nutrition sources &amp; calculation</summary><p>Per serving, regardless of your household size. Values use the listed ingredient amounts and disclosed edible yields; all listed oil and whole dried lime are counted. Named brands, reference spice blends and bread portions are estimates and can differ from your ingredients. Cooking losses and retained nutrients are not modelled.</p><p>Calculation: ingredient quantity × its source conversion × reference nutrients, summed before rounding. Carbs include fibre when the source reports it; otherwise the source carbohydrate value is retained. Gram, ml and named-serving references keep their original units. These are calculated estimates, not laboratory-tested dishes.</p>'+(missing?'<h3>References still needed</h3><ul>'+missing+'</ul>':'')+'<h3>Matched ingredients</h3><ul>'+rows+'</ul></details></section>';
 }
-const ingredientPhotoPatterns=[
-  /^paneer$/i,/^bell peppers?$/i,/^tomato(?:es)?$/i,/^cucumbers?$/i,
-  /^(?:ready-to-eat )?whole-wheat rotis?$/i,/^(?:red )?onions?$/i,/^(?:fresh )?garlic(?: cloves?)?$/i,/^(?:white )?basmati rice$/i,
-  /^yellow split lentils$/i,/^chickpeas(?: [(]drained weight[)])?$/i,/^chicken breasts?$/i,/^eggs?$/i,
-  /^carrots?$/i,/^(?:frozen )?green peas$/i,/^potato(?:es)?$/i,/^plain yogurt$/i,
-];
-function ingredientHighlights(items){
-  const visible=items.filter(item=>item.amount>0&&!/^(?:tap )?water$/i.test(item.name));
-  const main=visible.filter(item=>!['g','ml'].includes(item.unit)||item.amount>=12);
-  return (main.length?main:visible).slice(0,6);
-}
-function visualIngredient(item,people){
-  const index=ingredientPhotoPatterns.findIndex(pattern=>pattern.test(item.name));
-  const art=index<0?'<span class="visual-ingredient-art visual-ingredient-symbol" aria-hidden="true">'+icon('leaf')+'</span>':
-   '<span class="visual-ingredient-art" aria-hidden="true" style="--ingredient-x:'+((index%4)*100/3)+'%;--ingredient-y:'+(Math.floor(index/4)*100/3)+'%"></span>';
-  const label=item.name.replace(/^Ready-to-eat /i,'').replace(/ [(]drained weight[)]$/i,'');
-  return '<li>'+art+'<strong>'+esc(label)+'</strong><small>'+quantity(item.amount*people)+' '+esc(item.unit)+'</small></li>';
-}
+registerIngredientPoster();
 function recipeVisualMarkup(r,people,isSaved){
-  const ingredients=ingredientHighlights(r.items);
+  const ingredients=posterIngredients(r.items);
   const showingIngredients=recipeVisual==='ingredients'&&ingredients.length>0;
   const caption=r.photoStatus==='generated'?'AI meal illustration':'Meal illustration';
-  const picture='<img src="'+photo(r)+'" alt=""><span class="recipe-photo-caption">'+caption+'</span>';
-  const midpoint=Math.ceil(ingredients.length/2);
-  const callouts=items=>'<ul class="visual-ingredient-list">'+items.map(item=>visualIngredient(item,people)).join('')+'</ul>';
-  const content=showingIngredients?'<div class="recipe-ingredient-board"><header><h2>What’s inside</h2><p>Main ingredients · '+people+' '+(people===1?'serving':'servings')+'</p></header>'+
-    '<div class="recipe-ingredient-layout">'+callouts(ingredients.slice(0,midpoint))+'<div class="visual-dish">'+picture+'</div>'+callouts(ingredients.slice(midpoint))+'</div></div>':picture;
+  const image=photo(r),title=recipeLabel(r.id,r.componentNames?.[0]||r.name);
+  const picture='<img src="'+image+'" alt=""><span class="recipe-photo-caption">'+caption+'</span>';
+  const content=showingIngredients?ingredientPoster({recipe:r,title,image,caption,entries:ingredients,servings:people},esc,quantity):picture;
   const controls=ingredients.length?'<div class="recipe-visual-switch" role="group" aria-label="Recipe visual">'+
     button('Dish photo','recipe-visual','ghost','','data-id="dish" aria-pressed="'+!showingIngredients+'"')+
     button('What’s inside','recipe-visual','ghost','','data-id="ingredients" aria-pressed="'+showingIngredients+'"')+'</div>':'';
-  return '<div class="recipe-cover'+(showingIngredients?' recipe-cover-ingredients':'')+'">'+content+
-   button('','recipe-back','cover-back','back','aria-label="Back from recipe"')+
-   button('','favorite','cover-save'+(isSaved?' is-saved':''),'heart','aria-label="'+(isSaved?'Remove saved recipe':'Save recipe')+'" aria-pressed="'+isSaved+'"')+'</div>'+controls;
+  const back=button('','recipe-back','cover-back','back','aria-label="Back from recipe"');
+  const save=button('','favorite','cover-save'+(isSaved?' is-saved':''),'heart','aria-label="'+(isSaved?'Remove saved recipe':'Save recipe')+'" aria-pressed="'+isSaved+'"');
+  if(showingIngredients)return '<div class="poster-toolbar">'+back+controls+save+'</div><div class="recipe-cover recipe-cover-ingredients">'+content+'</div>';
+  return '<div class="recipe-cover">'+content+back+save+'</div>'+controls;
 }
 function selectRecipeVisual(next,focus=false){
   const visual=screen.querySelector('.recipe-visual');
-  if(view!=='recipe'||!detail||!visual||!['dish','ingredients'].includes(next)||next===recipeVisual||!ingredientHighlights(detail.items).length)return;
+  if(view!=='recipe'||!detail||!visual||!['dish','ingredients'].includes(next)||next===recipeVisual||!posterIngredients(detail.items).length)return;
   recipeVisual=next;
   visual.innerHTML=recipeVisualMarkup(detail,recipeServings??state.profile.people,state.favorites.some(item=>item.id===detail.id));
   if(focus)visual.querySelector('[aria-pressed="true"][data-action="recipe-visual"]')?.focus({preventScroll:true});
@@ -1712,7 +1697,13 @@ cloudApplying=true;
 if(persistHistory()&&Object.hasOwn(state,'cooked')){delete state.cooked;persist();}
 cloudApplying=false;
 initNavigation();
+function openLinkedPoster(){
+  const match=/^#ingredients\/([a-z0-9][a-z0-9-]{0,120})$/.exec(location.hash);
+  if(match)void showRecipe(match[1],'ingredients');
+}
 setView(location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
+openLinkedPoster();
+window.addEventListener('hashchange',openLinkedPoster);
 window.mealdayStarted=true;
 if (window.MealdayAndroid && typeof window.MealdayAndroid.ready === 'function') {
   window.MealdayAndroid.ready();
@@ -1738,7 +1729,7 @@ function openCloudAccount(){
 dialog.addEventListener('cancel',event=>{if(deletingAccount)event.preventDefault();});
 cloudBackup.init().then(()=>{
   const pending=pendingSetup();
-  if(pending&&view==='welcome'){wizardDraft=pending;step=steps.length-1;editing=false;setView('account',false);}
+  if(pending&&view==='welcome'&&!location.hash.startsWith('#ingredients/')){wizardDraft=pending;step=steps.length-1;editing=false;setView('account',false);}
 });
 window.addEventListener("online",()=>cloudBackup.refresh());
 window.addEventListener("focus",()=>{if(!dialog.open&&!['recipe','setup'].includes(view))cloudBackup.refresh();});
