@@ -608,7 +608,7 @@ async function changePantry(id,amount){
   }catch(err){notify(err.message);return false;}
   finally{busy=false;kitchenRenderFocus(id);}
 }
-async function showRecipe(id,initialVisual='dish'){
+async function showRecipe(id,initialVisual){
   const active=++recipeSequenceId, origin=view;
   try{
     const saved=['week','day'].includes(origin)?state.result?.recipes?.[id]:null;
@@ -624,8 +624,8 @@ async function showRecipe(id,initialVisual='dish'){
     detailTab='ingredients';
     guidedStep=null;
     recipeServings=null;
-    recipeVisual=initialVisual;
-    setView('recipe',initialVisual!=='ingredients');
+    recipeVisual=initialVisual||'dish';
+    setView('recipe',!initialVisual);
     screen.querySelector('h1')?.focus({preventScroll:true});
   }catch(err){if(active===recipeSequenceId&&view===origin)notify(err.message);}
 }
@@ -645,39 +645,62 @@ function renderNutrition(r){
 }
 registerIngredientPoster();
 function recipeVisualMarkup(r,people,isSaved){
-  const ingredients=posterIngredients(r.items);
-  const showingIngredients=recipeVisual==='ingredients'&&ingredients.length>0;
+  const entries=posterIngredients(r.items);
   const caption=r.photoStatus==='generated'?'AI meal illustration':'Meal illustration';
   const image=photo(r),title=recipeLabel(r.id,r.componentNames?.[0]||r.name);
-  const picture='<img src="'+image+'" alt=""><span class="recipe-photo-caption">'+caption+'</span>';
-  const content=showingIngredients?ingredientPoster({recipe:r,title,image,caption,entries:ingredients,servings:people},esc,quantity):picture;
-  const controls=ingredients.length?'<div class="recipe-visual-switch" role="group" aria-label="Recipe visual">'+
-    button('Dish photo','recipe-visual','ghost','','data-id="dish" aria-pressed="'+!showingIngredients+'"')+
-    button('What’s inside','recipe-visual','ghost','','data-id="ingredients" aria-pressed="'+showingIngredients+'"')+'</div>':'';
+  const picture='<div class="recipe-cover recipe-gallery-slide" role="group" aria-label="Dish photo"><img src="'+esc(image)+'" alt="'+esc(title)+'"><span class="recipe-photo-caption">'+caption+'</span></div>';
+  const poster=entries.length?'<div class="recipe-gallery-slide recipe-cover-ingredients" role="group" aria-label="Ingredient poster"><template>'+
+    ingredientPoster({recipe:r,title,image,caption,entries,servings:people},esc,quantity)+'</template></div>':'';
   const back=button('','recipe-back','cover-back','back','aria-label="Back from recipe"');
   const save=button('','favorite','cover-save'+(isSaved?' is-saved':''),'heart','aria-label="'+(isSaved?'Remove saved recipe':'Save recipe')+'" aria-pressed="'+isSaved+'"');
-  if(showingIngredients)return '<div class="poster-toolbar">'+back+controls+save+'</div><div class="recipe-cover recipe-cover-ingredients">'+content+'</div>';
-  return '<div class="recipe-cover">'+content+back+save+'</div>'+controls;
+  const dots=poster?'<div class="gallery-dots" role="group" aria-label="Choose a recipe image">'+
+    '<button type="button" aria-label="Show image 1 of 2: dish"></button>'+
+    '<button type="button" aria-label="Show image 2 of 2: ingredients"></button></div>':'';
+  return '<div class="recipe-gallery"><div class="gallery-track" role="region" aria-label="Recipe images"'+(poster?' aria-roledescription="carousel" tabindex="0"':'')+'>'+
+    picture+poster+'</div>'+back+save+'</div>'+dots;
 }
-function selectRecipeVisual(next,focus=false){
-  const visual=screen.querySelector('.recipe-visual');
-  if(view!=='recipe'||!detail||!visual||!['dish','ingredients'].includes(next)||next===recipeVisual||!posterIngredients(detail.items).length)return;
-  recipeVisual=next;
-  visual.innerHTML=recipeVisualMarkup(detail,recipeServings??state.profile.people,state.favorites.some(item=>item.id===detail.id));
-  if(focus)visual.querySelector('[aria-pressed="true"][data-action="recipe-visual"]')?.focus({preventScroll:true});
+
+function mountRecipeGallery(){
+  const gallery=screen.querySelector('.recipe-gallery');
+  const track=gallery.querySelector('.gallery-track');
+  const slides=Array.from(track.children);
+  const dots=screen.querySelectorAll('.gallery-dots button');
+  // Reuse the photograph for the soft side fill while displaying the entire dish in front.
+  const cover=slides[0];
+  cover.style.setProperty('--dish-backdrop','url('+JSON.stringify(cover.querySelector('img').src)+')');
+  function markSlide(index){
+    recipeVisual=index===1?'ingredients':'dish';
+    gallery.dataset.active=recipeVisual;
+    slides.forEach((slide,i)=>slide.setAttribute('aria-hidden',String(i!==index)));
+    dots.forEach((dot,i)=>dot.setAttribute('aria-pressed',String(i===index)));
+  }
+  function preparePoster(){
+    const template=track.querySelector('template');
+    if(template)template.replaceWith(template.content);
+  }
+  const initial=recipeVisual==='ingredients'&&slides.length>1?1:0;
+  if(initial)preparePoster();
+  markSlide(initial);
+  if(slides.length<2)return;
+  track.scrollLeft=initial*track.clientWidth;
+  track.addEventListener('pointerdown',preparePoster,{once:true,passive:true});
+  track.addEventListener('scroll',()=>{
+    if(!track.isConnected)return;
+    if(track.scrollLeft>0)preparePoster();
+    const index=Number(track.scrollLeft>=track.clientWidth/2);
+    if(slides[index].getAttribute('aria-hidden')==='true')markSlide(index);
+  },{passive:true});
+  function go(index){
+    if(index)preparePoster();
+    track.scrollTo({left:index*track.clientWidth,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  }
+  dots.forEach((dot,i)=>dot.addEventListener('click',()=>go(i)));
+  track.addEventListener('keydown',event=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    event.preventDefault();
+    go(Number(event.key==='ArrowRight'||event.key==='End'));
+  });
 }
-let recipeSwipe=null;
-screen.addEventListener('touchstart',event=>{
-  const touch=event.touches[0];
-  recipeSwipe=event.touches.length===1&&event.target.closest('.recipe-cover')?{x:touch.clientX,y:touch.clientY}:null;
-},{passive:true});
-screen.addEventListener('touchend',event=>{
-  const start=recipeSwipe;recipeSwipe=null;
-  if(!start||event.touches.length)return;
-  const touch=event.changedTouches[0],dx=touch.clientX-start.x,dy=touch.clientY-start.y;
-  if(Math.abs(dx)>45&&Math.abs(dx)>1.5*Math.abs(dy))selectRecipeVisual(dx<0?'ingredients':'dish');
-},{passive:true});
-screen.addEventListener('touchcancel',()=>{recipeSwipe=null;},{passive:true});
 function renderRecipeDetail(r){
   const people=recipeServings??state.profile.people;
   const isSaved=state.favorites.some(x=>x.id===r.id),cooked=hasCooked(cookingHistory,r.id);
@@ -698,6 +721,7 @@ function renderRecipeDetail(r){
     (detailTab==='ingredients'?ingredientRows:instructions)+'<details class="recipe-panel recipe-quality"><summary>Kitchen test pending · cooking notes</summary><p>Quantities, cooking time and taste have not been validated by Mealday in a kitchen. The '+esc(r.minutes)+' min total is an estimate; allow extra time on your first cook.</p><p>Ingredient amounts are scaled to '+people+' '+(people===1?'serving':'servings')+'. Check ingredient labels for raw, cooked or drained quantities. Your ratings and cooking history are personal feedback.</p>'+button('Report a recipe issue','report-recipe','ghost small')+'</details>'+(guidedStep===null?renderCookingTimer():'')+'<label class="personal-notes"><span>Your notes</span><textarea id="recipe-note" maxlength="2000" placeholder="Add a note to this recipe…">'+esc(entry.note||'')+'</textarea></label>'+
     (index>=0?button('Swap this meal','swaps','recipe-swap ghost','swap','data-index="'+index+'"'):'')+
     (r.source?'<p class="recipe-source"><a href="'+esc(r.source)+'" target="_blank" rel="noopener noreferrer">'+esc(r.sourceName||'Recipe source')+'</a>'+(r.licence?' · '+esc(r.licence):'')+'</p>':'')+'</article>';
+  mountRecipeGallery();
 }
 function updateJournal(id,patch){
   state.recipeJournal??={};
@@ -957,7 +981,6 @@ document.addEventListener('click',async event=>{
   else if(action==='go-pantry')setView('pantry');
   else if(action==='recipe')await showRecipe(id);
   else if(action==='recipe-back')leaveRecipe();
-  else if(action==='recipe-visual')selectRecipeVisual(id,true);
   else if(action==='report-recipe'&&detail)openFeedback('support',true,'Recipe: '+detail.name+' ('+detail.id+')\n\nWhat needs a correction?\n');
   else if(action==='recipe-tab'&&detail){
     detailTab=id;guidedStep=null;renderRecipeDetail(detail);
@@ -1697,13 +1720,13 @@ cloudApplying=true;
 if(persistHistory()&&Object.hasOwn(state,'cooked')){delete state.cooked;persist();}
 cloudApplying=false;
 initNavigation();
-function openLinkedPoster(){
-  const match=/^#ingredients\/([a-z0-9][a-z0-9-]{0,120})$/.exec(location.hash);
-  if(match)void showRecipe(match[1],'ingredients');
+function openLinkedRecipe(){
+  const match=/^#(recipe|ingredients)\/([a-z0-9][a-z0-9-]{0,120})$/.exec(location.hash);
+  if(match)void showRecipe(match[2],match[1]==='ingredients'?'ingredients':'dish');
 }
 setView(location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
-openLinkedPoster();
-window.addEventListener('hashchange',openLinkedPoster);
+openLinkedRecipe();
+window.addEventListener('hashchange',openLinkedRecipe);
 window.mealdayStarted=true;
 if (window.MealdayAndroid && typeof window.MealdayAndroid.ready === 'function') {
   window.MealdayAndroid.ready();
@@ -1729,7 +1752,7 @@ function openCloudAccount(){
 dialog.addEventListener('cancel',event=>{if(deletingAccount)event.preventDefault();});
 cloudBackup.init().then(()=>{
   const pending=pendingSetup();
-  if(pending&&view==='welcome'&&!location.hash.startsWith('#ingredients/')){wizardDraft=pending;step=steps.length-1;editing=false;setView('account',false);}
+  if(pending&&view==='welcome'&&!/^#(?:recipe|ingredients)\//.test(location.hash)){wizardDraft=pending;step=steps.length-1;editing=false;setView('account',false);}
 });
 window.addEventListener("online",()=>cloudBackup.refresh());
 window.addEventListener("focus",()=>{if(!dialog.open&&!['recipe','setup'].includes(view))cloudBackup.refresh();});

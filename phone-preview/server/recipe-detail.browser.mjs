@@ -19,8 +19,14 @@ try{
  assert.equal(await page.getByRole('button',{name:'Ingredients',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('.recipe-quality').getAttribute('open'),null);
  const cover=page.locator('.recipe-cover>img'),image=await cover.getAttribute('src');
- const inside=page.getByRole('button',{name:'What’s inside',exact:true});
- await inside.click();
+ const inside=page.getByRole('button',{name:'Show image 2 of 2: ingredients',exact:true});
+ const track=page.locator('.gallery-track');
+ assert.equal(await page.getByRole('button',{name:/^(Dish photo|What’s inside)$/}).count(),0);
+ const dishHeight=(await track.boundingBox()).height;
+ assert(dishHeight<=208&&dishHeight>0);
+ await track.focus();
+ await page.keyboard.press('ArrowRight');
+ await page.waitForSelector('.recipe-gallery[data-active="ingredients"]');
  const board=page.locator('.recipe-ingredient-board');
  const callouts=board.locator('.poster-note');
  assert.equal(await inside.getAttribute('aria-pressed'),'true');
@@ -51,9 +57,11 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.getByLabel('Recipe servings').fill('1');
  await page.getByLabel('Recipe servings').press('Tab');
- await page.getByRole('button',{name:'Dish photo',exact:true}).click();
+ await page.getByRole('button',{name:'Show image 1 of 2: dish',exact:true}).click();
+ await page.waitForSelector('.recipe-gallery[data-active="dish"]');
  assert.equal(await cover.getAttribute('src'),image);
- assert.equal(await board.count(),0);
+ assert.equal((await track.boundingBox()).height,dishHeight);
+ assert.equal(await board.locator('..').getAttribute('aria-hidden'),'true');
 
  if(process.env.RECIPE_SCREENSHOT==='1')console.log('RECIPE_SCREENSHOT '+(await page.screenshot()).toString('base64'));
  await page.getByRole('button',{name:'Save recipe',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Remove saved recipe',exact:true}).getAttribute('aria-pressed'),'true');
@@ -79,7 +87,9 @@ try{
  await dal.locator('.dish-cutout img').evaluate(image=>image.decode());
  assert.equal(await dal.locator('.poster-frame').count(),5);
  assert.match(await dal.locator('.poster-note').first().innerText(),/red lentils/i);
- await linked.getByRole('button',{name:'Dish photo',exact:true}).click();
+ await linked.waitForSelector('.recipe-gallery[data-active="ingredients"]');
+ await linked.getByRole('button',{name:'Show image 1 of 2: dish',exact:true}).click();
+ await linked.waitForSelector('.recipe-gallery[data-active="dish"]');
  assert.equal(await linked.locator('.recipe-cover>img').getAttribute('src'),'/recipes/draft-dal-tadka.webp');
  await context.close();
 }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
