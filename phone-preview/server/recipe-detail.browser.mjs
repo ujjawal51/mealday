@@ -22,8 +22,10 @@ try{
  const inside=page.getByRole('button',{name:'Show image 2 of 2: ingredients',exact:true});
  const track=page.locator('.gallery-track');
  assert.equal(await page.getByRole('button',{name:/^(Dish photo|What’s inside)$/}).count(),0);
- const dishHeight=(await track.boundingBox()).height;
- assert(dishHeight<=208&&dishHeight>0);
+ const dishBox=await track.boundingBox(),dishHeight=dishBox.height;
+ assert(Math.abs(dishBox.width / dishHeight - 1.15)<.01);
+ assert.equal((await cover.boundingBox()).height,dishHeight);
+ assert.equal(await cover.evaluate(img=>getComputedStyle(img).objectFit),'cover');
  await track.focus();
  await page.keyboard.press('ArrowRight');
  await page.waitForSelector('.recipe-gallery[data-active="ingredients"]');
@@ -42,17 +44,25 @@ try{
  for(const width of [320,390,768]){
   await page.setViewportSize({width,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await page.waitForFunction(()=>document.querySelectorAll('.poster-wires path').length===document.querySelectorAll('.poster-note').length);
+  // Resizing the viewport schedules a ResizeObserver redraw of the connector lines.
+  await page.waitForFunction(()=>{
+   const board=document.querySelector('.recipe-ingredient-board');
+   const dish=board.querySelector('.visual-dish').getBoundingClientRect();
+   const pins=Array.from(board.querySelectorAll('.poster-wires rect'),pin=>pin.getBoundingClientRect());
+   return pins.length===board.querySelectorAll('.poster-note').length &&
+    pins.every(pin=>pin.left>dish.left&&pin.right<dish.right&&pin.top>dish.top&&pin.bottom<dish.bottom);
+  });
   const layout=await board.evaluate(el=>{
    const scene=el.querySelector('.poster-scene').getBoundingClientRect();
    const dish=el.querySelector('.visual-dish').getBoundingClientRect();
    const frames=[...el.querySelectorAll('.poster-frame')];
-   const pins=[...el.querySelectorAll('.poster-wires rect')].map(pin=>pin.getBoundingClientRect());
    return {width:dish.width/scene.width,photos:frames.length,notes:el.querySelectorAll('.poster-note').length,
-    pinsOnMeal:pins.every(pin=>pin.left>dish.left&&pin.right<dish.right&&pin.top>dish.top&&pin.bottom<dish.bottom),
     labelSize:parseFloat(getComputedStyle(el.querySelector('.poster-note strong')).fontSize)};
   });
-  assert(layout.width>.8&&layout.pinsOnMeal&&layout.photos===layout.notes&&layout.labelSize>=12);
+  assert(layout.width>=.4&&layout.photos===layout.notes&&layout.labelSize>=12,JSON.stringify({width,...layout}));
+  const frame=await track.boundingBox(),poster=await board.boundingBox();
+  assert(Math.abs(frame.height-poster.height)<1);
+  assert(frame.height<frame.width/1.15);
  }
  await page.setViewportSize({width:390,height:844});
  await page.getByLabel('Recipe servings').fill('1');

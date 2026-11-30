@@ -665,9 +665,6 @@ function mountRecipeGallery(){
   const track=gallery.querySelector('.gallery-track');
   const slides=Array.from(track.children);
   const dots=screen.querySelectorAll('.gallery-dots button');
-  // Reuse the photograph for the soft side fill while displaying the entire dish in front.
-  const cover=slides[0];
-  cover.style.setProperty('--dish-backdrop','url('+JSON.stringify(cover.querySelector('img').src)+')');
   function markSlide(index){
     recipeVisual=index===1?'ingredients':'dish';
     gallery.dataset.active=recipeVisual;

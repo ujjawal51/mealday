@@ -149,7 +149,9 @@ export function registerIngredientPoster() {
         }
         const endX = plate.left - bounds.left + px * plate.width;
         const endY = plate.top - bounds.top + py * plate.height;
-        paths.push('<path d="M '+x+' '+y+' H '+endX+' V '+endY+'"/><rect x="'+(endX-2)+'" y="'+(endY-2)+'" width="4" height="4"/>');
+        // Route the upper side leaders around the label above the compact plate.
+        const elbowX = i < 2 ? (left ? plate.left : plate.right) - bounds.left : endX;
+        paths.push('<path d="M '+x+' '+y+' H '+elbowX+' V '+endY+' H '+endX+'"/><rect x="'+(endX-2)+'" y="'+(endY-2)+'" width="4" height="4"/>');
       }
       svg.innerHTML = paths.join('');
     }
