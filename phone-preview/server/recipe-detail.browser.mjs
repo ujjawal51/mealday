@@ -22,8 +22,10 @@ try{
  const inside=page.getByRole('button',{name:'Show image 2 of 2: ingredients',exact:true});
  const track=page.locator('.gallery-track');
  assert.equal(await page.getByRole('button',{name:/^(Dish photo|What’s inside)$/}).count(),0);
- const dishHeight=(await track.boundingBox()).height;
- assert(dishHeight<=208&&dishHeight>0);
+ const dishBox=await track.boundingBox(),dishHeight=dishBox.height;
+ assert(Math.abs(dishBox.width / dishHeight - 1.15)<.01);
+ assert.equal((await cover.boundingBox()).height,dishHeight);
+ assert.equal(await cover.evaluate(img=>getComputedStyle(img).objectFit),'cover');
  await track.focus();
  await page.keyboard.press('ArrowRight');
  await page.waitForSelector('.recipe-gallery[data-active="ingredients"]');
@@ -52,7 +54,10 @@ try{
     pinsOnMeal:pins.every(pin=>pin.left>dish.left&&pin.right<dish.right&&pin.top>dish.top&&pin.bottom<dish.bottom),
     labelSize:parseFloat(getComputedStyle(el.querySelector('.poster-note strong')).fontSize)};
   });
-  assert(layout.width>.8&&layout.pinsOnMeal&&layout.photos===layout.notes&&layout.labelSize>=12);
+  assert(layout.width>=.4&&layout.pinsOnMeal&&layout.photos===layout.notes&&layout.labelSize>=12);
+  const frame=await track.boundingBox(),poster=await board.boundingBox();
+  assert(Math.abs(frame.height-poster.height)<1);
+  assert(frame.height<frame.width/1.15);
  }
  await page.setViewportSize({width:390,height:844});
  await page.getByLabel('Recipe servings').fill('1');
