@@ -1,3 +1,4 @@
+import {photoAnchors} from './recipe-photo-anchors.js';
 // Each row follows the photograph positions in its 4-by-4 ingredient sheet.
 const sheets = [
   [
@@ -91,8 +92,6 @@ export function posterIngredients(items) {
 }
 
 const slots = ['upper-left', 'upper-right', 'lower-left', 'lower-right', 'upper-middle'];
-const points = [[.25,.37], [.71,.36], [.29,.70], [.69,.69], [.50,.32]];
-
 export function ingredientPoster({recipe, title, image, caption, entries, servings}, esc, quantity) {
   const dal = recipe.id === 'draft-dal-tadka';
   const thumb = tile => {
@@ -102,20 +101,27 @@ export function ingredientPoster({recipe, title, image, caption, entries, servin
     const y = Math.floor(tile.position / 4) * 100 / 3;
     return '<span class="poster-frame" aria-hidden="true"><i style="background-image:url(/ingredients/'+sheet+'.webp);background-position:'+x+'% '+y+'%"></i></span>';
   };
-  const labels = entries.map(({item, label, tile}, index) => {
-    const slotIndex = entries.length === 2 && index === 1 ? 3 : index;
-    const slot = slots[slotIndex];
-    return '<li class="poster-note '+slot+'" data-slot="'+slotIndex+'">'+thumb(tile)+
-      '<strong><b aria-hidden="true">'+String(index+1).padStart(2,'0')+'</b> '+esc(label)+'</strong>'+
-      '<small>'+quantity(item.amount*servings)+' '+esc(item.unit)+'</small></li>';
-  }).join('');
-  const src = dal ? '/recipes/poster-dal-tadka.webp' : image;
+  const src = dal && image === '/recipes/draft-dal-tadka.webp' ? '/recipes/poster-dal-tadka.webp' : image;
+  const anchors = photoAnchors.get(src);
+  const points = entries.map(({item}) => anchors?.[item.id]);
+  const defaultSlots = entries.length === 2 ? [0,3,1,2,4] : [0,1,2,3,4];
+  const available = defaultSlots.filter(slot => !points.some(point => point?.[0] === slot));
+  const notes = Array(5).fill('');
+  entries.forEach(({item, label, tile}, index) => {
+    const point = points[index];
+    const slotIndex = point ? point[0] : available.shift();
+    const anchor = point ? ' data-anchor-x="'+point[1]+'" data-anchor-y="'+point[2]+'"' : '';
+    notes[slotIndex] = '<div class="poster-note '+slots[slotIndex]+'" data-slot="'+slotIndex+'"'+anchor+'>'+thumb(tile)+
+      '<strong>'+esc(label)+'</strong><small>'+quantity(item.amount*servings)+' '+esc(item.unit)+'</small></div>';
+  });
+  const plate = '<div class="visual-dish'+(src==='/recipes/poster-dal-tadka.webp'?' dish-cutout':' dish-crop')+'"><img src="'+esc(src)+'" alt="'+esc(title)+'"></div>';
   return '<recipe-ingredient-poster class="recipe-ingredient-board" data-recipe="'+esc(recipe.id)+'">'+
-    '<span class="poster-brand">Mealday</span>'+
-    '<div class="poster-scene"><div class="visual-dish'+(dal?' dish-cutout':' dish-crop')+'"><img src="'+esc(src)+'" alt="'+esc(title)+'"></div>'+
-    '<svg class="poster-wires" aria-hidden="true" focusable="false"></svg>'+
-    '<ol class="poster-notes" aria-label="Featured ingredients">'+labels+'</ol></div>'+
-    '<footer>'+esc(caption)+'</footer></recipe-ingredient-poster>';
+    '<div class="poster-scene" role="group" aria-label="Featured ingredients">'+
+      '<svg class="poster-wires" aria-hidden="true" focusable="false"></svg>'+
+      '<div class="poster-column poster-left">'+notes[0]+notes[2]+'</div>'+
+      '<div class="poster-column poster-center">'+notes[4]+plate+'</div>'+
+      '<div class="poster-column poster-right">'+notes[1]+notes[3]+'</div></div>'+
+    '<footer><span class="poster-brand">Mealday</span>'+esc(caption)+'</footer></recipe-ingredient-poster>';
 }
 
 // Read the rendered frame edges so the leaders meet the meal even when names wrap or text is enlarged.
@@ -135,22 +141,18 @@ export function registerIngredientPoster() {
       const plate = scene.querySelector('.visual-dish').getBoundingClientRect();
       const svg = scene.querySelector('.poster-wires');
       const paths = [];
-      for (const note of scene.querySelectorAll('.poster-note')) {
+      for (const note of scene.querySelectorAll('.poster-note[data-anchor-x]')) {
         const i = Number(note.dataset.slot);
         const middle = i === 4, left = i === 0 || i === 2;
         const frame = (note.querySelector('.poster-frame') || note).getBoundingClientRect();
         const x = (middle ? frame.left + frame.width/2 : left ? frame.right : frame.left) - bounds.left;
         const y = (middle ? note.getBoundingClientRect().bottom : frame.top + frame.height/2) - bounds.top;
-        let [px, py] = points[i];
-        // The rice is on the right and the tomato, onion and spices are cooked into the dal.
-        if (this.dataset.recipe === 'draft-dal-tadka') {
-          if (i === 3) px = .43;
-          if (i === 4) px = .40;
-        }
+        const px = Number(note.dataset.anchorX), py = Number(note.dataset.anchorY);
         const endX = plate.left - bounds.left + px * plate.width;
         const endY = plate.top - bounds.top + py * plate.height;
         // Route the upper side leaders around the label above the compact plate.
-        const elbowX = i < 2 ? (left ? plate.left : plate.right) - bounds.left : endX;
+        const inset = i < 2 ? -4 : plate.width * .08;
+        const elbowX = middle ? x : (left ? plate.left + inset : plate.right - inset) - bounds.left;
         paths.push('<path d="M '+x+' '+y+' H '+elbowX+' V '+endY+' H '+endX+'"/><rect x="'+(endX-2)+'" y="'+(endY-2)+'" width="4" height="4"/>');
       }
       svg.innerHTML = paths.join('');
