@@ -681,12 +681,27 @@ function mountRecipeGallery(){
   if(slides.length<2)return;
   track.scrollLeft=initial*track.clientWidth;
   track.addEventListener('pointerdown',preparePoster,{once:true,passive:true});
+  let resizeAnimation;
+  function settleSlide(){
+    if(!track.isConnected || !track.clientWidth)return;
+    const index=Math.round(track.scrollLeft/track.clientWidth);
+    if(!slides[index] || Math.abs(track.scrollLeft-index*track.clientWidth)>1)return;
+    if(slides[index].getAttribute('aria-hidden')!=='true')return;
+    if(index)preparePoster();
+    const before=track.getBoundingClientRect().height;
+    resizeAnimation?.cancel();
+    markSlide(index);
+    const after=track.getBoundingClientRect().height;
+    if(Math.abs(before-after)>1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      resizeAnimation=track.animate([{height:before+'px'},{height:after+'px'}],{duration:200,easing:'ease-out'});
+    }
+  }
+  const hasScrollEnd='onscrollend' in track;
   track.addEventListener('scroll',()=>{
-    if(!track.isConnected)return;
     if(track.scrollLeft>0)preparePoster();
-    const index=Number(track.scrollLeft>=track.clientWidth/2);
-    if(slides[index].getAttribute('aria-hidden')==='true')markSlide(index);
+    if(!hasScrollEnd)settleSlide();
   },{passive:true});
+  if(hasScrollEnd)track.addEventListener('scrollend',settleSlide);
   function go(index){
     if(index)preparePoster();
     track.scrollTo({left:index*track.clientWidth,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
@@ -712,7 +727,7 @@ function renderRecipeDetail(r){
 
   screen.innerHTML=catalogueNotice()+'<article class="recipe-page"><div class="recipe-visual">'+recipeVisualMarkup(r,people,isSaved)+'</div><h1 tabindex="-1">'+esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))+'</h1>'+mealComponents(r)+
     (index<0?'<div class="recipe-plan-entry">'+button('Add to my plan','place-recipe','green wide','plus')+'<p>Pick a day and preview the grocery change before saving.</p></div>':'')+
-    '<div class="recipe-servings"><label for="recipe-servings">Recipe servings</label><input id="recipe-servings" class="control" type="number" min="1" max="24" value="'+people+'"><small>Adjusts the recipe quantities here. Your weekly grocery list stays at '+state.profile.people+' servings.</small></div>'+renderNutrition(r)+
+    '<div class="recipe-servings"><label for="recipe-servings">Recipe servings</label><input id="recipe-servings" class="control" type="number" min="1" max="24" value="'+people+'"><small>Ingredient amounts for '+people+' '+(people===1?'person':'people')+'. Weekly groceries cover '+state.profile.people+' '+(state.profile.people===1?'person':'people')+'.</small></div>'+renderNutrition(r)+
     '<section class="recipe-panel recipe-actions"><h2 class="recipe-kicker">Recipe notes</h2><p>Cook time: '+esc(r.minutes)+' min <span aria-hidden="true">&nbsp; | &nbsp;</span> Serves: '+people+'</p><div>'+button(cooked?'Cooked':'Mark as cooked','cooked','cook-check'+(cooked?' marked':''),'check','aria-pressed="'+cooked+'" aria-label="'+(cooked?'Undo cooked mark':'Mark as cooked')+'"')+'<div class="recipe-rating" role="group" aria-label="Rate this recipe">'+stars+'</div></div>'+(cooked?'<div class="cooking-record-summary"><p>Last cooked: '+esc(cookingDate(lastCook?.cookedAt))+'</p>'+button('Log another cook','log-cook','ghost small','plus')+'</div>':'')+'</section>'+
     '<div class="recipe-tabs" role="group" aria-label="Recipe sections">'+['ingredients','instructions'].map(tab=>button(cap(tab),'recipe-tab','recipe-tab','','data-id="'+tab+'" aria-pressed="'+(detailTab===tab)+'"')).join('')+'</div>'+
     (detailTab==='ingredients'?ingredientRows:instructions)+'<details class="recipe-panel recipe-quality"><summary>Kitchen test pending · cooking notes</summary><p>Quantities, cooking time and taste have not been validated by Mealday in a kitchen. The '+esc(r.minutes)+' min total is an estimate; allow extra time on your first cook.</p><p>Ingredient amounts are scaled to '+people+' '+(people===1?'serving':'servings')+'. Check ingredient labels for raw, cooked or drained quantities. Your ratings and cooking history are personal feedback.</p>'+button('Report a recipe issue','report-recipe','ghost small')+'</details>'+(guidedStep===null?renderCookingTimer():'')+'<label class="personal-notes"><span>Your notes</span><textarea id="recipe-note" maxlength="2000" placeholder="Add a note to this recipe…">'+esc(entry.note||'')+'</textarea></label>'+

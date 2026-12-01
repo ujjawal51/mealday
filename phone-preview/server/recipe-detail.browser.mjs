@@ -39,6 +39,7 @@ try{
  await page.getByLabel('Recipe servings').press('Tab');
  assert.doesNotMatch(await board.innerText(),/what’s\s+in your|\b\d+ servings?\b/i);
  assert.equal(await board.getByRole('heading').count(),0);
+ assert.match(await page.locator('.recipe-servings small').innerText(),/Ingredient amounts for 2 people\./);
  const scaled=await callouts.first().locator('small').innerText();
  assert.equal(Number.parseFloat(scaled),2*Number.parseFloat(original));
  for(const width of [320,390,768]){
@@ -49,7 +50,7 @@ try{
    const board=document.querySelector('.recipe-ingredient-board');
    const dish=board.querySelector('.visual-dish').getBoundingClientRect();
    const pins=Array.from(board.querySelectorAll('.poster-wires rect'),pin=>pin.getBoundingClientRect());
-   return pins.length===board.querySelectorAll('.poster-note').length &&
+   return pins.length===board.querySelectorAll('.poster-note[data-anchor-x]').length && pins.length>0 &&
     pins.every(pin=>pin.left>dish.left&&pin.right<dish.right&&pin.top>dish.top&&pin.bottom<dish.bottom);
   });
   const layout=await board.evaluate(el=>{
@@ -57,9 +58,9 @@ try{
    const dish=el.querySelector('.visual-dish').getBoundingClientRect();
    const frames=[...el.querySelectorAll('.poster-frame')];
    return {width:dish.width/scene.width,photos:frames.length,notes:el.querySelectorAll('.poster-note').length,
-    labelSize:parseFloat(getComputedStyle(el.querySelector('.poster-note strong')).fontSize)};
+    thumbnail:frames[0].getBoundingClientRect().width,labelSize:parseFloat(getComputedStyle(el.querySelector('.poster-note strong')).fontSize)};
   });
-  assert(layout.width>=.4&&layout.photos===layout.notes&&layout.labelSize>=12,JSON.stringify({width,...layout}));
+  assert(layout.width>=.4&&layout.photos===layout.notes&&layout.thumbnail>=45&&layout.labelSize>=12,JSON.stringify({width,...layout}));
   const frame=await track.boundingBox(),poster=await board.boundingBox();
   assert(Math.abs(frame.height-poster.height)<1);
   assert(frame.height<frame.width/1.15);
@@ -96,10 +97,20 @@ try{
  const dal=linked.locator('recipe-ingredient-poster');
  await dal.locator('.dish-cutout img').evaluate(image=>image.decode());
  assert.equal(await dal.locator('.poster-frame').count(),5);
- assert.match(await dal.locator('.poster-note').first().innerText(),/red lentils/i);
+ assert.equal(await dal.getByText('Red lentils',{exact:true}).count(),1);
  await linked.waitForSelector('.recipe-gallery[data-active="ingredients"]');
  await linked.getByRole('button',{name:'Show image 1 of 2: dish',exact:true}).click();
  await linked.waitForSelector('.recipe-gallery[data-active="dish"]');
  assert.equal(await linked.locator('.recipe-cover>img').getAttribute('src'),'/recipes/draft-dal-tadka.webp');
+ await linked.goto(origin+'/#ingredients/quality-masoor-rice');
+ const masoor=linked.locator('recipe-ingredient-poster');
+ await masoor.locator('.visual-dish img').evaluate(image=>image.decode());
+ await linked.waitForFunction(()=>document.querySelectorAll('.poster-wires rect').length===5);
+ const coordinates=await masoor.locator('.poster-note').evaluateAll(notes=>Object.fromEntries(notes.map(note=>[
+  note.querySelector('strong').textContent,[Number(note.dataset.anchorX),Number(note.dataset.anchorY)]
+ ])));
+ assert(coordinates['Basmati rice'][0]<.45 && coordinates['Basmati rice'][1]>.4);
+ assert(coordinates['Red lentils'][0]>.6 && coordinates['Red lentils'][1]>.4);
+ assert(coordinates.Cucumber[1]<.3 && coordinates.Onion[1]<.3 && coordinates.Tomatoes[1]<.3);
  await context.close();
 }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
