@@ -591,7 +591,6 @@ body[data-view=plan] .optional-fields .surface-card{box-shadow:none;border:0;pad
 .cooking-history-list{list-style:none;padding:0;display:grid;gap:14px}.cooking-history-list li{display:flex;align-items:flex-start;gap:12px;padding:18px}.cooking-history-list li>div{min-width:0}.cooking-history-list h2{font-size:18px;line-height:1.35;margin:0 0 6px}.cooking-history-list p{font-size:14px;line-height:1.5;color:#666;margin-bottom:10px}
 .history-check{display:grid;place-items:center;flex:none;border-radius:50%;background:#ecf5de;color:#507e1c;width:32px;height:32px}.history-check svg{width:20px;height:20px}
 .cooking-history-summary,.cooking-history-list li{background:#fff;border:1px solid var(--meal-border,#e7e7e5);border-radius:var(--card-radius,15px);box-shadow:var(--card-shadow,0 2px 4px #26262620)}
-.plan-personalisation{font-size:14px;line-height:1.5;color:#566542;background:#f0f5e7;border:1px solid #dce6cc;border-radius:12px;padding:12px 14px;margin:0 0 22px}
 .meal-recommendation{font-size:13px;line-height:1.4;color:#5c7335;margin:7px 0 0}
 .swap-option small{font-size:13px;color:#5c7335;line-height:1.4}
 
@@ -1043,7 +1042,6 @@ body[data-view=week] .meal-row>.plan-meal-swap svg{width:15px;height:15px}
 body[data-view=week] .week-bottom{margin-top:15px}
 body[data-view=week] .week-bottom .button.green{background:linear-gradient(103deg,#558026,#7ba72a);color:white;min-height:49px}
 .week-extras{margin:8px 0 0}
-.week-extras .plan-personalisation{margin:8px 0}
 .week-extras .week-share-link{background:transparent;color:#455b38;display:flex;margin:2px auto 0;min-height:42px;font-size:12px}
 @media(max-width:350px){
  body[data-view=week] main{padding-inline:12px}
