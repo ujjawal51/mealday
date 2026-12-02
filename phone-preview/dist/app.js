@@ -202,7 +202,7 @@ function week(){
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>':'')+
     planProtection()+ '<section class="meal-list" aria-label="Planned meals">'+(rows||'<div class="empty">Generate your first plan.</div>')+'</section>'+
     '<div class="week-bottom">'+button(busy?'Planning…':'Rebuild plan','generate','green wide','refresh',busy?'disabled':'')+button('','go-plan','ghost icon-only','settings','aria-label="Plan preferences"')+'</div>'+
-    '<div class="week-extras">'+pantryUsedSummary(result)+recommendationSummary(result)+(rows?button('Share plan','share-plan','week-share-link','share'):'')+'</div>';
+    '<div class="week-extras">'+pantryUsedSummary(result)+(rows?button('Share plan','share-plan','week-share-link','share'):'')+'</div>';
 }
 function dayPlan(){
  const meals=(state.result?.meals||[]).map((meal,index)=>({meal,index})).filter(({meal})=>meal.day===day);
@@ -238,13 +238,6 @@ function pantryUsedSummary(result){
  return '<details class="surface-card pantry-used"><summary>Using '+rows.length+' '+(rows.length===1?'ingredient':'ingredients')+' you already have</summary>'+
   '<p>These amounts are used in this plan. '+(covered?covered+' '+(covered===1?'item needs':'items need')+' no purchase.':'Buy only what is still needed.')+'</p><ul>'+
   rows.map(i=>'<li><strong>'+esc(i.name)+'</strong><span>'+quantity(Math.min(i.have,i.required))+' '+esc(i.unit)+' from home</span><small>'+(i.packs===0?'No purchase needed':quantity(i.need)+' '+esc(i.unit)+' still needed')+'</small></li>').join('')+'</ul></details>';
-}
-function recommendationSummary(result){
-  const info=result?.recommendationInfo;
-  if(!info)return '';
-  if(info.status!=='applied')return '<p class="plan-personalisation">Your plan fits your preferences. Personalisation was unavailable for this rebuild.</p>';
-  const factors=[info.ratings?'ratings':'',info.saved?'saved meals':'',(info.recentCooks||info.recentMeals)?'recent meals':''].filter(Boolean);
-  return '<p class="plan-personalisation">Suggestions use your '+esc(factors.join(', '))+'.'+(info.recentRemaining?' Some recent meals remain after balancing your ratings and current limits.':'')+(info.lowRatedRemaining?' Some lower-rated meals remain to fit your current limits.':'')+'</p>';
 }
 function swapCostText(cents){
   return cents>0?'Estimated saving AED '+priceMoney(cents/100):cents<0?'Costs AED '+priceMoney(-cents/100)+' more':'No change in estimated grocery spend';
