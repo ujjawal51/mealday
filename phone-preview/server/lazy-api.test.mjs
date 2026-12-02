@@ -33,5 +33,5 @@ test('Deferred classic engine still serves the full recipe catalogue',async()=>{
  const context=vm.createContext({window:{},console,URL,URLSearchParams,Request,Response,TextEncoder,TextDecoder,structuredClone,AbortController,setTimeout,clearTimeout,fetch:async()=>{throw Error("offline");}});
  vm.runInContext(await readFile(new URL(name,dist),'utf8'),context);
  const address=new URL('https://mealday.test/api/health');const response=await context.window.MealdayRecipeEngine(new Request(address),address);
- const health=await response.json();assert.equal(health.recipes,402);assert.equal(health.ok,true);
+ const health=await response.json();assert.equal(health.recipes,438);assert.equal(health.ok,true);
 });

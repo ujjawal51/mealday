@@ -1,6 +1,8 @@
+import {nutritionForRecipe} from '../dist/nutrition.js';
+import {recipeIngredients} from '../dist/api.js';
 import {createHash} from 'node:crypto';
-import {prepareCompleteMeals} from '../dist/meal-completeness.js';
-import {publicSnapshot} from '../dist/catalogue-schema.js';
+import {completeMealRoles,prepareCompleteMeals} from '../dist/meal-completeness.js';
+import {publicRecipe,publicSnapshot} from '../dist/catalogue-schema.js';
 export async function liveCatalogue(store){
  if(!store.publishedRecipes)throw Object.assign(Error('Live catalogue unavailable.'),{status:503});
  const documents=await store.publishedRecipes();
@@ -14,7 +16,25 @@ export async function liveCatalogue(store){
  return {...snapshot,revision};
 }
 export function catalogueSummary(r){return {id:r.id,name:r.name,minutes:r.time,cuisine:r.cuisine,diet:r.diet,meals:r.mealTypes,componentNames:r.componentNames,mealComplete:r.mealComplete,photoStatus:r.photoStatus,imageUrl:r.imageUrl};}
-export function catalogueDetail(r,ingredients){return {...catalogueSummary(r),items:r.items.map(([id,amount])=>({id,amount,name:ingredients[id].name,unit:ingredients[id].unit})),steps:r.steps,appliances:r.appliances,source:r.sourceUrl,sourceName:r.sourceName||r.authorship,licence:r.licence,ingredientCost:Math.round(r.items.reduce((n,[id,amount])=>n+amount/ingredients[id].pack*ingredients[id].price,0)*100)/100};}
+export function catalogueDetail(r,ingredients){return {...catalogueSummary(r),nutrition:nutritionForRecipe(r,ingredients,recipeIngredients),items:r.items.map(([id,amount])=>({id,amount,name:ingredients[id].name,unit:ingredients[id].unit})),steps:r.steps,appliances:r.appliances,source:r.sourceUrl,sourceName:r.sourceName||r.authorship,licence:r.licence,ingredientCost:Math.round(r.items.reduce((n,[id,amount])=>n+amount/ingredients[id].pack*ingredients[id].price,0)*100)/100};}
+
+export async function liveRecipeDetail(store,id){
+ if(store.publishedRecipe){
+  const row=publicRecipe(await store.publishedRecipe(id));
+  if(!row)return null;
+  const {data,ingredients}=row;
+  // Existing complete plates can be served with a single indexed lookup.
+  // Recipes that need a side still use the shared stock for meal assembly.
+  const roles=completeMealRoles(data,ingredients);
+  if(!data.mealTypes.some(meal=>meal==='lunch'||meal==='dinner')||
+     (data.mealAssemblyVersion===2&&roles.starch&&roles.protein&&roles.vegetables)){
+   return catalogueDetail(prepareCompleteMeals([data],ingredients)[0],ingredients);
+  }
+ }
+ const snapshot=await liveCatalogue(store);
+ const recipe=snapshot.recipes.find(row=>row.id===id);
+ return recipe?catalogueDetail(recipe,snapshot.ingredients):null;
+}
 
 export function matchesCatalogueTag(header,etag){
  const plain=value=>value.trim().replace(/^W\//,'');

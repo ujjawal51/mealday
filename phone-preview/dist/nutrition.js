@@ -25,3 +25,11 @@ export function calculateNutrition(items, data=nutritionData){
   return {complete:missing.length===0,totals:missing.length?null:totals,references,missing};
 }
 export const nutritionSource=nutritionData.source;
+
+export function nutritionForRecipe(r,stock,approvedStock){
+ const result=calculateNutrition(r.items.map(([id,amount])=>({id,amount,name:stock[id].name,unit:stock[id].unit})));
+ // Existing source conversions are tied to a named ingredient identity and unit.
+ const changed=r.items.filter(([id])=>{const approved=approvedStock[id];return approved&&(approved.name!==stock[id].name||approved.unit!==stock[id].unit||approved.kind!==stock[id].kind)});
+ if(changed.length)return {...result,complete:false,totals:null,missing:[...result.missing,...changed.map(([id])=>({id,name:stock[id].name,reason:'Ingredient identity changed; nutrition references require review.'}))]};
+ return result;
+}

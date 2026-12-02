@@ -1,5 +1,5 @@
 import {priceRequest,quoteStorePrices} from './store-prices.mjs';
-import {liveCatalogue,catalogueSummary,catalogueDetail,matchesCatalogueTag} from './live-catalogue.mjs';
+import {liveCatalogue,catalogueSummary,liveRecipeDetail,matchesCatalogueTag} from './live-catalogue.mjs';
 import {isIP} from 'node:net';
 import {gzip} from 'node:zlib';
 import {promisify} from 'node:util';
@@ -64,6 +64,10 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
         }
         if(path==='/api/catalogue'||path==='/api/recipes'||path.startsWith('/api/recipe/')){
           if(req.method!=='GET')return send(405,{error:'Method not allowed.'},{Allow:'GET'});
+          if(path.startsWith('/api/recipe/')){
+            const recipe=await liveRecipeDetail(store,decodeURIComponent(path.slice('/api/recipe/'.length)));
+            return recipe?send(200,recipe):send(404,{error:'Recipe not found or no longer published.'});
+          }
           const snapshot=await liveCatalogue(store),etag='W/"'+snapshot.revision+'"';
           if(path==='/api/catalogue'){
             const headers={'ETag':etag,'Cache-Control':'no-cache','Vary':'Accept-Encoding'};
@@ -79,10 +83,6 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
               res.writeHead(200,{...headers,'Content-Type':'application/json','Content-Encoding':'gzip','Content-Length':bytes.length,'X-Content-Type-Options':'nosniff'});return res.end(bytes);
             }
             return send(200,snapshot,headers);
-          }
-          if(path.startsWith('/api/recipe/')){
-            const id=decodeURIComponent(path.slice('/api/recipe/'.length)),recipe=snapshot.recipes.find(r=>r.id===id);
-            return recipe?send(200,catalogueDetail(recipe,snapshot.ingredients)):send(404,{error:'Recipe not found or no longer published.'});
           }
           const params=new URL(req.url,origin).searchParams,q=(params.get('q')||'').slice(0,100).toLowerCase(),cuisine=params.get('cuisine'),diet=params.get('diet');
           const diets={Vegan:'vegan',Vegetarian:'vegetarian',Pescatarian:'fish','Non-vegetarian':'meat'};

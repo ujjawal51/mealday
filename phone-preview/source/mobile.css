@@ -1139,3 +1139,10 @@ body[data-view=recipe] .recipe-cover.recipe-gallery-slide{border-radius:0}
 .poster-note strong{margin-top:2px;font-family:var(--app-font);font-weight:750;font-size:clamp(13px,3.6cqw,16px);line-height:1.12}
 .poster-note small{margin-top:1px;font-size:clamp(12px,3cqw,14px);line-height:1.18;color:#405943;font-variant-numeric:tabular-nums}
 .recipe-ingredient-board footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 0;padding-top:3px;border-top:1px solid #a8b29b;text-align:right;color:#465842;font:500 clamp(11px,3cqw,15px)/1.3 ui-monospace,monospace}
+
+.recipe-cook-entry { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:.75rem; margin:.5rem auto 1rem; }
+.recipe-cook-entry strong { color:var(--meal-ink); }
+.recipe-loading { padding:1rem; }
+.retailer-item-search { list-style:none; padding:0; margin:.75rem 0 0; }
+.retailer-item-search li { display:flex; align-items:center; justify-content:space-between; gap:.75rem; border-top:1px solid #dce4d7; }
+.retailer-item-search a { flex:none; padding:.75rem 0; color:#215839; font-weight:650; }

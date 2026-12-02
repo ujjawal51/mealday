@@ -75,7 +75,7 @@ let cookingHistory=loadHistory(storedCookingHistory,state.cooked,[...(state.resu
 let options=null, view=state.result?'week':'welcome', day=state.profile.days[0], busy=false, error='', toastTimer, requestId=0, recipeSequence=0;
 let library={recent:[],respectPreferences:true,q:'',cuisine:'',diet:'',saved:false,rows:[],count:0,next:null,loading:false,error:''};
 let libraryDelay, swapPreview=null, swapUndo=null, placementPreview=null, carryoverPlan=null, carryoverFormRows=[], swapIndex=null,shoppingFilter='all',shoppingPricesOpen=false;
-let detail=null, recipeServings=null, recipeVisual='dish', detailTab='ingredients', guidedStep=null, recipeOrigin='week', recipeScroll=0, recipeSequenceId=0;
+let recipeLoadError='', detail=null, recipeServings=null, recipeVisual='dish', detailTab='ingredients', guidedStep=null, recipeOrigin='week', recipeScroll=0, recipeSequenceId=0;
 const cookingTimer=createCookingTimer({onTick:updateTimerDisplay,onComplete:()=>notify('Your 5-minute timer finished.')});
 let cloudApplying=false,deletingAccount=false;
 const cloudBackup=createCloudBackup({snapshot:()=>({state:structuredClone(state),history:structuredClone(cookingHistory)}),apply:data=>{
@@ -108,11 +108,11 @@ function rememberPlan(result){
   return [...(state.planHistory||[]),{at:new Date().toISOString(),ids:result.meals.map(r=>r.id)}].slice(-8);
 }
 let lastCatalogueMode='live';
-async function request(path,body) {
+async function request(path,body,offline=false) {
   if(body&&['/api/plan','/api/swaps','/api/swap'].includes(path))body={...body,signals:recommendationSignals()};
   const url=new URL(path,location.origin);
   const init=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
-  const res=await api(new Request(url,init),url);
+  const res=await api(new Request(url,init),url,offline);
   const mode=res.headers.get('X-Mealday-Catalogue');
   if(mode&&mode!==lastCatalogueMode){
     if(mode==='cached-offline')notify('Recipe service unavailable. Using your last synced catalogue; recent edits may be missing.');
@@ -172,7 +172,11 @@ function render(){
     const holder=screen.querySelector('[data-google-signin]');
     if(holder){const chosen=structuredClone(wizardDraft);mountGoogleSignIn(holder,{onSuccess:async()=>{await cloudBackup.init();wizardDraft=chosen;await finishOnboarding();}});}
   }
-  if(view==='recipe'&&detail)renderRecipeDetail(detail);
+  if(view==='recipe'){
+    if(detail)renderRecipeDetail(detail);
+    else screen.innerHTML='<section class="recipe-loading">'+button('Back','recipe-back','ghost','back')+
+      (recipeLoadError?'<h1>Couldn’t open this recipe</h1><p role="alert">'+esc(recipeLoadError)+'</p>'+button('Try again','retry-recipe','green'):'<p role="status">Opening recipe…</p>')+'</section>';
+  }
   if(view==='welcome')previewSlideshow.start();else {previewSlideshow.stop();previewHovered=false;}
 }
 function heading(title,description){return '<div class="page-head"><h1>'+title+'</h1><p>'+description+'</p></div>';}
@@ -495,14 +499,17 @@ const retailers=new Map([
 let shoppingRetailer=null;
 function shopOrShare(){
  const retailer=shoppingRetailer||(retailers.has(state.profile.shop)?state.profile.shop:retailers.keys().next().value);
- const count=shoppingItems().filter(item=>!state.checked.includes(item.key)).length+(state.extraGroceries||[]).filter(item=>!item.checked).length;
+ const remaining=[...shoppingItems().filter(item=>!state.checked.includes(item.key)),...(state.extraGroceries||[]).filter(item=>!item.checked)];
+ const count=remaining.length;
+ const productLinks=retailer==='LuLu'&&count?'<ul class="retailer-item-search">'+remaining.map(item=>
+   '<li><span>'+esc(item.name)+'</span><a href="https://gcc.luluhypermarket.com/en-ae/list/?search_text='+esc(encodeURIComponent(item.name))+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('Find '+item.name+' at LuLu')+'">Find at LuLu</a></li>').join('')+'</ul>':'';
  return '<section class="shop-share-page">'+button('Grocery list','go-shopping','ghost day-back','back')+
   '<header class="shop-share-hero"><h1>Shop or share</h1></header>'+
   '<article class="surface-card shopping-together"><img src="/chef.png" alt="" width="60" height="73"><div><h2>Shopping together?</h2><p>Share your grocery list with someone.</p>'+button('Share grocery list','shopping-share','ghost small','share')+'</div></article>'+
   '<section class="surface-card retailer-card"><h2>Choose a store</h2><p>'+count+' '+(count===1?'item':'items')+' left to buy · '+esc(state.profile.city)+'</p>'+
   '<div class="retailer-grid" role="group" aria-label="Grocery stores">'+[...retailers.keys()].map(name=>button(esc(name),'retailer','ghost','','data-id="'+esc(name)+'" aria-pressed="'+(name===retailer)+'"')).join('')+'</div>'+
   '<div class="retailer-actions">'+button('Copy list','copy','ghost','copy')+'<a class="button green" href="'+retailers.get(retailer)+'" target="_blank" rel="noopener noreferrer">Open '+esc(retailer)+'</a></div>'+
-  '<p class="quick-help">Use your list to add items in the store. Check current prices and delivery with the retailer.</p></section></section>';
+  '<p class="quick-help">Use your list to add items in the store. Check current prices and delivery with the retailer.</p>'+productLinks+'</section></section>';
 }
 function openCheckoutComparison(){
   openDialog('Compare with my checkout','Manual comparison · nothing is saved or sent.',
@@ -608,26 +615,53 @@ async function changePantry(id,amount){
   }catch(err){notify(err.message);return false;}
   finally{busy=false;kitchenRenderFocus(id);}
 }
-async function showRecipe(id,initialVisual){
-  const active=++recipeSequenceId, origin=view;
+function recipeHash(id,visual){return '#'+(visual==='ingredients'?'ingredients':'recipe')+'/'+encodeURIComponent(id);}
+async function readRecipe(id){
+  const path='/api/recipe/'+encodeURIComponent(id);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+  let missing=false;
   try{
-    const saved=['week','day'].includes(origin)?state.result?.recipes?.[id]:null;
-    const recipe=saved||await request('/api/recipe/'+encodeURIComponent(id));
-    if(active!==recipeSequenceId||view!==origin)return;
-    if(origin!=='recipe'){
-      recipeOrigin=origin;
-      recipeScroll=window.scrollY;
+    const response=await fetch(path,{credentials:'omit',cache:'no-cache',signal:controller.signal});
+    missing=response.status===404;
+    if(response.ok){
+      const recipe=await response.json();
+      if(recipe.id===id&&Array.isArray(recipe.items)&&Array.isArray(recipe.steps))return {recipe,live:true};
     }
+  }catch{}finally{clearTimeout(timer);}
+  if(missing)throw Error('This recipe is no longer available.');
+  try{return {recipe:await request(path,undefined,true),live:false};}
+  catch{throw Error('Couldn’t reach Mealday, and this recipe is unavailable offline. Try again when connected.');}
+}
+async function showRecipe(id,initialVisual){
+  const active=++recipeSequenceId,origin=view;
+  const saved=!initialVisual&&['week','day'].includes(origin)?state.result?.recipes?.[id]:null;
+  if(origin!=='recipe'){
+    recipeOrigin=initialVisual?(history.state?.mealdayOrigin?.view||origin):origin;
+    recipeScroll=initialVisual?(history.state?.mealdayOrigin?.scroll||0):window.scrollY;
+  }
+  if(!initialVisual){
+    if(origin!=='recipe'){
+      history.replaceState(history.state,'','#'+origin);
+      history.pushState({mealdayOrigin:{view:origin,scroll:recipeScroll,day}},'',recipeHash(id,'dish'));
+    }else history.replaceState(history.state,'',recipeHash(id,'dish'));
+  }
+  detail=null;
+  recipeLoadError='';
+  recipeVisual=initialVisual||'dish';
+  setView('recipe',false);
+  try{
+    const {recipe,live}=saved?{recipe:saved,live:false}:await readRecipe(id);
+    if(active!==recipeSequenceId||view!=='recipe')return;
+    if(live)lastCatalogueMode='live';
     detail=recipe;
     state.recentRecipeIds=[id,...(state.recentRecipeIds||[]).filter(x=>x!==id)].slice(0,10);persist();
     if(cookingHistory.events.some(e=>e.recipeId===recipe.id&&!e.name)){cookingHistory={...cookingHistory,events:cookingHistory.events.map(e=>e.recipeId===recipe.id?{...e,name:recipe.name}:e)};persistHistory();}
     detailTab='ingredients';
     guidedStep=null;
     recipeServings=null;
-    recipeVisual=initialVisual||'dish';
-    setView('recipe',!initialVisual);
+    render();
     screen.querySelector('h1')?.focus({preventScroll:true});
-  }catch(err){if(active===recipeSequenceId&&view===origin)notify(err.message);}
+  }catch(err){if(active===recipeSequenceId&&view==='recipe'){recipeLoadError=err.message;render();}}
 }
 function ingredientIcon(item){return '<img class="ingredient-image" src="'+ingredientPicture(item.name)+'" alt="" width="24" height="24" loading="lazy">';}
 function mealComponents(r){return r.mealComplete&&r.componentNames?.length>1?'<p class="meal-components">Includes: '+r.componentNames.slice(1).map(esc).join(' · ')+'</p>':'';}
@@ -667,6 +701,8 @@ function mountRecipeGallery(){
   const dots=screen.querySelectorAll('.gallery-dots button');
   function markSlide(index){
     recipeVisual=index===1?'ingredients':'dish';
+    const hash=recipeHash(detail.id,recipeVisual);
+    if(location.hash!==hash)history.replaceState(history.state,'',hash);
     gallery.dataset.active=recipeVisual;
     slides.forEach((slide,i)=>slide.setAttribute('aria-hidden',String(i!==index)));
     dots.forEach((dot,i)=>dot.setAttribute('aria-pressed',String(i===index)));
@@ -723,12 +759,13 @@ function renderRecipeDetail(r){
   const ingredientRows='<ul class="recipe-ingredients">'+r.items.map(item=>'<li><span aria-hidden="true">'+ingredientIcon(item)+'</span><strong>'+esc(item.name)+'</strong><small>'+quantity(item.amount*people)+' '+esc(item.unit)+'</small></li>').join('')+'</ul>';
   const instructions='<div class="recipe-instructions">'+(guidedStep===null?
     button('Cook step-by-step','guide-start','guide-start ghost','right')+'<ol>'+r.steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol>':
-    '<section class="guided-cook recipe-panel"><span class="recipe-kicker">Step '+(guidedStep+1)+' of '+r.steps.length+'</span><progress class="guided-progress" max="'+r.steps.length+'" value="'+(guidedStep+1)+'" aria-label="Cooking progress"></progress><span class="guided-number" aria-hidden="true">'+String(guidedStep+1).padStart(2,'0')+'</span><h2 class="guided-title">'+(guidedStep===0?'Let’s get ready.':'Keep cooking')+'</h2><p>'+esc(r.steps[guidedStep])+'</p><details><summary>Ingredients for this meal · '+people+' '+(people===1?'serving':'servings')+'</summary>'+ingredientRows+'</details>'+renderCookingTimer()+'<div class="guided-actions">'+button('Previous','guide-prev','ghost','',''+(guidedStep===0?'disabled':''))+button(guidedStep===r.steps.length-1?'Finish':'Next step','guide-next','green')+'</div></section>')+'</div>';
+    '<section class="guided-cook recipe-panel"><span class="recipe-kicker">Step '+(guidedStep+1)+' of '+r.steps.length+'</span><progress class="guided-progress" max="'+r.steps.length+'" value="'+(guidedStep+1)+'" aria-label="Cooking progress"></progress><span class="guided-number" aria-hidden="true">'+String(guidedStep+1).padStart(2,'0')+'</span><h2 class="guided-title" tabindex="-1">'+(guidedStep===0?'Let’s get ready.':'Keep cooking')+'</h2><p>'+esc(r.steps[guidedStep])+'</p><details><summary>Ingredients for this meal · '+people+' '+(people===1?'serving':'servings')+'</summary>'+ingredientRows+'</details>'+renderCookingTimer()+'<div class="guided-actions">'+button('Previous','guide-prev','ghost','',''+(guidedStep===0?'disabled':''))+button(guidedStep===r.steps.length-1?'Finish':'Next step','guide-next','green')+'</div></section>')+'</div>';
 
   screen.innerHTML=catalogueNotice()+'<article class="recipe-page"><div class="recipe-visual">'+recipeVisualMarkup(r,people,isSaved)+'</div><h1 tabindex="-1">'+esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))+'</h1>'+mealComponents(r)+
+    '<div class="recipe-cook-entry"><strong>'+esc(r.minutes)+' min total</strong>'+button(guidedStep===null?'Start cooking':'Resume cooking','cook-entry','green','right')+'</div>'+
     (index<0?'<div class="recipe-plan-entry">'+button('Add to my plan','place-recipe','green wide','plus')+'<p>Pick a day and preview the grocery change before saving.</p></div>':'')+
     '<div class="recipe-servings"><label for="recipe-servings">Recipe servings</label><input id="recipe-servings" class="control" type="number" min="1" max="24" value="'+people+'"><small>Ingredient amounts for '+people+' '+(people===1?'person':'people')+'. Weekly groceries cover '+state.profile.people+' '+(state.profile.people===1?'person':'people')+'.</small></div>'+renderNutrition(r)+
-    '<section class="recipe-panel recipe-actions"><h2 class="recipe-kicker">Recipe notes</h2><p>Cook time: '+esc(r.minutes)+' min <span aria-hidden="true">&nbsp; | &nbsp;</span> Serves: '+people+'</p><div>'+button(cooked?'Cooked':'Mark as cooked','cooked','cook-check'+(cooked?' marked':''),'check','aria-pressed="'+cooked+'" aria-label="'+(cooked?'Undo cooked mark':'Mark as cooked')+'"')+'<div class="recipe-rating" role="group" aria-label="Rate this recipe">'+stars+'</div></div>'+(cooked?'<div class="cooking-record-summary"><p>Last cooked: '+esc(cookingDate(lastCook?.cookedAt))+'</p>'+button('Log another cook','log-cook','ghost small','plus')+'</div>':'')+'</section>'+
+    '<section class="recipe-panel recipe-actions"><h2 class="recipe-kicker">Recipe notes</h2><div>'+button(cooked?'Cooked':'Mark as cooked','cooked','cook-check'+(cooked?' marked':''),'check','aria-pressed="'+cooked+'" aria-label="'+(cooked?'Undo cooked mark':'Mark as cooked')+'"')+'<div class="recipe-rating" role="group" aria-label="Rate this recipe">'+stars+'</div></div>'+(cooked?'<div class="cooking-record-summary"><p>Last cooked: '+esc(cookingDate(lastCook?.cookedAt))+'</p>'+button('Log another cook','log-cook','ghost small','plus')+'</div>':'')+'</section>'+
     '<div class="recipe-tabs" role="group" aria-label="Recipe sections">'+['ingredients','instructions'].map(tab=>button(cap(tab),'recipe-tab','recipe-tab','','data-id="'+tab+'" aria-pressed="'+(detailTab===tab)+'"')).join('')+'</div>'+
     (detailTab==='ingredients'?ingredientRows:instructions)+'<details class="recipe-panel recipe-quality"><summary>Kitchen test pending · cooking notes</summary><p>Quantities, cooking time and taste have not been validated by Mealday in a kitchen. The '+esc(r.minutes)+' min total is an estimate; allow extra time on your first cook.</p><p>Ingredient amounts are scaled to '+people+' '+(people===1?'serving':'servings')+'. Check ingredient labels for raw, cooked or drained quantities. Your ratings and cooking history are personal feedback.</p>'+button('Report a recipe issue','report-recipe','ghost small')+'</details>'+(guidedStep===null?renderCookingTimer():'')+'<label class="personal-notes"><span>Your notes</span><textarea id="recipe-note" maxlength="2000" placeholder="Add a note to this recipe…">'+esc(entry.note||'')+'</textarea></label>'+
     (index>=0?button('Swap this meal','swaps','recipe-swap ghost','swap','data-index="'+index+'"'):'')+
@@ -741,14 +778,19 @@ function updateJournal(id,patch){
   persist();
 }
 function leaveRecipe(){
+  if(history.state?.mealdayOrigin){history.back();return;}
+  ++recipeSequenceId;
   detail=null;
   setView(recipeOrigin);
   window.scrollTo(0,recipeScroll);
 }
 function moveGuide(step){
+  detailTab='instructions';
   guidedStep=step>=detail.steps.length?null:step;
   renderRecipeDetail(detail);
-  screen.querySelector('.recipe-tabs')?.scrollIntoView({block:'start'});
+  const guide=screen.querySelector('.guided-cook');
+  (guide||screen.querySelector('.recipe-tabs'))?.scrollIntoView({block:'start'});
+  guide?.querySelector('.guided-title')?.focus({preventScroll:true});
 }
 let swapRequest=0;
 async function swaps(index){
@@ -993,6 +1035,8 @@ document.addEventListener('click',async event=>{
   else if(action==='go-pantry')setView('pantry');
   else if(action==='recipe')await showRecipe(id);
   else if(action==='recipe-back')leaveRecipe();
+  else if(action==='retry-recipe')openLinkedRecipe();
+  else if(action==='cook-entry'&&detail)moveGuide(guidedStep??0);
   else if(action==='report-recipe'&&detail)openFeedback('support',true,'Recipe: '+detail.name+' ('+detail.id+')\n\nWhat needs a correction?\n');
   else if(action==='recipe-tab'&&detail){
     detailTab=id;guidedStep=null;renderRecipeDetail(detail);
@@ -1032,7 +1076,7 @@ document.addEventListener('click',async event=>{
     notify(state.planLocked?'This week is locked.':'This week is unlocked.');
   }
   else if(action==='close'){if(!deletingAccount)dialog.close();}
-  else if(action==='refresh-recipes'){if(detail){const id=detail.id;leaveRecipe();await showRecipe(id);}else await loadRecipes();}
+  else if(action==='refresh-recipes'){if(view==='recipe')openLinkedRecipe();else await loadRecipes();}
   else if(action==='more')await loadRecipes(true);
   else if(action==='saved'){clearTimeout(libraryDelay);library.saved=!library.saved;renderRecipes();await loadRecipes();}
   else if(action==='clear-recipe-filters'){clearTimeout(libraryDelay);library.q='';library.cuisine='';library.diet='';renderRecipes();await loadRecipes();}
@@ -1733,8 +1777,17 @@ if(persistHistory()&&Object.hasOwn(state,'cooked')){delete state.cooked;persist(
 cloudApplying=false;
 initNavigation();
 function openLinkedRecipe(){
-  const match=/^#(recipe|ingredients)\/([a-z0-9][a-z0-9-]{0,120})$/.exec(location.hash);
-  if(match)void showRecipe(match[2],match[1]==='ingredients'?'ingredients':'dish');
+  const match=/^#(recipe|ingredients)\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,149})$/.exec(location.hash);
+  if(match){
+    if(Number.isInteger(history.state?.mealdayOrigin?.day))day=history.state.mealdayOrigin.day;
+    void showRecipe(match[2],match[1]==='ingredients'?'ingredients':'dish');
+  }else if(view==='recipe'){
+    ++recipeSequenceId;
+    detail=null;
+    const target=location.hash.slice(1);
+    setView(Object.hasOwn(labels,target)||target==='welcome'?target:state.result?'week':'welcome',false);
+    if(target===recipeOrigin)window.scrollTo(0,recipeScroll);
+  }
 }
 setView(location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
 openLinkedRecipe();

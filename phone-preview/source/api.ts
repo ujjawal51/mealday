@@ -1,7 +1,7 @@
 import backup from './catalogue-backup.json';
 import {matchedMealStyles} from './meal-styles.mjs';
 import {swapBasketImpact} from '../dist/meal-carryover.js';
-import {calculateNutrition} from '../dist/nutrition.js';
+import {nutritionForRecipe} from '../dist/nutrition.js';
 import {
   assertPlanPreferences, assertWithinBudget, basket, canonicalIngredients, compatible,
   dishKey, generateDayPlan, initialProfile, recipes, stock, total,
@@ -91,11 +91,7 @@ function ingredientCost(r: Recipe) {
   return Math.round(cost*100)/100;
 }
 function recipeNutrition(r:Recipe){
- const result=calculateNutrition(r.items.map(([id,amount])=>({id,amount,name:stock[id].name,unit:stock[id].unit})));
- // Existing source conversions are tied to a named ingredient identity and unit.
- const changed=r.items.filter(([id])=>{const approved=(backup.ingredients as any)[id];return approved&&(approved.name!==stock[id].name||approved.unit!==stock[id].unit||approved.kind!==stock[id].kind)});
- if(changed.length)return {...result,complete:false,totals:null,missing:[...result.missing,...changed.map(([id])=>({id,name:stock[id].name,reason:'Ingredient identity changed; nutrition references require review.'}))]};
- return result;
+ return nutritionForRecipe(r,stock,backup.ingredients);
 }
 function styleRecipeIds(styles:string[]){
  if(!styles.length)return undefined;

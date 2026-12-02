@@ -5,11 +5,21 @@ import {once} from 'node:events';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {createApp} from './app.mjs';
-import {liveCatalogue} from './live-catalogue.mjs';
+import {liveCatalogue,liveRecipeDetail} from './live-catalogue.mjs';
+import {dinnerCoverageDocuments} from './dinner-coverage.mjs';
+import {recipeIngredients} from '../dist/api.js';
 import {catalogueDocuments} from './recipe-catalogue.mjs';
 import {publicRecipe,publicSnapshot} from '../dist/catalogue-schema.js';
 import {createLiveCatalogue} from '../dist/live-recipes.js';
 const documents=catalogueDocuments();
+test('A direct link reads one published quick dinner with the same nutrition as the full catalogue',async()=>{
+ const row=dinnerCoverageDocuments(recipeIngredients).find(doc=>doc.id==='mealday-quick-besan-chilla');
+ const expected=await liveRecipeDetail({publishedRecipes:async()=>[row]},row.id);
+ const store={publishedRecipe:async id=>id===row.id?row:null,publishedRecipes:()=>assert.fail('Unexpected full catalogue read')};
+ assert.deepEqual(await liveRecipeDetail(store,row.id),expected);
+ assert.equal(expected.minutes,20);
+ assert.equal(await liveRecipeDetail(store,'absent'),null);
+});
 test('Public projection validates all 420 records, strips private fields and blocks unsafe data',()=>{
  assert.equal(publicSnapshot(documents).recipes.length,420);
  const bsonRows=structuredClone(documents);for(const d of bsonRows)if(d.data.timing===undefined)d.data.timing=null;
@@ -30,7 +40,7 @@ test('Central GET API reflects inserts, edits, unpublishes and deletes without l
   assert.equal((await fetch(origin+'/api/catalogue',{headers:{'If-None-Match':'"old", '+etag}})).status,304);
   rows[0].data.name='Updated title';rows[0].data.items[0][1]=81;rows[0].data.steps[0]='Updated preparation instructions.';
   const next=await fetch(origin+'/api/catalogue',{headers:{'If-None-Match':etag}});assert.equal(next.status,200);assert.notEqual(next.headers.get('etag'),etag);
-  const detail=await (await fetch(origin+'/api/recipe/'+rows[0].id)).json();assert.equal(detail.name,'Updated title');assert.equal(detail.items[0].amount,81);assert.equal(detail.steps[0],'Updated preparation instructions.');
+  const detail=await (await fetch(origin+'/api/recipe/'+rows[0].id)).json();assert.equal(detail.name,'Updated title');assert.equal(detail.items[0].amount,81);assert.ok(detail.nutrition.references.length>0);assert.equal(detail.steps[0],'Updated preparation instructions.');
   const newDoc=structuredClone(rows[0]);newDoc.id=newDoc.data.id='new-central';newDoc.data.name='Inserted central recipe';rows.push(newDoc);
   assert.equal((await (await fetch(origin+'/api/recipes?q=Inserted')).json()).count,1);
   rows[1].published=false;assert.equal((await fetch(origin+'/api/recipe/new-central')).status,404);
