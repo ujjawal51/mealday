@@ -394,7 +394,7 @@ export const photoAnchors = new Map(Object.entries({
   "/recipes/target-desi-mas-huni.webp": {"tuna": [2, 0.31, 0.55], "quality-roti": [3, 0.79, 0.6]},
   "/recipes/target-desi-mustard-steamed-fish.webp": {"fishfillet": [2, 0.45, 0.55], "rice": [1, 0.73, 0.26], "cucumber": [3, 0.79, 0.7]},
   "/recipes/target-desi-prawn-patia.webp": {"target-shrimp": [0, 0.35, 0.45], "quality-roti": [1, 0.77, 0.28]},
-  "/recipes/target-desi-recheado-fish-rice.webp": {"fishfillet": [2, 0.35, 0.65], "rice": [4, 0.53, 0.29], "target-desi-vinegar": [3, 0.79, 0.67]},
+  "/recipes/target-desi-recheado-fish-rice.webp": {"fishfillet": [2, 0.35, 0.65], "rice": [4, 0.53, 0.29]},
   "/recipes/target-em-batheetha-bowl.webp": {"dates": [3, 0.65, 0.65]},
   "/recipes/target-em-beef-barley-soup-complete.webp": {"beef": [1, 0.59, 0.4], "carrot": [4, 0.44, 0.33]},
   "/recipes/target-em-beef-barley-soup.webp": {"beef": [2, 0.45, 0.65]},

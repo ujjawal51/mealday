@@ -73,6 +73,13 @@ function shortName(name) {
   return name.replace(/^(?:(?:ready-made|ready-to-eat|halal-labelled|egg- and dairy-free) )+/i, '')
     .replace(/ \([^()]+\)$/g, '').trim();
 }
+const posterNames = new Map([
+  ['alcohol-free distilled white vinegar', 'White vinegar'],
+  ['boneless smoked herring, chilled', 'Smoked herring'],
+  ['dried wheat noodles without egg', 'Wheat noodles'],
+  ['ready-baked plain flatbread base', 'Flatbread'],
+  ['salted white fish for desalting', 'Salted white fish'],
+]);
 const tiles = new Map();
 sheets.forEach((sheet, group) => sheet.forEach((aliases, position) => {
   for (const name of aliases.split('|')) tiles.set(name.toLowerCase(), {group, position});
@@ -82,7 +89,8 @@ export function posterIngredients(items) {
   const food = items.filter(item => item.amount > 0 && !/^(tap )?water$/i.test(item.name));
   const pictured = food.map(item => {
     const label = shortName(item.name);
-    return {item, label, tile: tiles.get(label.toLowerCase())};
+    const key = label.toLowerCase();
+    return {item, label: posterNames.get(key) || label, tile: tiles.get(key)};
   });
   const main = entry => !['g', 'ml'].includes(entry.item.unit) || entry.item.amount >= 12;
   const photos = pictured.filter(entry => entry.tile);

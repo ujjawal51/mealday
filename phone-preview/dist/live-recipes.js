@@ -1,14 +1,16 @@
 import {validateSnapshot} from './catalogue-schema.js';
-export function createLiveCatalogue({install,fetcher=(...args)=>fetch(...args),storage,clock=()=>Date.now(),status=()=>{}}){
+export function createLiveCatalogue({install,installBundled,fetcher=(...args)=>fetch(...args),storage,clock=()=>Date.now(),status=()=>{}}){
  try{if(storage===undefined)storage=globalThis.localStorage;}catch{}
  const key='mealday.public-catalogue.v1';let current,pending,loaded=false,mode='bundled-offline';
  const report=value=>{mode=value;status(value);};
  function apply(value){const snapshot=validateSnapshot(value);if(current?.revision!==snapshot.revision)install(snapshot);current=snapshot;}
  function cached(){try{const value=JSON.parse(storage?.getItem(key)||'null');if(value&&clock()-value.savedAt>=0&&clock()-value.savedAt<7*86400000)apply(value.snapshot);}catch{}}
+ const offlineMode=()=>current?'cached-offline':'bundled-offline';
+ function restore(){if(!loaded){loaded=true;cached();if(!current)installBundled?.();}}
  async function refresh(){
   if(pending)return pending;
   pending=(async()=>{
-   if(!loaded){loaded=true;cached();}
+   restore();
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
    try{
     const response=await fetcher('/api/catalogue',{credentials:'omit',cache:'no-store',headers:current?{'If-None-Match':'"'+current.revision+'"'}:{},signal:controller.signal});
@@ -22,5 +24,5 @@ export function createLiveCatalogue({install,fetcher=(...args)=>fetch(...args),s
   })().finally(()=>{pending=null;});
   return pending;
  }
- return {refresh,mode:()=>mode};
+ return {refresh,restore,offlineMode,mode:()=>mode};
 }
