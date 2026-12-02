@@ -1,0 +1,41 @@
+button.grocery-shop-week {background:#124735;color:white;min-height:46px;margin:8px 0 4px}
+.shop-week {--green:#165539;--ink:#22372b;color:var(--ink);max-width:820px;margin:auto;padding:8px 12px 104px}
+.sw-header {display:flex;align-items:center;gap:14px;margin:8px 0 18px}
+.sw-header p,.sw-header h1,.sw-card h2,.sw-option p {margin:0}
+.sw-header h1 {font-size:clamp(25px,5vw,37px);line-height:1.15}
+.sw-header p,.sw-need,.sw-progress,.sw-total small {font-size:.85rem;color:#526458}
+.sw-back,.sw-dialog header button {border:1px solid #d1dccf;background:white;border-radius:50%;font-size:23px;width:44px;height:44px;flex:none}
+.sw-progress {padding-bottom:12px;border-bottom:1px solid #d6dfd4}
+.sw-notice {padding:10px 12px;border-radius:8px;background:#f1f5e9;font-size:.9rem}
+.sw-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}
+.sw-card {min-width:0;display:flex;flex-direction:column;align-items:stretch}
+.sw-photo {position:relative;aspect-ratio:1.14;background:#fff;border-radius:12px;overflow:hidden}
+.sw-photo img,.sw-option img {width:100%;height:100%;object-fit:contain;display:block}
+.sw-check {position:absolute;inset:4px 4px auto auto;background:var(--green);color:white;font-size:16px;font-weight:bold;border:0;border-radius:50%;width:34px;height:34px}
+.sw-card h2 {font-size:1.02rem;line-height:1.22;margin-top:9px;overflow-wrap:anywhere}
+.sw-card p {line-height:1.28;margin:4px 0;overflow-wrap:anywhere}
+.sw-product {font-size:.9rem;color:#374a3e}
+.sw-price {font-size:.95rem}
+.sw-price del,.sw-option del {color:#66716b;font-size:.8rem}
+.sw-tools {margin-top:auto}
+.sw-choice,.sw-step button,.sw-dialog button {cursor:pointer;font:inherit}
+.sw-choice {font-size:.88rem;font-weight:650;line-height:1.2;background:transparent;color:var(--green);border:0;padding:6px 0;min-height:42px;text-align:start}
+.sw-step {display:flex;align-items:center;justify-content:space-between;background:#edf2ec;border-radius:22px;margin-top:6px}
+.sw-step button {border:none;background:transparent;min-height:40px;min-width:40px;font-size:1.2rem}
+.sw-bar {position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,820px);display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border-top:1px solid #d6dfd4;padding:10px 16px max(10px,env(safe-area-inset-bottom));box-sizing:border-box}
+.sw-total {display:grid;text-align:start}
+.sw-cart {background:var(--green);color:white;text-decoration:none;border-radius:26px;padding:12px 18px;text-align:center;font-weight:650}
+.sw-cart[aria-disabled] {color:#526458;background:#e4eae4}
+dialog.sw-dialog {width:min(92vw,510px);max-height:83dvh;color:var(--ink);background:white;border:1px solid #d1dccf;border-radius:18px;padding:16px;overflow:auto;margin:auto}
+.sw-dialog::backdrop {background:#132b21a9}
+.sw-dialog header,.sw-dialog form div {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sw-dialog header h2 {font-size:1.35rem;margin:0}
+.sw-dialog form {margin:12px 0}
+.sw-dialog label {display:block;font-size:.87rem;margin-bottom:4px}
+.sw-dialog input {min-width:0;flex:1;padding:10px;border:1px solid #b7c8bb;border-radius:8px;font:inherit}
+.sw-dialog form button,.sw-option button {background:var(--green);color:white;padding:9px 12px;border:0;border-radius:18px;min-height:42px}
+.sw-option {display:grid;grid-template-columns:52px 1fr auto;gap:9px;align-items:center;padding:12px 0;border-top:1px solid #dee5dc;font-size:.9rem}
+.sw-option img {height:52px}
+.sw-option a {color:var(--green)}
+.sw-option button:disabled {background:#e2e7e2;color:#526458}
+@media(min-width:680px){.sw-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.sw-photo{aspect-ratio:1.45}}

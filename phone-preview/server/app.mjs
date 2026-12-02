@@ -1,3 +1,4 @@
+import {createQualityFood} from './qualityfood.mjs';
 import {priceRequest,quoteStorePrices} from './store-prices.mjs';
 import {liveCatalogue,catalogueSummary,liveRecipeDetail,matchesCatalogueTag} from './live-catalogue.mjs';
 import {isIP} from 'node:net';
@@ -12,7 +13,7 @@ import {token,digest,passwordHash,passwordMatches,validateAccount,validateSnapsh
 import {validateFeedback} from './feedback.mjs';
 const DAY=86400000;
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.ico':'image/x-icon','.woff2':'font/woff2'};
-export function createApp({store,origin,production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,photoCalories=null,staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
+export function createApp({store,origin,production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
   const limits=new Map();let dummy,wireCache;
   const googleCookieName=production?'__Host-mealday_google':'mealday_google';
   const googleCookie=(value,maxAge)=>`${googleCookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${production?'; Secure':''}`;
@@ -52,6 +53,13 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
             if(!await store.saveFeedback(submission))return send(409,{error:'This reference is already in use. Please try again.'});
           }catch{return send(503,{error:'Feedback could not be sent. Please try again.'});}
           return send(201,{reference:submission._id});
+        }
+        if(path==='/api/shop-week/products'){
+          if(req.method!=='GET')return send(405,{error:'Method not allowed.'},{Allow:'GET'});
+          const query=new URL(req.url,origin).searchParams.get('q')?.trim().replace(/\s+/g,' ');
+          if(!query||query.length>80||!/[\p{L}\p{N}]/u.test(query))return send(400,{error:'Enter an ingredient name.'});
+          try{return send(200,await qualityFood(query.toLowerCase()),{'Cache-Control':'public, max-age=60'});}
+          catch{return send(503,{error:'QualityFood products could not load. Try again.'});}
         }
         if(path==='/api/store-prices'){
           if(req.method!=='POST')return send(405,{error:'Send a grocery price request.'},{Allow:'POST'});

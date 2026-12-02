@@ -92,3 +92,5 @@ try{
  await page.setViewportSize({width:320,height:750});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await context.close();console.log('Shopping list browser passed: local ingredient images, bought progress, All/To buy/Bought, reset, extra items, native share and copy fallback, 390px and 320px layout.');
 }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
+
+await import('./shop-week.browser.mjs');
