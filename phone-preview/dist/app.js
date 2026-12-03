@@ -141,7 +141,7 @@ function initNavigation(){
     b.innerHTML=icon(name==='calories'?'camera':name==='plan'?'plate':name==='settings'?'gear':name==='recipes'?'plate':name)+'<span>'+labels[name]+'</span>';
   }
 }
-let leaveShopWeek;
+let leaveShopWeek, directShopRequest=false;
 function renderShopWeek(){
   if(screen.querySelector('.shop-week'))return;
   const host=document.createElement('section');
@@ -156,8 +156,8 @@ function renderShopWeek(){
   const moduleUrl='/shop-week.js';
   import(moduleUrl).then(module=>{
     if(!host.isConnected)return;
-    const restricted=(state.profile.diet&&state.profile.diet!=='Any')||(state.profile.allergies||[]).some(x=>x!=='None');
-    leaveShopWeek=module.mount(host,{ingredients:[...remaining,...extras].map(row=>({...row,picture:ingredientPicture(row.name)})),restricted,back:()=>setView('shopping')});
+    const direct=directShopRequest;directShopRequest=false;
+    leaveShopWeek=module.mount(host,{ingredients:[...remaining,...extras].map(row=>({...row,picture:ingredientPicture(row.name)})),profile:state.profile,direct,back:()=>setView('shopping')});
   }).catch(()=>{
     if(host.isConnected)host.innerHTML='<p>Store products could not open.</p>'+button('Grocery list','go-shopping','ghost');
   });
@@ -499,7 +499,7 @@ function shopping(){
  }).join('');
  const extraRows=extraGroceryList();shown+=extras.filter(i=>shoppingVisible(i.checked)).length;
  const tabs=[['all','All'],['todo','To buy'],['bought','Bought']].map(([id,label])=>button(label,'shopping-filter','shopping-tab'+(shoppingFilter===id?' selected':''),'','data-id="'+id+'" aria-pressed="'+(shoppingFilter===id)+'"')).join('');
- return '<div class="shopping-page clean-grocery-list '+(shoppingPricesOpen?'show-prices':'')+'"><header class="grocery-header">'+button('←','go-week','grocery-back','','aria-label="Back to my week"')+'<p>This week</p><h1>Grocery list</h1><div class="grocery-store-pill"><span class="grocery-store-name">'+esc(state.profile.shop)+'</span><span class="grocery-done">'+bought+'/'+total+' done</span></div>'+groceryTotal+'<span class="shopping-progress-label" aria-live="polite">'+bought+' / '+total+' items bought</span><progress class="shopping-progress" value="'+bought+'" max="'+Math.max(1,total)+'" aria-label="Shopping progress"></progress></header>'+(bought<total?button('Shop ingredients','shop-week','green wide grocery-shop-week','shopping'):'')+'<div class="grocery-actions">'+button('Copy list','copy','grocery-copy')+button('Share','shopping-share','grocery-share')+'</div>'+button('Shop or share','shop-share','ghost wide grocery-handoff','share')+(state.result?button('Compare receipt','compare-checkout','ghost wide'):'')+planProtection()+pantryUsedSummary(state.result)+button('+ Add groceries','grocery-add','green wide grocery-add')+'<section class="shopping-list-card"><div class="shopping-groups">'+rows+extraRows+(!shown?'<div class="shopping-empty">'+(shoppingFilter==='bought'?'No items bought yet.':shoppingFilter==='todo'?'Everything is bought. You’re ready to cook!':state.result?'You have enough ingredients for your plan.':'Plan your meals to build a shopping list.')+'</div>':'')+'</div></section><section class="grocery-list-tools"><h2>List tools</h2><div class="shopping-toolbar"><div class="shopping-tabs" role="group" aria-label="Filter shopping list">'+tabs+'</div>'+button('Reset','shopping-reset','shopping-reset','','aria-label="Reset bought items" '+(!bought?'disabled':''))+'</div>'+button(shoppingPricesOpen?'Hide price details':'Prices & product options','shopping-prices','ghost wide','','aria-expanded="'+shoppingPricesOpen+'"')+'</section>'+
+ return '<div class="shopping-page clean-grocery-list '+(shoppingPricesOpen?'show-prices':'')+'"><header class="grocery-header">'+button('←','go-week','grocery-back','','aria-label="Back to my week"')+'<p>This week</p><h1>Grocery list</h1><div class="grocery-store-pill"><span class="grocery-store-name">'+esc(state.profile.shop)+'</span><span class="grocery-done">'+bought+'/'+total+' done</span></div>'+groceryTotal+'<span class="shopping-progress-label" aria-live="polite">'+bought+' / '+total+' items bought</span><progress class="shopping-progress" value="'+bought+'" max="'+Math.max(1,total)+'" aria-label="Shopping progress"></progress></header>'+(bought<total?button('Order matched items at QualityFood','order-week','green wide grocery-shop-week','shopping')+button('Review products','shop-week','ghost wide'):'')+'<div class="grocery-actions">'+button('Copy list','copy','grocery-copy')+button('Share','shopping-share','grocery-share')+'</div>'+button('Shop or share','shop-share','ghost wide grocery-handoff','share')+(state.result?button('Compare receipt','compare-checkout','ghost wide'):'')+planProtection()+pantryUsedSummary(state.result)+button('+ Add groceries','grocery-add','green wide grocery-add')+'<section class="shopping-list-card"><div class="shopping-groups">'+rows+extraRows+(!shown?'<div class="shopping-empty">'+(shoppingFilter==='bought'?'No items bought yet.':shoppingFilter==='todo'?'Everything is bought. You’re ready to cook!':state.result?'You have enough ingredients for your plan.':'Plan your meals to build a shopping list.')+'</div>':'')+'</div></section><section class="grocery-list-tools"><h2>List tools</h2><div class="shopping-toolbar"><div class="shopping-tabs" role="group" aria-label="Filter shopping list">'+tabs+'</div>'+button('Reset','shopping-reset','shopping-reset','','aria-label="Reset bought items" '+(!bought?'disabled':''))+'</div>'+button(shoppingPricesOpen?'Hide price details':'Prices & product options','shopping-prices','ghost wide','','aria-expanded="'+shoppingPricesOpen+'"')+'</section>'+
  (state.result?'<section class="shopping-price-area" aria-label="Grocery pricing"><div class="surface-card shopping-head"><div><p class="section-caption">Estimated grocery total</p><strong>AED '+priceMoney(state.result.total)+'</strong><p class="subtle">'+esc(state.profile.shop)+' · '+esc(state.profile.city||'Dubai')+'<br>Delivery and checkout fees not included</p></div>'+button('Change store','go-plan','ghost small')+'</div>'+storePricePanel()+button('Compare with my checkout','compare-checkout','ghost wide')+'<details class="surface-card price-explanation"><summary>Estimate &amp; pack details</summary><p>Catalogue estimates use assumed pack prices. Selected retailer products are shown separately with source and retrieval time. Delivery fees and checkout availability are not confirmed.</p></details></section>':'')+'<div class="setting-list pantry-shortcut">'+settingRow('Already have something?','go-pantry','Update your pantry to adjust the grocery list')+'</div></div>';
 
 }
@@ -928,7 +928,7 @@ function undoSwap(){
  persist();dialog.close();render();notify('Previous meal and grocery list restored.');
 }
 function setView(target,hash=true){
-  if(view==='shop-week'&&target!=='shop-week'){leaveShopWeek?.();leaveShopWeek=null;}
+  if(view==='shop-week'&&target!=='shop-week'){leaveShopWeek?.();leaveShopWeek=null;directShopRequest=false;}
   if(view==='calories'&&target!=='calories')calorieTracker?.leave();
   view=Object.hasOwn(labels,target)||['welcome','quick-start','setup','recipe','account','add-grocery'].includes(target)?target:'week';
   if(hash&&location.hash!=='#'+view)history.replaceState(null,'','#'+view);
@@ -967,7 +967,7 @@ document.addEventListener('click',async event=>{
   else if(action==='shopping-prices'){shoppingPricesOpen=!shoppingPricesOpen;screen.innerHTML=shopping();}
   else if(action==='compare-checkout'&&view==='shopping'&&state.result){openCheckoutComparison();}
   else if(action==='shopping-share'){await shareGroceries();}
-  else if(action==='shop-week')setView('shop-week');
+  else if(action==='order-week'||action==='shop-week'){directShopRequest=action==='order-week';setView('shop-week');}
   else if(action==='shop-share')setView('shop-share');
   else if(action==='retailer'&&view==='shop-share'&&retailers.has(id)){shoppingRetailer=id;render();screen.querySelector('[data-action=retailer][aria-pressed=true]')?.focus({preventScroll:true});}
   else if(action==='setup-account-mode'){setupAccountMode=id;error='';render();}
@@ -1806,7 +1806,7 @@ function openLinkedRecipe(){
     if(target===recipeOrigin)window.scrollTo(0,recipeScroll);
   }
 }
-setView(location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
+setView(location.hash==='#shopping'?'shopping':location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
 openLinkedRecipe();
 window.addEventListener('hashchange',openLinkedRecipe);
 window.mealdayStarted=true;

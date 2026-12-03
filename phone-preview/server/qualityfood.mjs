@@ -1,3 +1,8 @@
+import {readFileSync} from 'node:fs';
+const catalogue = JSON.parse(readFileSync(new URL('./qualityfood-matches.json', import.meta.url),'utf8'));
+const reviewed = new Map(catalogue.flatMap(([names,kind,variants]) =>
+  names.split('|').map(name => [name, {kind,variants}])));
+
 const shop = 'https://www.qualityfood.ae';
 const freshFor = 5 * 60_000;
 
@@ -7,6 +12,13 @@ function imageUrl(value) {
     if (value && url.protocol === 'https:' && [new URL(shop).host, 'cdn.shopify.com'].includes(url.host)) return url.href;
   } catch {}
   return '';
+}
+
+const allergenWords={Egg:/\beggs?\b/i,Milk:/\b(milk|whey|casein|dairy|butter)\b/i,Gluten:/\b(gluten|wheat|barley|rye)\b/i,Fish:/\bfish\b/i,Shellfish:/\b(shellfish|crustaceans?|prawns?|shrimp)\b/i,Peanuts:/\bpeanuts?\b/i,'Tree nuts':/\b(nuts?|almonds?|walnuts?|cashews?|pistachios?|hazelnuts?)\b/i,Sesame:/\bsesame\b/i,Soy:/\b(soy|soya|soybeans?)\b/i};
+function labelWarnings(description) {
+  const text=String(description||'').replace(/<[^>]*>/g,' ');
+  const sections=text.match(/(?:ingredients\s*:|allergen(?:s| information)?\s*:|may contain|contains traces of|shared (?:equipment|facility)|processed in a facility)[^.]{0,1000}/gi)||[];
+  return Object.entries(allergenWords).filter(([,pattern])=>sections.some(section=>pattern.test(section))).map(([name])=>name);
 }
 
 // Keep requests bounded even when many shoppers open a week at the same time.
@@ -40,11 +52,22 @@ export function createQualityFood(fetcher = fetch) {
     try { return await request; } finally { pending.delete(path); }
   }
   return async function search(query) {
+    const entry = reviewed.get(query);
+    if (entry) {
+      // A known retailer variant can be priced directly, without a fuzzy search.
+      try {
+        const products = await details(entry.variants.map(([handle]) => handle), entry);
+        if (products.some(p => p.available && p.kind)) return {options:products};
+      } catch { /* Try the current store search if a listed product moved. */ }
+    }
     const params = new URLSearchParams({q: query, 'resources[type]': 'product', 'resources[limit]': '5'});
     const result = await json('/search/suggest.json?' + params);
     const hits = result?.resources?.results?.products;
     if (!Array.isArray(hits)) throw Error('Invalid store response');
     const handles = [...new Set(hits.map(p => p.handle).filter(h => /^[a-z0-9-]{1,240}$/.test(h)))];
+    return {options: await details(handles,entry)};
+  };
+  async function details(handles, entry) {
     const products = await Promise.allSettled(handles.map(h => json('/products/' + h + '.js')));
     const options = [];
     for (const [index, result] of products.entries()) {
@@ -54,6 +77,8 @@ export function createQualityFood(fetcher = fetch) {
         if (!Number.isSafeInteger(v.id) || v.id <= 0 || !Number.isSafeInteger(v.price) || v.price < 0) continue;
         const variant = /^(default title|packet|pack|piece|bottle|box|jar|bag)$/i.test(v.title) ? '' : String(v.title || '');
         options.push({
+          labelWarnings: labelWarnings(p.description),
+          kind: entry?.variants.some(([handle,id])=>handle===handles[index] && id===String(v.id)) ? entry.kind : null,
           id: String(v.id), name: String(p.title), variant, cents: v.price,
           was: Number.isSafeInteger(v.compare_at_price) && v.compare_at_price > v.price ? v.compare_at_price : 0,
           available: v.available === true, image: imageUrl(v.featured_image?.src || p.featured_image || p.images?.[0]),
@@ -62,6 +87,6 @@ export function createQualityFood(fetcher = fetch) {
       }
     }
     if (handles.length && !options.length && products.some(p => p.status === 'rejected')) throw Error('Store details unavailable');
-    return {options};
-  };
+    return options;
+  }
 }

@@ -3,10 +3,11 @@ function measure(value, unit) {
   const entry = units[String(unit).toLowerCase()];
   return entry && Number(value)>0 ? {amount:Number(value)*entry[1], unit:entry[0]} : null;
 }
-function pack(text) {
+function pack(text, neededUnit) {
   const matches = [...String(text).matchAll(/\b(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kilograms?|grams?|kgs?|gm|gr|g|litres?|ltr|ml|l|pcs?|pieces?|each|eggs|lemons)\b/gi)];
-  if (matches.length !== 1 || /(?:\d\s*(?:g|kg|ml|l)\s*[x×]\s*\d|\d\s*[-–/]\s*\d|\d\s*(?:pack|packs|bags|bottles|jars|cans)\s+of)/i.test(text)) return null;
-  const [, multi, amount, unit] = matches[0];
+  const matching=matches.filter(([, , , unit])=>measure(1,unit.toLowerCase().replace(/^kilograms?$/,'kg'))?.unit===neededUnit);
+  if (matching.length !== 1 || /(?:\d\s*(?:g|kg|ml|l)\s*[x×]\s*\d|\d\s*[-–/]\s*\d|\d\s*(?:pack|packs|bags|bottles|jars|cans)\s+of)/i.test(text)) return null;
+  const [, multi, amount, unit] = matching[0];
   return measure((Number(multi)||1)*Number(amount),unit.toLowerCase().replace(/^kilograms?$/,'kg'));
 }
 const simpleMatches = new Map(Object.entries({
@@ -25,27 +26,43 @@ function nameKey(value) {
 }
 export function suggestedPacks(row, option) {
   const needed = measure(row.need, row.unit);
-  const size = pack(option.variant) || pack(option.name);
+  if (!needed) return null;
+  const size = pack(option.variant,needed.unit) || pack(option.name,needed.unit);
+  if (!size && option.kind==='wholeFruit' && needed.unit==='each' && needed.amount<=1) return 1;
   if (!size || !needed || size.unit !== needed.unit) return null;
   const count = Math.ceil(needed.amount/size.amount);
   return count >= 1 && count <= 99 ? count : null;
 }
 export function related(row, option) {
+  if(option.kind)return true;
   const words = nameKey(row.name.replace(/\([^)]*\)/g,'')).split(' ').filter(Boolean);
   const title = new Set(nameKey(option.name+' '+option.variant).split(' '));
   return words.length>0 && words.every(word=>title.has(word));
 }
-export function autoPick(row, options, restricted) {
-  if (restricted || !nameKey(row.name)) return null;
+const declaredAllergens={egg:['Egg'],fish:['Fish'],pita:['Gluten','Soy'],wheat:['Gluten'],soy:['Soy'],sesame:['Sesame'],oats:['Gluten']};
+const knownAllergies=new Set(['Egg','Milk','Gluten','Fish','Shellfish','Peanuts','Tree nuts','Sesame','Soy']);
+function eligible(option, profile) {
+  const diet=profile?.diet || 'Any', avoid=(profile?.allergies || []).filter(x=>x!=='None');
+  if ((diet==='Any'||diet==='Non-vegetarian') && !avoid.length) return true;
+  if (!option.kind || option.kind==='packaged') return false;
+  if (option.kind==='meat' && !['Any','Non-vegetarian'].includes(diet)) return false;
+  if (option.kind==='fish' && !['Any','Non-vegetarian','Pescatarian'].includes(diet)) return false;
+  if (option.kind==='egg' && ['Vegan','Eggless vegetarian'].includes(diet)) return false;
+  const warnings=[...(declaredAllergens[option.kind]||[]),...(option.labelWarnings||[])];
+  return !avoid.some(x=>!knownAllergies.has(x)||warnings.includes(x));
+}
+export function autoPick(row, options, profile={}) {
   const key=nameKey(row.name);
+  if (!key) return null;
   const accepted=[key,...(simpleMatches.get(key)||[])];
+  let best=null;
   for (const option of options) {
-    const title = option.name + ' ' + option.variant;
-    if (!option.available || !accepted.includes(nameKey(title))) continue;
-    const count = suggestedPacks(row, option);
-    if (count) return {option, count};
+    if (!option.available || !eligible(option,profile)) continue;
+    if (!option.kind && !accepted.includes(nameKey(option.name+' '+option.variant))) continue;
+    const count=suggestedPacks(row,option);
+    if (count && (!best || count*option.cents < best.count*best.option.cents)) best={option,count};
   }
-  return null;
+  return best;
 }
 export function basket(rows) {
   const lines = new Map();
