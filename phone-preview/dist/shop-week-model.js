@@ -1,10 +1,15 @@
 const units = {g:['g',1],gm:['g',1],gr:['g',1],gram:['g',1],grams:['g',1],kg:['g',1000],kgs:['g',1000],ml:['ml',1],l:['ml',1000],litre:['ml',1000],litres:['ml',1000],ltr:['ml',1000],pc:['each',1],pcs:['each',1],piece:['each',1],pieces:['each',1],each:['each',1],eggs:['each',1],lemons:['each',1],cloves:['cloves',1]};
+Object.assign(units,{
+  lb:['g',453.59237],lbs:['g',453.59237],oz:['g',28.349523125],
+  slice:['slice',1],slices:['slice',1],wrap:['each',1],wraps:['each',1],
+  kilogram:['g',1000],kilograms:['g',1000],liter:['ml',1000],liters:['ml',1000]
+});
 function measure(value, unit) {
   const entry = units[String(unit).toLowerCase()];
   return entry && Number(value)>0 ? {amount:Number(value)*entry[1], unit:entry[0]} : null;
 }
 function pack(text, neededUnit) {
-  const matches = [...String(text).matchAll(/\b(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kilograms?|grams?|kgs?|gm|gr|g|litres?|ltr|ml|l|pcs?|pieces?|each|eggs|lemons)\b/gi)];
+  const matches = [...String(text).matchAll(/\b(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kilograms?|grams?|kgs?|gm|gr|g|litres?|ltr|ml|l|pcs?|pieces?|each|eggs|lemons|slices?|wraps?|lbs?|oz)\b/gi)];
   const matching=matches.filter(([, , , unit])=>measure(1,unit.toLowerCase().replace(/^kilograms?$/,'kg'))?.unit===neededUnit);
   if (matching.length !== 1 || /(?:\d\s*(?:g|kg|ml|l)\s*[x×]\s*\d|\d\s*[-–/]\s*\d|\d\s*(?:pack|packs|bags|bottles|jars|cans)\s+of)/i.test(text)) return null;
   const [, multi, amount, unit] = matching[0];
@@ -25,9 +30,24 @@ function nameKey(value) {
     .replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 }
 export function suggestedPacks(row, option) {
-  const needed = measure(row.need, row.unit);
+  let needed=measure(row.need,row.unit);
+  if (row.requiredLabel!=null) {
+    const text=String(row.requiredLabel).trim().toLowerCase();
+    // An extra grocery without a quantity means one retail pack.
+    if (!text) return 1;
+    const spec=/^(\d+(?:\.\d+)?(?:\s+\d+\/\d+)?|\d+\/\d+)\s*([a-z]*)$/.exec(text);
+    if (!spec) return null;
+    const amount=spec[1].split(/\s+/).reduce((total,part)=>{
+      const [n,d]=part.split('/').map(Number);return total+n/(d??1);
+    },0);
+    if (/^(?:packs?|packets?|bags?|bottles?|jars?|cans?|tins?|boxes)?$/.test(spec[2])) {
+      return Number.isInteger(amount)&&amount>=1&&amount<=99 ? amount : null;
+    }
+    needed=measure(amount,spec[2]);
+  }
   if (!needed) return null;
-  const size = pack(option.variant,needed.unit) || pack(option.name,needed.unit);
+  const verified=option.packAmounts?.[needed.unit];
+  const size = verified>0 ? {amount:verified,unit:needed.unit} : pack(option.variant,needed.unit) || pack(option.name,needed.unit);
   if (!size && option.kind==='wholeFruit' && needed.unit==='each' && needed.amount<=1) return 1;
   if (!size || !needed || size.unit !== needed.unit) return null;
   const count = Math.ceil(needed.amount/size.amount);
@@ -39,14 +59,15 @@ export function related(row, option) {
   const title = new Set(nameKey(option.name+' '+option.variant).split(' '));
   return words.length>0 && words.every(word=>title.has(word));
 }
-const declaredAllergens={egg:['Egg'],fish:['Fish'],pita:['Gluten','Soy'],wheat:['Gluten'],soy:['Soy'],sesame:['Sesame'],oats:['Gluten']};
+const declaredAllergens={egg:['Egg'],dairy:['Milk'],treeNut:['Tree nuts'],shellfish:['Shellfish'],fish:['Fish'],pita:['Gluten','Soy'],wheat:['Gluten'],soy:['Soy'],sesame:['Sesame'],oats:['Gluten']};
 const knownAllergies=new Set(['Egg','Milk','Gluten','Fish','Shellfish','Peanuts','Tree nuts','Sesame','Soy']);
 function eligible(option, profile) {
   const diet=profile?.diet || 'Any', avoid=(profile?.allergies || []).filter(x=>x!=='None');
   if ((diet==='Any'||diet==='Non-vegetarian') && !avoid.length) return true;
   if (!option.kind || option.kind==='packaged') return false;
   if (option.kind==='meat' && !['Any','Non-vegetarian'].includes(diet)) return false;
-  if (option.kind==='fish' && !['Any','Non-vegetarian','Pescatarian'].includes(diet)) return false;
+  if (['fish','shellfish'].includes(option.kind) && !['Any','Non-vegetarian','Pescatarian'].includes(diet)) return false;
+  if (['dairy','honey'].includes(option.kind) && diet==='Vegan') return false;
   if (option.kind==='egg' && ['Vegan','Eggless vegetarian'].includes(diet)) return false;
   const warnings=[...(declaredAllergens[option.kind]||[]),...(option.labelWarnings||[])];
   return !avoid.some(x=>!knownAllergies.has(x)||warnings.includes(x));
@@ -58,7 +79,12 @@ export function autoPick(row, options, profile={}) {
   let best=null;
   for (const option of options) {
     if (!option.available || !eligible(option,profile)) continue;
-    if (!option.kind && !accepted.includes(nameKey(option.name+' '+option.variant))) continue;
+    if (!option.kind) {
+      const title=nameKey(option.name+' '+option.variant);
+      const vendor=nameKey(option.vendor||'');
+      const unbranded=vendor && title.startsWith(vendor+' ')?title.slice(vendor.length+1):title;
+      if (!accepted.includes(title) && !accepted.includes(unbranded)) continue;
+    }
     const count=suggestedPacks(row,option);
     if (count && (!best || count*option.cents < best.count*best.option.cents)) best={option,count};
   }

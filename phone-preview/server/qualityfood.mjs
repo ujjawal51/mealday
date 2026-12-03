@@ -76,10 +76,12 @@ export function createQualityFood(fetcher = fetch) {
       for (const v of p.variants || []) {
         if (!Number.isSafeInteger(v.id) || v.id <= 0 || !Number.isSafeInteger(v.price) || v.price < 0) continue;
         const variant = /^(default title|packet|pack|piece|bottle|box|jar|bag)$/i.test(v.title) ? '' : String(v.title || '');
+        const reviewedVariant=entry?.variants.find(([handle,id])=>handle===handles[index] && id===String(v.id));
         options.push({
           labelWarnings: labelWarnings(p.description),
-          kind: entry?.variants.some(([handle,id])=>handle===handles[index] && id===String(v.id)) ? entry.kind : null,
-          id: String(v.id), name: String(p.title), variant, cents: v.price,
+          kind: reviewedVariant ? entry.kind : null,
+          packAmounts: reviewedVariant?.[2],
+          id: String(v.id), name: String(p.title), vendor: String(p.vendor||''), variant, cents: v.price,
           was: Number.isSafeInteger(v.compare_at_price) && v.compare_at_price > v.price ? v.compare_at_price : 0,
           available: v.available === true, image: imageUrl(v.featured_image?.src || p.featured_image || p.images?.[0]),
           url: shop + '/products/' + handles[index] + '?variant=' + v.id
