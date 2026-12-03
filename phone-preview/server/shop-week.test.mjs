@@ -13,6 +13,8 @@ test('only known equivalent quantities and ingredient names are preselected',()=
   assert.equal(autoPick({...row,name:'Onion'},[{...carrot,name:'Brown Onion Packet 500g'}],false).count,2);
   assert.equal(related({...row,name:'Basmati rice'},{...carrot,name:'Cauliflower rice'}),false);
   assert.equal(autoPick(row,[{...carrot,available:false}],false),null);
+  assert.equal(autoPick(row,[{...carrot,name:'Farmhouse Carrots 500 g',vendor:'Farmhouse'}]).count,2);
+  assert.equal(autoPick(row,[{...carrot,name:'Farmhouse Carrot Cake 500 g',vendor:'Farmhouse'}]),null);
   assert.equal(autoPick({...row,name:'Sea bream'},[{...carrot,name:'Tilapia fillet 500 g'}],false),null);
   assert.equal(autoPick({...row,name:'Noodles'},[{...carrot,name:'Chicken ramen noodles 500 g'}],false),null);
   assert.equal(suggestedPacks(row,{...carrot,variant:'1 kg'}),1);
@@ -42,7 +44,7 @@ test('retailer variant prices and photos are cached and incomplete upstream resp
   assert.equal(product.url,'https://www.qualityfood.ae/products/carrots?variant=192');
   let count=0;
   const retry=createQualityFood(async()=>++count===1?new Response('',{status:503}):Response.json({resources:{results:{products:[]}}}));
-  await assert.rejects(retry('rice'));assert.deepEqual(await retry('rice'),{options:[]});
+  await assert.rejects(retry('unlisted ingredient'));assert.deepEqual(await retry('unlisted ingredient'),{options:[]});
 });
 
 test('prepares a cart with the dietary preferences and quantities from the reported mobile screen',()=>{
@@ -80,4 +82,31 @@ test('reviewed cumin is resolved by a real variant and its current warnings befo
   assert.match(urls[0],/cumin-powder-80-g\.js$/);
   assert.equal(options[0].kind,'plant');assert.equal(options[0].cents,1200);
   assert.deepEqual(options[0].labelWarnings,['Milk']);
+});
+
+test('extra groceries support packs, optional quantities, pounds and fractions',()=>{
+  for(const [requiredLabel,count] of [['',1],['2 packs',2],['3',3],['2 lb',2],['1/2 kg',1],['1 1/2 kg',3],['2 handfuls',null],['0',null]]){
+    assert.equal(suggestedPacks({requiredLabel},carrot),count,requiredLabel);
+  }
+  assert.equal(suggestedPacks({name:'Bread',need:18,unit:'slices'},{name:'Bread 12 slices'}),2);
+  assert.equal(suggestedPacks({name:'Wraps',need:12,unit:'wraps'},{name:'Tortilla wraps 8 pcs'}),2);
+});
+
+test('drained amounts use the reviewed variant yield and dairy, nut and shellfish exclusions apply',()=>{
+  const chickpeas={...carrot,name:'Mr Organic Chick Peas 400 g',kind:'plant',packAmounts:{g:240}};
+  assert.equal(autoPick({name:'Chickpeas (drained weight)',need:340,unit:'g'},[chickpeas]).count,2);
+  for(const [kind,profile] of [['dairy',{diet:'Vegan'}],['dairy',{allergies:['Milk']}],['shellfish',{diet:'Vegetarian'}],['shellfish',{allergies:['Shellfish']}],['treeNut',{allergies:['Tree nuts']}],['honey',{diet:'Vegan'}]]){
+    assert.equal(autoPick(row,[{...carrot,kind}],profile),null);
+  }
+});
+
+test('recipe aliases resolve the same reviewed merchant variant before fuzzy store results',async()=>{
+  const urls=[];
+  const lookup=createQualityFood(async target=>{
+    urls.push(target);
+    return Response.json({title:'Organic Long Eggplant - Packet 500g',variants:[{id:68146866716968,title:'Packet',price:870,available:true}]});
+  });
+  const first=await lookup('brinjal');
+  assert.deepEqual(await lookup('aubergine'),first);assert.equal(first.options[0].kind,'plant');
+  assert.equal(urls.length,1);assert.match(urls[0],/\/products\/.*eggplant.*\.js/);
 });
