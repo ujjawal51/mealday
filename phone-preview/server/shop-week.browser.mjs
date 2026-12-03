@@ -20,7 +20,7 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(data=>localStorage.setItem('mealday.android.v1',JSON.stringify(data)),state);
   await page.goto(origin);await page.locator('.nav [data-view="shopping"]').click();
-  await page.getByRole('button',{name:'Shop ingredients'}).click();
+  await page.getByRole('button',{name:'Review products'}).click();
   const card=name=>page.locator('.sw-card').filter({has:page.getByRole('heading',{name,exact:true})});
   await card('Carrots').getByRole('button',{name:'One more pack of Carrots'}).click();
   assert.match(await page.locator('.sw-cart').getAttribute('href'),/425:3/);
@@ -37,5 +37,10 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.getByRole('button',{name:'Back to grocery list'}).click();
   await page.getByRole('heading',{name:'Grocery list'}).waitFor();
+  // The primary action sends a partially matched list directly to the store.
+  await page.route('https://www.qualityfood.ae/cart/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Retailer cart</h1>'}));
+  await page.getByRole('button',{name:'Order matched items at QualityFood'}).click();
+  await page.waitForURL('https://www.qualityfood.ae/cart/**');
+  assert.match(page.url(),/425:2/);
   assert.deepEqual(errors,[]);console.log('Weekly product review, retry, alternatives and bulk cart passed');
 }finally{await browser.close();server.close();}
