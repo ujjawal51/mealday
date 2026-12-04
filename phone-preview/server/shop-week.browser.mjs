@@ -20,7 +20,7 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(data=>localStorage.setItem('mealday.android.v1',JSON.stringify(data)),state);
   await page.goto(origin);await page.locator('.nav [data-view="shopping"]').click();
-  await page.getByRole('button',{name:'Review products'}).click();
+  await page.getByRole('button',{name:'Shop ingredients'}).click();
   const card=name=>page.locator('.sw-card').filter({has:page.getByRole('heading',{name,exact:true})});
   await page.getByRole('heading',{name:'Still needed · 2'}).waitFor();
   await card('Carrots').getByRole('button',{name:'One more pack of Carrots'}).click();
