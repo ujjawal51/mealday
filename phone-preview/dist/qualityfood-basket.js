@@ -1,4 +1,4 @@
-import {autoPick, basket} from './shop-week-model.js';
+export {searchTerm} from './shop-week-model.js';
 
 const currency = new Intl.NumberFormat('en-AE', {minimumFractionDigits:2, maximumFractionDigits:2});
 export const dirhams = cents => 'AED ' + currency.format(cents / 100);
@@ -18,7 +18,6 @@ export async function searchProducts(query, signal) {
   return options;
 }
 
-export const searchTerm = name => name.replace(/\s*\((?:besan|jeera|haldi|aloo|gajjar|capsicum|palak|pudina|tej patta|dalchini|sesame paste)\)/gi,'').trim() || name;
 
 function readChoices(signature) {
   try {
@@ -35,91 +34,69 @@ function readChoices(signature) {
 }
 
 export function createStoreBasket(ingredients, profile, signature = basketSignature(ingredients, profile)) {
-  const rows = ingredients.map(row => ({...row, status:'loading', options:[], option:null, count:0}));
   const edits = readChoices(signature);
   const listeners = new Set();
-  const controller = new AbortController();
-  let checkedAt = 0;
-  const notify = i => { for (const fn of listeners) fn(i); };
-
-  async function loadRow(i) {
-    const row = rows[i];
-    const saved = edits[i];
-    row.query = saved?.query || searchTerm(row.name);
-    try {
-      const options = await searchProducts(row.query, controller.signal);
-      if (controller.signal.aborted) return;
-      row.options = options;
-      const option = saved && options.find(p => p.available && p.id === saved.id);
-      const match = saved
-        ? (option && Number.isInteger(saved.count) && saved.count >= 0 && saved.count <= 99 && {option,count:saved.count})
-        : autoPick(row, options, profile);
-      Object.assign(row, match || {option:null,count:0}, {status:'ready'});
-    } catch {
-      if (controller.signal.aborted) return;
-      Object.assign(row, {status:'error',option:null,count:0,options:[]});
-    }
-    if (rows.every(r => r.status !== 'loading')) checkedAt = Date.now();
-    notify(i);
-  }
-
-  function loadAll() {
-    checkedAt = 0;
-    for (const row of rows) Object.assign(row, {status:'loading', options:[], option:null, count:0});
-    let cursor = 0;
-    async function worker() {
-      while (!controller.signal.aborted && cursor < rows.length) await loadRow(cursor++);
-    }
-    // Defer I/O until the screen has rendered and subscribed.
-    for (let i = 0; i < Math.min(rows.length, 3); i++) queueMicrotask(worker);
-  }
-  loadAll();
-  return {
-    signature, rows,
+  let request, checkedAt=0;
+  const empty = {items:0,subtotal:0,url:'',selected:0,total:ingredients.length,missing:ingredients.length,over:0,canOpenDirect:false};
+  const cart = {
+    signature, budget:Number(profile.budget)||0, rows:[], quote:empty, loading:false,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    dispose() { listeners.clear(); controller.abort(); },
+    dispose() { listeners.clear(); request?.abort(); },
     refreshIfStale() {
-      if (!checkedAt || Date.now() - checkedAt < freshFor) return false;
-      loadAll();
-      notify(null);
+      if (cart.loading || !ingredients.length || Date.now()-checkedAt<freshFor) return false;
+      load();
       return true;
     },
-    retry(i) {
-      if (rows[i].status !== 'error') return;
-      rows[i].status = 'loading';
-      checkedAt = 0;
-      notify(i);
-      void loadRow(i);
-    },
-    saveChoice(i) {
-      const row = rows[i];
-      edits[i] = {id:row.option?.id, count:row.count, query:row.query};
-      try { sessionStorage.setItem(draftKey, JSON.stringify({signature,edits})); } catch {}
-      notify(i);
+    retry() { load(); },
+    saveChoice(row,option,count,query) {
+      for (const i of row.indices) edits[i]={id:option.id,count,query,pooled:row.indices.length>1};
+      try { sessionStorage.setItem(draftKey,JSON.stringify({signature,edits})); } catch {}
+      load();
     }
   };
+  const notify = () => { for (const fn of listeners) fn(); };
+  function pendingRows(status) {
+    return ingredients.map((row,i)=>({...row,indices:[i],status,options:[],option:null,count:0}));
+  }
+  async function load() {
+    request?.abort();
+    const controller = request = new AbortController();
+    cart.loading=true;
+    notify();
+    const lines=ingredients.map(({name,need,unit,requiredLabel},i)=>({
+      name,need:need==null?undefined:Number(need),unit,requiredLabel,edit:edits[i]
+    }));
+    try {
+      const response=await fetch('/api/shop-week/quote',{method:'POST',signal:controller.signal,
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({lines,budget:cart.budget,diet:profile.diet,allergies:profile.allergies})});
+      if (!response.ok) throw Error('Store unavailable');
+      const {rows,quote}=await response.json();
+      if (controller.signal.aborted) return;
+      cart.rows=rows;
+      cart.quote=quote;
+    } catch {
+      if (controller.signal.aborted) return;
+      cart.rows=pendingRows('error');
+      cart.quote=empty;
+    }
+    checkedAt=Date.now();
+    cart.loading=false;
+    notify();
+  }
+  if (ingredients.length) {
+    cart.rows=pendingRows('loading');
+    load();
+  }
+  return cart;
 }
 
-export function storeQuote(rows, budget) {
-  const cart = basket(rows);
-  const loading = rows.filter(row => row.status === 'loading').length;
-  const selected = rows.filter(row => row.option?.available && row.count > 0).length;
-  const missing = rows.length - selected;
-  const amount = loading ? 'Checking prices…' : !rows.length ? dirhams(0)
-    : selected ? dirhams(cart.subtotal) : rows.some(r => r.status === 'error') ? 'Prices unavailable' : 'No priced items';
-  const coverage = loading ? 'Checking ' + rows.length + ' ingredients' : !rows.length ? 'Nothing left to buy'
-    : selected + ' of ' + rows.length + ' included' + (missing ? ' · ' + missing + ' excluded' : '');
-  const budgetCents = Math.round(Number(budget) * 100);
-  const over = !loading && selected && budgetCents > 0 ? Math.max(0, cart.subtotal - budgetCents) : 0;
-  return {...cart, loading, selected, missing, amount, coverage, over,
-    budgetNote:over ? dirhams(over) + ' over budget' : ''};
+export function quoteAmount(cart) {
+  if (cart.loading) return 'Checking prices…';
+  if (!cart.quote.total || cart.quote.selected) return dirhams(cart.quote.subtotal);
+  return cart.rows.some(row=>row.status==='error')?'Prices unavailable':'No priced items';
 }
 
-export function quoteContents(cart, weeklyBudget){
-  const q=storeQuote(cart.rows,weeklyBudget);
-  const budget=Number(weeklyBudget);
-  return '<span>QualityFood subtotal</span><div class="overview-cost"><strong>'+q.amount+'</strong></div>'+
-    '<small>'+q.coverage+'</small>'+
-    (q.budgetNote?'<strong class="qf-over">'+q.budgetNote+'</strong>':'')+
-    (budget>0?'<small>Weekly budget '+dirhams(Math.round(budget*100))+'</small>':'');
+export function quoteContents(cart) {
+  const label=!cart.loading && cart.quote.selected && cart.quote.missing?'Selected packs':'QualityFood subtotal';
+  return '<span>'+label+'</span><div class="overview-cost"><strong>'+quoteAmount(cart)+'</strong></div>';
 }

@@ -153,28 +153,28 @@ function getStoreBasket(){
   const remaining=shoppingItems().filter(row=>!state.checked.includes(row.key));
   const extras=(state.extraGroceries||[]).filter(row=>!row.checked).map(row=>{
     const m=/^(\d+(?:\.\d+)?)\s*(\w+)$/.exec(String(row.quantity||'').trim());
-    return {...row,requiredLabel:row.quantity,need:m?.[1],unit:m?.[2]};
+    return {...row,requiredLabel:row.quantity||'',need:m?.[1],unit:m?.[2]};
   });
   const ingredients=[...remaining,...extras], signature=storePricing.basketSignature(ingredients,state.profile);
-  if(activeStoreBasket?.signature!==signature){
+  if(activeStoreBasket?.signature!==signature || activeStoreBasket.budget!==(Number(state.profile.budget)||0)){
     activeStoreBasket?.dispose();
     activeStoreBasket=storePricing.createStoreBasket(ingredients,state.profile,signature);
     activeStoreBasket.subscribe(()=>{
       const target=screen.querySelector('[data-store-quote]');
-      if(target)target.innerHTML=storePricing.quoteContents(activeStoreBasket,state.profile.budget);
+      if(target)target.innerHTML=storePricing.quoteContents(activeStoreBasket);
     });
   }else activeStoreBasket.refreshIfStale();
   return activeStoreBasket;
 }
-function quoteCard(style){
+function quoteCard(){
   loadStorePricing().then(()=>{
     const target=screen.querySelector('[data-store-quote]');
-    if(target)target.innerHTML=storePricing.quoteContents(getStoreBasket(),state.profile.budget);
+    if(target)target.innerHTML=storePricing.quoteContents(getStoreBasket());
   }).catch(()=>{
     const target=screen.querySelector('[data-store-quote]');
     if(target)target.textContent='QualityFood prices unavailable';
   });
-  return '<div class="'+style+' qf-quote" data-store-quote><span>QualityFood subtotal</span><small>Checking prices…</small></div>';
+  return '<div class="overview-card" data-store-quote><span>QualityFood subtotal</span><small>Checking prices…</small></div>';
 }
 function renderShopWeek(){
   if(screen.querySelector('.shop-week'))return;
@@ -248,7 +248,7 @@ function week(){
   const extras=state.extraGroceries||[],total=items.length+extras.length;
   const bought=items.filter(item=>state.checked.includes(item.key)).length+extras.filter(i=>i.checked).length;
   return '<header class="plan-greeting"><p class="plan-salutation">Good '+(new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening')+'</p><h1>'+(p.name?'Chef '+esc(p.name)+'!':'My week')+'</h1>'+button('Planned for '+esc(p.shop),'go-plan','shop-pill','shopping')+'</header>'+
-    '<section class="plan-overview" aria-label="Weekly budget and groceries">'+quoteCard('overview-card')+
+    '<section class="plan-overview" aria-label="Weekly budget and groceries">'+quoteCard()+
     '<button class="overview-card grocery-link" type="button" data-action="go-shopping"><span>Tap to view</span><strong>Grocery list</strong><small>'+bought+'/'+total+' items bought</small><progress max="'+Math.max(total,1)+'" value="'+bought+'" aria-label="Grocery shopping progress"></progress></button></section>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>':'')+
     planProtection()+ '<section class="meal-list" aria-label="Planned meals">'+(rows||'<div class="empty">Generate your first plan.</div>')+'</section>'+
@@ -540,7 +540,6 @@ function shopping(){
  return '<div class="shopping-page clean-grocery-list '+(shoppingPricesOpen?'show-prices':'')+'">'+
   '<header class="grocery-header">'+button('','go-week','grocery-back','back','aria-label="Back to my week"')+'<p>This week</p><h1>Grocery list</h1></header>'+
   (bought<total?button('Shop ingredients'+icon('external'),'shop-week','wide grocery-shop-week','shopping','aria-description="Review products and prices at QualityFood UAE"'):'')+
-  (total?quoteCard('grocery-store-quote'):'')+
   '<div class="grocery-controls"><div class="grocery-store-pill"><span class="grocery-store-name">'+esc(store)+'</span><span class="grocery-done">'+bought+'/'+total+' done</span></div>'+
   button('+ Add groceries','grocery-add','grocery-add')+'</div>'+
   '<span class="shopping-progress-label" aria-live="polite">'+bought+' / '+total+' items bought</span><progress class="shopping-progress" value="'+bought+'" max="'+Math.max(1,total)+'" aria-label="Shopping progress"></progress>'+

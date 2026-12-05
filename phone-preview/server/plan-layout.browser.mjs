@@ -26,7 +26,7 @@ try{
  assert.equal(asset.headers()['content-type'],'font/woff2');
  assert.match(await page.locator('.plan-salutation').innerText(),/GOOD (MORNING|AFTERNOON|EVENING)/);
  assert.equal(await page.locator('.overview-cost').innerText(),'AED 0.00');
- assert.match(await page.locator('[data-store-quote]').innerText(),/Nothing left to buy/i);
+ assert.equal(await page.locator('[data-store-quote] small').count(),0);
  assert.equal(await page.locator('.meal-row').count(),5);
  assert.equal(await page.locator('.meal-day').first().innerText(),'MONDAY');
  const first=page.locator('.meal-row').first();
