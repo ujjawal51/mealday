@@ -12,7 +12,7 @@ const luluPrices=createLuluPrices({key:'PRIVATE_FIXTURE_KEY',reserve:async()=>tr
  return Response.json({ok:true,meta:{mode:'live',fetched_at:new Date().toISOString()},data});
 }});
 const store={session:async()=>({userId:'fixture',email:'fixture@example.com',csrf:'test-csrf'}),userByEmail:async()=>({_id:'fixture'}),kitchen:async()=>({revision:1,data:{state,history:{version:1,events:[]}}}),storePriceRecords:async()=>[]};
-const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;server.on('request',createApp({store,origin,luluPrices}));
+const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;server.on('request',createApp({store,origin,luluPrices,qualityFood:async()=>({options:[]})}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 try{
  const context=await browser.newContext({viewport:{width:390,height:844}});
@@ -62,7 +62,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('#lulu-product-dialog [role="status"]')?.textContent.includes('could not be reached'));
  assert.match(await page.locator('.lulu-selected-total').innerText(),/No LuLu products/);
  assert.match(await page.locator('.basket-row .price').innerText(),/AED 10.00/);
- assert.equal(await page.locator('.shopping-head .section-caption').textContent(),'Estimated grocery total');
+ assert.equal(await page.locator('.shopping-head .section-caption').textContent(),'Planning catalogue estimate');
  assert.equal(await page.locator('.basket-price-kind').innerText(),'Catalogue estimate');
  assert(!await page.content().then(s=>s.includes('PRIVATE_FIXTURE_KEY')));
  await context.close();console.log('LuLu phone browser passed: main-row selected prices, mixed and complete totals, pack changes, expiry and failure restoration, responsive layout, no secret exposure.');

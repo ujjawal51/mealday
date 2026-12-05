@@ -5,7 +5,7 @@ import {once} from 'node:events';
 import {chromium} from 'playwright';
 import {createApp} from './app.mjs';
 const meals=[['arab-shakshuka','Classic Shakshuka with Pita',30,15.95],['arab-ful','Ful medames with Arabic bread',15,10.58],['arab-mujadara','Mujadara — lentils, rice & onions',35,20.28],['arab-hummus','Hummus, cucumber & pita plate',10,11.87],['arab-adas-complete','Red lentil soup, rice & cucumber',50,13.67]].map(([id,name,minutes,ingredientCost],day)=>({id,name,minutes,ingredientCost,day,meal:'dinner',diet:'vegetarian',cuisine:'Arab',imageUrl:'/recipes/'+id+'.webp'}));
-const state={profile:{name:'Ujjawal',shop:'LuLu',city:'Dubai',people:1,days:[0,1,2,3,4],mealTypes:['dinner'],budget:90,minutes:60,cuisine:'Arab',diet:'Any',allergies:[],appliances:['Hob'],cuisines:['Arab'],priorities:['Everyday']},pantry:{},checked:['onion'],favorites:[],extraGroceries:[{id:'extra',name:'Bananas',quantity:'2 lb',checked:true}],result:{total:72.35,meals,plan:meals.map(m=>({id:m.id,day:m.day,meal:m.meal})),items:[{key:'onion',name:'Onion',need:250,have:0,pack:1000,packs:1,cost:5,category:'Vegetables',unit:'g'}]}};
+const state={profile:{name:'Demo',shop:'Any supermarket',people:1,days:[0,1,2,3,4],budget:100},pantry:{},checked:['onion'],favorites:[],extraGroceries:[{id:'extra',name:'Bananas',quantity:'2 lb',checked:true}],result:{total:72.35,meals,plan:meals.map(m=>({id:m.id,day:m.day,meal:m.meal})),items:[{key:'onion',name:'Onion',need:250,have:0,pack:1000,packs:1,cost:5,category:'Vegetables',unit:'g'}]}};
 const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
 server.on('request',createApp({origin,store:{storePriceRecords:async()=>[]}}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -13,7 +13,7 @@ try{
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await context.addInitScript(value=>localStorage.setItem('mealday.android.v1',JSON.stringify(value)),state);
  const page=await context.newPage();await page.goto(origin);
- await page.getByRole('heading',{name:'Chef Ujjawal!',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Chef Demo!',exact:true}).waitFor();
  const font=await page.evaluate(async()=>{
   const faces=await document.fonts.load('650 14px "Exo 2"','Classic Shakshuka');
   return {loaded:faces.some(face=>face.status==='loaded'),title:getComputedStyle(document.querySelector('.meal-name')).fontFamily,button:getComputedStyle(document.querySelector('.week-bottom .green')).fontFamily};
@@ -25,7 +25,8 @@ try{
  assert.equal(asset.status(),200);
  assert.equal(asset.headers()['content-type'],'font/woff2');
  assert.match(await page.locator('.plan-salutation').innerText(),/GOOD (MORNING|AFTERNOON|EVENING)/);
- assert.match(await page.locator('.overview-cost').innerText(),/AED 72\.35\s*\/ 90/);
+ assert.equal(await page.locator('.overview-cost').innerText(),'AED 0.00');
+ assert.match(await page.locator('[data-store-quote]').innerText(),/Nothing left to buy/i);
  assert.equal(await page.locator('.meal-row').count(),5);
  assert.equal(await page.locator('.meal-day').first().innerText(),'MONDAY');
  const first=page.locator('.meal-row').first();

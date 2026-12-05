@@ -46,3 +46,11 @@ dialog.sw-dialog {width:min(92vw,510px);max-height:83dvh;color:var(--ink);backgr
 .sw-card.sw-missing .sw-photo {display:none}
 .sw-card.sw-missing {align-self:start;border-top:1px solid #d6dfd4;padding-top:8px}
 .sw-grid .sw-card.sw-missing {order:1}
+.qf-quote small {display:block;color:#526458;line-height:1.35;font-size:.8rem}
+.qf-over,body[data-view=week] .overview-card strong.qf-over,.sw-total .qf-over {color:#923711;font-size:.85rem;font-weight:650}
+.grocery-store-quote {display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:3px 10px;padding:10px 12px;margin:6px 0 10px;border-bottom:1px solid #d6dfd4}
+.grocery-store-quote>span {font-weight:650}
+.grocery-store-quote .overview-cost {text-align:end}
+.grocery-store-quote .qf-over {text-align:end}
+.grocery-store-quote small:last-child {grid-column:1/-1}
+.sw-total strong {line-height:1.2}

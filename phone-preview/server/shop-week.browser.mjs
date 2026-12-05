@@ -54,5 +54,45 @@ try{
   await page.getByRole('button',{name:'Order matched items at QualityFood'}).click();
   await page.waitForURL('https://www.qualityfood.ae/cart/**');
   assert.match(page.url(),/425:2,120:1,908:1/);
+  // The same priced packs must drive the plan, grocery list, review and retailer link.
+  const budgetPage=await browser.newPage({viewport:{width:320,height:750}});
+  const ingredients=Array.from({length:30},(_,i)=>({name:'Ingredient '+i,key:'item-'+i,packs:1,need:1,unit:'g',pack:1,cost:1}));
+  await budgetPage.addInitScript(items=>localStorage.setItem('mealday.android.v1',JSON.stringify({
+    profile:{shop:'LuLu',budget:425,days:[0],people:2},pantry:{},favorites:[],checked:[],
+    result:{total:334,meals:[],plan:[],items}
+  })),ingredients);
+  let price=5593, lookups=0;
+  await budgetPage.route('**/api/shop-week/products?*',route=>{
+    const i=Number(new URL(route.request().url()).searchParams.get('q').split(' ')[1]);
+    lookups++;
+    return route.fulfill({json:{options:i>=22?[]:[{...carrot,id:String(100+i),name:'Product '+i,kind:'plant',packAmounts:{g:1},cents:i===0?price:2000}]}});
+  });
+  await budgetPage.goto(origin);
+  const quote=budgetPage.locator('[data-store-quote]');
+  await quote.getByText('AED 475.93',{exact:true}).waitFor();
+  assert.match(await quote.innerText(),/22 of 30 included · 8 excluded/);
+  assert.match(await quote.innerText(),/AED 50.93 over budget/);
+  await budgetPage.locator('.nav [data-view=shopping]').click();
+  await quote.getByText('AED 475.93',{exact:true}).waitFor();
+  await budgetPage.getByRole('button',{name:'Shop ingredients',exact:true}).click();
+  const footer=budgetPage.locator('.sw-total');
+  await footer.getByText('AED 475.93',{exact:true}).waitFor();
+  assert.equal(lookups,30);
+  assert.match(await footer.innerText(),/AED 50.93 over budget/);
+  await budgetPage.getByRole('button',{name:'One more pack of Ingredient 0',exact:true}).click();
+  await footer.getByText('AED 531.86',{exact:true}).waitFor();
+  assert.match(await budgetPage.locator('.sw-cart').getAttribute('href'),/100:2,/);
+  await budgetPage.getByRole('button',{name:'Back to grocery list'}).click();
+  await quote.getByText('AED 531.86',{exact:true}).waitFor();
+  await budgetPage.getByLabel('Bought Ingredient 1',{exact:true}).check();
+  await quote.getByText('AED 511.86',{exact:true}).waitFor();
+  assert.match(await quote.innerText(),/21 of 29 included/);
+  await budgetPage.getByRole('button',{name:'Back to my week'}).click();
+  await quote.getByText('AED 511.86',{exact:true}).waitFor();
+  assert.equal(await budgetPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  price=5693;
+  await budgetPage.evaluate(()=>{const now=Date.now();Date.now=()=>now+360000;window.dispatchEvent(new Event('focus'));});
+  await quote.getByText('AED 513.86',{exact:true}).waitFor();
+  await budgetPage.close();
   assert.deepEqual(errors,[]);console.log('Weekly product review, retry, alternatives and bulk cart passed');
 }finally{await browser.close();server.close();}

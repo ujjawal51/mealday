@@ -7,7 +7,7 @@ import {createApp} from './app.mjs';
 const rows=[['onion','Onion',250,1000,1,5,'Vegetables','g'],['chilli','Green chilli',4,100,1,3,'Vegetables','g'],['lemon','Lemon',0.9,3,1,4,'Vegetables','lemons'],['garlic','Fresh garlic',8,200,1,4,'Vegetables','g'],['tomato','Tomatoes',400,500,1,5,'Vegetables','g'],['tuna','Tuna (drained weight)',460,120,4,24,'Pantry','g'],['egg','Eggs',6,6,1,8,'Chilled','eggs']];
 const state={profile:{name:'Test kitchen',shop:'Carrefour',city:'Dubai',people:1,days:[0],mealTypes:['dinner'],budget:100},pantry:{},checked:[],favorites:[],recipeJournal:{tomato:{rating:5,note:'Keep this note'}},extraGroceries:[{id:'extra-test',name:'Kitchen towels',checked:false}],result:{total:53,meals:[],plan:[],items:rows.map(([key,name,need,pack,packs,cost,category,unit])=>({key,name,need,pack,packs,cost,category,unit,have:0}))}};
 const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
-server.on('request',createApp({origin,store:{storePriceRecords:async()=>[]}}));
+server.on('request',createApp({origin,store:{storePriceRecords:async()=>[]},qualityFood:async()=>({options:[]})}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 try{
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
