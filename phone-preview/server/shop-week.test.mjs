@@ -110,3 +110,48 @@ test('recipe aliases resolve the same reviewed merchant variant before fuzzy sto
   assert.deepEqual(await lookup('aubergine'),first);assert.equal(first.options[0].kind,'plant');
   assert.equal(urls.length,1);assert.match(urls[0],/\/products\/.*eggplant.*\.js/);
 });
+
+test('server pools equivalent needs before rounding packs and uses merchant prices for edited quantities',async()=>{
+  const {quoteWeek}=await import('./shop-week-quote.mjs');
+  const product={...carrot,name:'Zucchini 500 g',kind:'plant',id:'498',cents:799};
+  const lines=[{name:'Courgette',need:0.14,unit:'kg'},{name:'Courgette (zucchini)',need:200,unit:'g'}];
+  const lookup=async()=>({options:[product]});
+  const result=await quoteWeek({lines,budget:8},lookup);
+  assert.equal(result.rows.length,1);
+  assert.deepEqual(result.rows[0].indices,[0,1]);
+  assert.equal(result.rows[0].need,340);
+  assert.equal(result.quote.subtotal,799);
+  assert.equal(result.quote.selected,2);
+  assert.equal(result.quote.canOpenDirect,true);
+  assert.match(result.quote.url,/498:1\?/);
+  const edit={id:'498',query:'courgette',count:2,pooled:true,cents:1};
+  const edited=await quoteWeek({lines:lines.map(line=>({...line,edit})),budget:8},lookup);
+  assert.equal(edited.quote.subtotal,1598);
+  assert.equal(edited.quote.over,798);
+  assert.equal(edited.quote.canOpenDirect,false);
+  assert.match(edited.quote.url,/498:2\?/);
+  const unavailable=await quoteWeek({lines:[{...lines[0],edit:{...edit,id:'876'}}]},lookup);
+  assert.equal(unavailable.quote.missing,1);
+  assert.equal(unavailable.quote.url,'');
+});
+
+test('server covers the entire need with mixed pack sizes when a single size exceeds the budget',async()=>{
+  const {quoteWeek}=await import('./shop-week-quote.mjs');
+  const lines=[{name:'Carrots',need:1500,unit:'g'}];
+  const options=[{...carrot,name:'Carrots 1 kg',kind:'plant',id:'100',cents:1200},
+    {...carrot,name:'Carrots 500 g',kind:'plant',id:'101',cents:700}];
+  const lookup=async()=>({options});
+  const {rows,quote}=await quoteWeek({lines,budget:20},lookup);
+  assert.deepEqual(rows[0].mix.map(p=>p.count),[1,1]);
+  assert.equal(quote.subtotal,1900);
+  assert.equal(quote.canOpenDirect,true);
+  assert.match(quote.url,/100:1,101:1\?/);
+  const partial=await quoteWeek({lines:[...lines,{name:'Missing',need:2,unit:'g'}],budget:18},async q=>q==='missing'?{options:[]}:lookup());
+  assert.equal(partial.quote.over,100);
+  assert.equal(partial.quote.missing,1);
+  assert.equal(partial.quote.canOpenDirect,false);
+  const manual=await quoteWeek({lines:[{...lines[0],edit:{id:'100',query:'carrots',count:2}}],budget:20},lookup);
+  assert.equal(manual.quote.subtotal,2400);
+  assert.equal(manual.quote.canOpenDirect,false);
+  await assert.rejects(quoteWeek({lines:[{name:'Carrots',edit:{id:'100',query:'carrots',count:-2}}]},lookup),{status:400});
+});

@@ -1,5 +1,5 @@
 import {related, suggestedPacks} from './shop-week-model.js';
-import {createStoreBasket, dirhams as money, searchProducts as search, searchTerm, storeQuote} from './qualityfood-basket.js';
+import {createStoreBasket, dirhams as money, searchProducts as search, searchTerm, quoteAmount} from './qualityfood-basket.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const label = product => [product.name,product.variant].filter(Boolean).join(' · ');
@@ -17,7 +17,7 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
   const hasAllergies=(profile.allergies||[]).some(x=>x!=='None');
   let openWhenComplete=direct;
   const controller = new AbortController();
-  const {rows} = cart;
+  let rows=cart.rows;
   host.innerHTML = '<header class="sw-header"><button type="button" class="sw-back" aria-label="Back to grocery list">←</button><div><p>QualityFood UAE</p><h1>Shop ingredients</h1></div></header>';
   host.querySelector('.sw-back').onclick = back;
   if (!rows.length) {
@@ -30,41 +30,49 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
     '<div class="sw-grid"></div><div class="sw-bar"><div class="sw-total"></div><a class="sw-cart" target="_blank" rel="noopener noreferrer"></a></div>'+
     '<dialog class="sw-dialog" aria-label="Choose a product"></dialog>');
   const grid=host.querySelector('.sw-grid'), dialog=host.querySelector('dialog'), bar=host.querySelector('.sw-cart');
-  const cards=rows.map((_,i)=>{
-    const card=document.createElement('article');
-    card.className='sw-card';card.dataset.row=i;grid.append(card);return card;
-  });
-  function update(i) {
-    const row=rows[i], selected=row.count>0, product=row.option||row.options.find(x=>x.available&&related(row,x));
+  function renderCard(row,i) {
+    const selected=row.count>0, product=row.mix?.[0].option||row.option||row.options.find(x=>x.available&&related(row,x));
     const unavailable=row.status==='ready'&&!product;
     const state=row.status==='loading'?'Finding products…':row.status==='error'?'Store unavailable':unavailable?'No available match':product?label(product):'';
     const quantity=row.requiredLabel||([row.need,row.unit].filter(Boolean).join(' '));
-    cards[i].classList.toggle('sw-missing',unavailable || row.status==='error');
-    cards[i].innerHTML='<div class="sw-photo">'+(product?.image?picture(product):'')+
+    const className=unavailable||row.status==='error'?'sw-card sw-missing':'sw-card';
+    const description=row.mix?row.mix.map(({option,count})=>count+' × '+label(option)).join(' + '):state;
+    return '<article class="'+className+'" data-row="'+i+'"><div class="sw-photo">'+(product?.image?picture(product):'')+
       (selected?'<button class="sw-check" data-op="remove" aria-label="Remove '+escape(row.name)+' from basket">✓</button>':'')+'</div>'+
       '<h2>'+escape(row.name)+'</h2>'+(quantity?'<p class="sw-need">Need '+escape(quantity)+'</p>':'')+
-      '<p class="sw-product">'+escape(state)+'</p>'+
-      (row.status==='ready'&&product?.available?'<p class="sw-price">'+price(product)+'</p>':'')+
-      '<div class="sw-tools">'+(selected?'<div class="sw-step"><button data-op="minus" aria-label="One fewer pack of '+escape(row.name)+'">−</button><span>'+row.count+'</span><button data-op="plus" aria-label="One more pack of '+escape(row.name)+'" '+(row.count>=99?'disabled':'')+'>+</button></div>':'')+
-      (row.status==='ready'?'<button class="sw-choice" data-op="choose">'+(selected?'Show alternatives':unavailable?'Search alternatives':'Choose product')+'</button>':row.status==='error'?'<button class="sw-choice" data-op="retry">Try again</button>':'')+'</div>';
-    const {items,url,loading,missing:review,selected:selectedRows,amount,budgetNote,over}=storeQuote(rows,profile.budget);
-    host.querySelector('.sw-progress').textContent=selectedRows+' of '+rows.length+' ingredients in cart'+(loading?' · Finding '+loading:'');
+      '<p class="sw-product">'+escape(description)+'</p>'+
+      (row.status==='ready'&&product?.available?'<p class="sw-price">'+(row.mix?money(row.mix.reduce((n,p)=>n+p.count*p.option.cents,0)):price(product))+'</p>':'')+
+      '<div class="sw-tools">'+(selected&&!row.mix?'<div class="sw-step"><button data-op="minus" aria-label="One fewer pack of '+escape(row.name)+'">−</button><span>'+row.count+'</span><button data-op="plus" aria-label="One more pack of '+escape(row.name)+'" '+(row.count>=99?'disabled':'')+'>+</button></div>':'')+
+      (row.status==='ready'?'<button class="sw-choice" data-op="choose">'+(selected?'Show alternatives':unavailable?'Search alternatives':'Choose product')+'</button>':row.status==='error'?'<button class="sw-choice" data-op="retry">Try again</button>':'')+'</div></article>';
+  }
+  let focusRow,focusOp;
+  function update() {
+    rows=cart.rows;
+    grid.innerHTML=rows.map(renderCard).join('');
+    grid.inert=cart.loading;
+    if (!cart.loading && focusRow!=null && (document.activeElement===document.body || host.contains(document.activeElement))) {
+      const card=grid.children[focusRow];
+      (card?.querySelector('[data-op="'+focusOp+'"]') || card?.querySelector('button'))?.focus({preventScroll:true});
+    }
+    if (!cart.loading) focusRow=null;
+    const {items,url,missing:review,selected:selectedRows,total,over,canOpenDirect}=cart.quote;
+    const loading=cart.loading;
+    host.querySelector('.sw-progress').textContent=loading?'Finding products…':selectedRows+' of '+total+' ingredients in cart';
     const summary=host.querySelector('.sw-summary');
     summary.hidden=!!loading||!review;
     if(!summary.hidden){
       summary.innerHTML='<h2>Still needed · '+review+'</h2><p>Choose a product for each ingredient to complete your cart.</p>'+
         rows.map((r,j)=>r.count?'':'<button type="button" data-review="'+j+'">'+escape(r.name)+(r.status==='error'?' · Retry':'')+'</button>').join('');
     }
-    host.querySelector('.sw-total').innerHTML='<small>QualityFood subtotal</small><strong>'+amount+'</strong>' +
-      (budgetNote?'<small class="qf-over">'+budgetNote+'</small>':'') +
-      (!loading&&review?'<small>'+review+' excluded</small>':'');
-    bar.textContent=loading?'Finding products…':items?(review?'Continue with '+selectedRows+' of '+rows.length:'Open QualityFood cart · '+items):'Choose alternatives';
+    host.querySelector('.sw-total').innerHTML='<small>QualityFood subtotal</small><strong>'+quoteAmount(cart)+'</strong>'+
+      (over&&!loading?'<small>'+money(over)+' over budget</small>':'');
+    bar.textContent=loading?'Finding products…':items?(review?'Continue with '+selectedRows+' of '+total:'Open QualityFood cart · '+items):'Choose alternatives';
     if(url&&!loading){bar.href=url;bar.removeAttribute('aria-disabled');}
     else if(!loading){bar.href='#choose-products';bar.removeAttribute('aria-disabled');}
     else{bar.removeAttribute('href');bar.setAttribute('aria-disabled','true');}
     if(openWhenComplete&&!loading){
       openWhenComplete=false;
-      if(url&&!review&&!over)location.assign(url);
+      if(canOpenDirect)location.assign(url);
     }
   }
   let editIndex=0, choices=[], choiceQuery='', searchId=0;
@@ -111,11 +119,9 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
     openWhenComplete=false;
     if(op==='choose'){choose(i);return;}
     if(op==='retry'){cart.retry(i);return;}
-    if(op==='minus')row.count=Math.max(0,row.count-1);
-    if(op==='plus')row.count=Math.min(99,row.count+1);
-    if(op==='remove')row.count=0;
-    cart.saveChoice(i);
-    (cards[i].querySelector('[data-op="'+op+'"]')||cards[i].querySelector('[data-op="choose"]'))?.focus({preventScroll:true});
+    const count=op==='plus'?Math.min(99,row.count+1):op==='minus'?Math.max(0,row.count-1):0;
+    focusRow=i;focusOp=op;
+    cart.saveChoice(row,row.option,count,row.query);
   };
   dialog.onclick=event=>{
     const button=event.target.closest('button');
@@ -124,9 +130,10 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
     const product=choices[Number(button.dataset.pick)];
     if(!product?.available)return;
     const row=rows[editIndex];
-    row.count=(row.option?.id===product.id&&row.count)||suggestedPacks(row,product)||1;
-    row.option=product;row.query=choiceQuery;row.options=choices;cart.saveChoice(editIndex);dialog.close();
-    cards[editIndex].querySelector('[data-op="choose"]')?.focus({preventScroll:true});
+    const count=(!row.mix && row.option?.id===product.id && row.count)||suggestedPacks(row,product)||1;
+    dialog.close();
+    focusRow=editIndex;focusOp='choose';
+    cart.saveChoice(row,product,count,choiceQuery);
   };
   dialog.onsubmit=async event=>{
     event.preventDefault();
@@ -136,13 +143,7 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
     try{const options=await search(query,controller.signal);if(id===searchId&&dialog.open)listOptions(options,query);}
     catch{if(id===searchId&&dialog.open)target.textContent='Store search could not load. Try again.';}
   };
-  function updateCards(i) {
-    if (i === null) {
-      dialog.close();
-      rows.forEach((_,index)=>update(index));
-    } else update(i);
-  }
-  const unsubscribe = cart.subscribe(updateCards);
-  rows.forEach((_,i)=>update(i));
+  const unsubscribe = cart.subscribe(()=>{if(dialog.open)dialog.close();update();});
+  update();
   return ()=>{unsubscribe();controller.abort();if(dialog.open)dialog.close();};
 }

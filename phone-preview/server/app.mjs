@@ -1,3 +1,4 @@
+import {quoteWeek} from './shop-week-quote.mjs';
 import {createQualityFood} from './qualityfood.mjs';
 import {priceRequest,quoteStorePrices} from './store-prices.mjs';
 import {liveCatalogue,catalogueSummary,liveRecipeDetail,matchesCatalogueTag} from './live-catalogue.mjs';
@@ -53,6 +54,10 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
             if(!await store.saveFeedback(submission))return send(409,{error:'This reference is already in use. Please try again.'});
           }catch{return send(503,{error:'Feedback could not be sent. Please try again.'});}
           return send(201,{reference:submission._id});
+        }
+        if(path==='/api/shop-week/quote'){
+          if(req.method!=='POST')return send(405,{error:'Method not allowed.'},{Allow:'POST'});
+          return send(200,await quoteWeek(await body(128*1024,'Shopping list is too large.'),qualityFood));
         }
         if(path==='/api/shop-week/products'){
           if(req.method!=='GET')return send(405,{error:'Method not allowed.'},{Allow:'GET'});

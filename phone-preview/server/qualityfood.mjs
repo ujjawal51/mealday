@@ -1,7 +1,9 @@
 import {readFileSync} from 'node:fs';
 const catalogue = JSON.parse(readFileSync(new URL('./qualityfood-matches.json', import.meta.url),'utf8'));
 const reviewed = new Map(catalogue.flatMap(([names,kind,variants]) =>
-  names.split('|').map(name => [name, {kind,variants}])));
+  names.split('|').map(name => [name, {kind,variants,canonical:names.split('|')[0]}])));
+
+export const ingredientAlias = name => reviewed.get(name)?.canonical || name;
 
 const shop = 'https://www.qualityfood.ae';
 const freshFor = 5 * 60_000;

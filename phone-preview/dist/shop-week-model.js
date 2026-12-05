@@ -4,7 +4,7 @@ Object.assign(units,{
   slice:['slice',1],slices:['slice',1],wrap:['each',1],wraps:['each',1],
   kilogram:['g',1000],kilograms:['g',1000],liter:['ml',1000],liters:['ml',1000]
 });
-function measure(value, unit) {
+export function measure(value, unit) {
   const entry = units[String(unit).toLowerCase()];
   return entry && Number(value)>0 ? {amount:Number(value)*entry[1], unit:entry[0]} : null;
 }
@@ -29,6 +29,11 @@ function nameKey(value) {
     .replace(/\b(carrots|eggs|lemons|onions|lentils|chickpeas|beans|mushrooms|peppers|cucumbers|bananas|peas)\b/g,s=>s.slice(0,-1))
     .replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 }
+export function packAmount(option,unit) {
+  return option.packAmounts?.[unit] || pack(option.variant,unit)?.amount || pack(option.name,unit)?.amount;
+}
+export const searchTerm = name => name.replace(/\s*\((?:besan|jeera|haldi|aloo|gajjar|capsicum|palak|pudina|tej patta|dalchini|sesame paste)\)/gi,'').trim() || name;
+
 export function suggestedPacks(row, option) {
   let needed=measure(row.need,row.unit);
   if (row.requiredLabel!=null) {
@@ -46,11 +51,10 @@ export function suggestedPacks(row, option) {
     needed=measure(amount,spec[2]);
   }
   if (!needed) return null;
-  const verified=option.packAmounts?.[needed.unit];
-  const size = verified>0 ? {amount:verified,unit:needed.unit} : pack(option.variant,needed.unit) || pack(option.name,needed.unit);
+  const size = packAmount(option,needed.unit);
   if (!size && option.kind==='wholeFruit' && needed.unit==='each' && needed.amount<=1) return 1;
-  if (!size || !needed || size.unit !== needed.unit) return null;
-  const count = Math.ceil(needed.amount/size.amount);
+  if (!size) return null;
+  const count = Math.ceil(needed.amount/size);
   return count >= 1 && count <= 99 ? count : null;
 }
 export function related(row, option) {
