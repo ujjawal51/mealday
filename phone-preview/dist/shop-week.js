@@ -1,11 +1,10 @@
-import {autoPick, basket, related, suggestedPacks} from './shop-week-model.js';
+import {related, suggestedPacks} from './shop-week-model.js';
+import {createStoreBasket, dirhams as money, searchProducts as search, searchTerm, storeQuote} from './qualityfood-basket.js';
 
-const money = cents => new Intl.NumberFormat('en-AE',{style:'currency', currency:'AED'}).format(cents/100);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const label = product => [product.name,product.variant].filter(Boolean).join(' · ');
 const price = product => '<strong>'+money(product.cents)+'</strong>'+(product.was?' <del>'+money(product.was)+'</del>':'');
 const picture = product => product?.image?'<img loading="lazy" alt="" src="'+escape(product.image)+'">':'';
-const searchTerm = name => name.replace(/\s*\((?:besan|jeera|haldi|aloo|gajjar|capsicum|palak|pudina|tej patta|dalchini|sesame paste)\)/gi,'').trim() || name;
 const alternateTerms = new Map([
   ['fresh boneless sardine fillets','whole cleaned sardines'], ['egg- and dairy-free whole-wheat bread','wholegrain wheat bread'],
   ['basmati rice','rice'], ['plain yogurt','plain yogurt'], ['paneer','cottage cheese'],
@@ -14,23 +13,11 @@ const alternateTerms = new Map([
   ['canned kidney beans (drained weight)','kidney beans'], ['canned white beans (drained weight)','white beans']
 ]);
 
-export function mount(host, {ingredients,profile={},direct=false,back}) {
+export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingredients,profile),direct=false,back}) {
   const hasAllergies=(profile.allergies||[]).some(x=>x!=='None');
   let openWhenComplete=direct;
   const controller = new AbortController();
-  const rows = ingredients.map(row=>({...row, status:'loading', options:[], option:null, count:0}));
-  const draftKey='mealday.qualityfood.cart';
-  const signature=JSON.stringify([profile.diet,profile.allergies,rows.map(r=>[r.key||r.id,r.name,r.need,r.unit,r.requiredLabel])]);
-  let edits={};
-  try {
-    const draft=JSON.parse(sessionStorage.getItem(draftKey));
-    if(draft?.signature===signature)edits=draft.edits||{};
-  }catch{}
-  function saveChoice(i){
-    const row=rows[i];
-    edits[i]={id:row.option?.id,count:row.count,query:row.query};
-    try{sessionStorage.setItem(draftKey,JSON.stringify({signature,edits}));}catch{}
-  }
+  const {rows} = cart;
   host.innerHTML = '<header class="sw-header"><button type="button" class="sw-back" aria-label="Back to grocery list">←</button><div><p>QualityFood UAE</p><h1>Shop ingredients</h1></div></header>';
   host.querySelector('.sw-back').onclick = back;
   if (!rows.length) {
@@ -60,9 +47,7 @@ export function mount(host, {ingredients,profile={},direct=false,back}) {
       (row.status==='ready'&&product?.available?'<p class="sw-price">'+price(product)+'</p>':'')+
       '<div class="sw-tools">'+(selected?'<div class="sw-step"><button data-op="minus" aria-label="One fewer pack of '+escape(row.name)+'">−</button><span>'+row.count+'</span><button data-op="plus" aria-label="One more pack of '+escape(row.name)+'" '+(row.count>=99?'disabled':'')+'>+</button></div>':'')+
       (row.status==='ready'?'<button class="sw-choice" data-op="choose">'+(selected?'Show alternatives':unavailable?'Search alternatives':'Choose product')+'</button>':row.status==='error'?'<button class="sw-choice" data-op="retry">Try again</button>':'')+'</div>';
-    const {items,subtotal,url}=basket(rows);
-    const loading=rows.filter(x=>x.status==='loading').length, review=rows.filter(x=>x.count===0).length;
-    const selectedRows=rows.filter(x=>x.count>0).length;
+    const {items,url,loading,missing:review,selected:selectedRows,amount,budgetNote,over}=storeQuote(rows,profile.budget);
     host.querySelector('.sw-progress').textContent=selectedRows+' of '+rows.length+' ingredients in cart'+(loading?' · Finding '+loading:'');
     const summary=host.querySelector('.sw-summary');
     summary.hidden=!!loading||!review;
@@ -70,38 +55,17 @@ export function mount(host, {ingredients,profile={},direct=false,back}) {
       summary.innerHTML='<h2>Still needed · '+review+'</h2><p>Choose a product for each ingredient to complete your cart.</p>'+
         rows.map((r,j)=>r.count?'':'<button type="button" data-review="'+j+'">'+escape(r.name)+(r.status==='error'?' · Retry':'')+'</button>').join('');
     }
-    host.querySelector('.sw-total').innerHTML='<small>Product subtotal</small><strong>'+money(subtotal)+'</strong>';
+    host.querySelector('.sw-total').innerHTML='<small>QualityFood subtotal</small><strong>'+amount+'</strong>' +
+      (budgetNote?'<small class="qf-over">'+budgetNote+'</small>':'') +
+      (!loading&&review?'<small>'+review+' excluded</small>':'');
     bar.textContent=loading?'Finding products…':items?(review?'Continue with '+selectedRows+' of '+rows.length:'Open QualityFood cart · '+items):'Choose alternatives';
     if(url&&!loading){bar.href=url;bar.removeAttribute('aria-disabled');}
     else if(!loading){bar.href='#choose-products';bar.removeAttribute('aria-disabled');}
     else{bar.removeAttribute('href');bar.setAttribute('aria-disabled','true');}
     if(openWhenComplete&&!loading){
       openWhenComplete=false;
-      if(url&&!review)location.assign(url);
+      if(url&&!review&&!over)location.assign(url);
     }
-  }
-  async function search(query,signal) {
-    const response=await fetch('/api/shop-week/products?'+new URLSearchParams({q:query}),{signal});
-    if(!response.ok)throw Error('Could not load products.');
-    return (await response.json()).options;
-  }
-  async function fetchRow(i) {
-    const row=rows[i];row.status='loading';update(i);
-    try {
-      const saved=edits[i];
-      row.query=saved?.query||searchTerm(row.name);
-      row.options=await search(row.query,controller.signal);
-      if(saved){
-        // Recheck the actual variant and stock before restoring an explicit choice.
-        row.option=row.options.find(p=>p.available&&p.id===saved.id)||null;
-        row.count=row.option && Number.isInteger(saved.count) && saved.count>=0 && saved.count<=99 ? saved.count : 0;
-      }else{
-        const match=autoPick(row,row.options,profile);
-        if(match)Object.assign(row,match);
-      }
-      row.status='ready';
-    }catch{row.status='error';}
-    if(!controller.signal.aborted)update(i);
   }
   let editIndex=0, choices=[], choiceQuery='', searchId=0;
   function listOptions(options,query) {
@@ -130,10 +94,11 @@ export function mount(host, {ingredients,profile={},direct=false,back}) {
     const button=event.target.closest('[data-review]');if(!button)return;
     openWhenComplete=false;
     const i=Number(button.dataset.review);
-    if(rows[i].status==='error')void fetchRow(i);else choose(i);
+    if(rows[i].status==='error')cart.retry(i);else choose(i);
   };
   bar.onclick=event=>{
     openWhenComplete=false;
+    if(cart.refreshIfStale()){event.preventDefault();return;}
     if(bar.getAttribute('href')!=='#choose-products')return;
     event.preventDefault();
     const first=rows.findIndex(row=>row.status==='ready');
@@ -145,12 +110,11 @@ export function mount(host, {ingredients,profile={},direct=false,back}) {
     const i=Number(button.closest('article').dataset.row), row=rows[i], op=button.dataset.op;
     openWhenComplete=false;
     if(op==='choose'){choose(i);return;}
-    if(op==='retry'){void fetchRow(i);return;}
+    if(op==='retry'){cart.retry(i);return;}
     if(op==='minus')row.count=Math.max(0,row.count-1);
     if(op==='plus')row.count=Math.min(99,row.count+1);
     if(op==='remove')row.count=0;
-    saveChoice(i);
-    update(i);
+    cart.saveChoice(i);
     (cards[i].querySelector('[data-op="'+op+'"]')||cards[i].querySelector('[data-op="choose"]'))?.focus({preventScroll:true});
   };
   dialog.onclick=event=>{
@@ -161,7 +125,7 @@ export function mount(host, {ingredients,profile={},direct=false,back}) {
     if(!product?.available)return;
     const row=rows[editIndex];
     row.count=(row.option?.id===product.id&&row.count)||suggestedPacks(row,product)||1;
-    row.option=product;row.query=choiceQuery;row.options=choices;saveChoice(editIndex);dialog.close();update(editIndex);
+    row.option=product;row.query=choiceQuery;row.options=choices;cart.saveChoice(editIndex);dialog.close();
     cards[editIndex].querySelector('[data-op="choose"]')?.focus({preventScroll:true});
   };
   dialog.onsubmit=async event=>{
@@ -172,9 +136,13 @@ export function mount(host, {ingredients,profile={},direct=false,back}) {
     try{const options=await search(query,controller.signal);if(id===searchId&&dialog.open)listOptions(options,query);}
     catch{if(id===searchId&&dialog.open)target.textContent='Store search could not load. Try again.';}
   };
-  let cursor=0;
-  async function worker(){while(!controller.signal.aborted && cursor<rows.length)await fetchRow(cursor++);}
+  function updateCards(i) {
+    if (i === null) {
+      dialog.close();
+      rows.forEach((_,index)=>update(index));
+    } else update(i);
+  }
+  const unsubscribe = cart.subscribe(updateCards);
   rows.forEach((_,i)=>update(i));
-  for(let i=0;i<Math.min(3,rows.length);i++)void worker();
-  return ()=>{controller.abort();if(dialog.open)dialog.close();};
+  return ()=>{unsubscribe();controller.abort();if(dialog.open)dialog.close();};
 }
