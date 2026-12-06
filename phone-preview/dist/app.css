@@ -1523,3 +1523,12 @@ body[data-view=recipe] .recipe-cover.recipe-gallery-slide{border-radius:0}
 .retailer-item-search { list-style:none; padding:0; margin:.75rem 0 0; }
 .retailer-item-search li { display:flex; align-items:center; justify-content:space-between; gap:.75rem; border-top:1px solid #dce4d7; }
 .retailer-item-search a { flex:none; padding:.75rem 0; color:#215839; font-weight:650; }
+
+/* Kitchen dinner picker */
+.pantry-dinner-results:not(:empty){margin-top:1rem}
+.pantry-dinner-choice{display:grid;gap:.25rem;width:100%;text-align:left;background:white;color:inherit;border:1px solid #d7dfd2;border-radius:12px;padding:.8rem 1rem;margin:.35rem 0;font:inherit;cursor:pointer}
+.pantry-dinner-choice small{color:#50634f}
+.pantry-dinner-amount{display:flex;align-items:center;gap:.5rem}
+.pantry-dinner-amount .control{flex:1;min-width:0}
+.pantry-dinner-review h4{margin:1rem 0 .5rem}
+.pantry-dinner-review li,.pantry-dinner-results details li{margin:.3rem 0}

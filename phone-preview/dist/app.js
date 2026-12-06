@@ -632,6 +632,7 @@ function pantry(){
   return '<section class="kitchen-page"><header class="kitchen-head"><div>'+heading('Kitchen','Keep track of what you already have.')+'</div>'+
     (canCarryOver?button('','review-leftovers','ghost icon-only kitchen-rollover','week','aria-label="Update pantry for next week" title="Update pantry for next week"'):'')+'</header>'+
     '<div class="kitchen-summary">'+icon('pantry')+'<div><strong>'+count+' '+(count===1?'ingredient':'ingredients')+' at home</strong><p>Add amounts to deduct them from your grocery list.</p></div></div>'+
+    (home?button('Find a dinner','pantry-dinners','green wide','plate'):'')+
     '<div class="kitchen-tabs" role="group" aria-label="Kitchen lists">'+button('At home','kitchen-tab','kitchen-tab','','data-id="home" aria-pressed="'+home+'"')+
     button('Don’t like','kitchen-tab','kitchen-tab','','data-id="dislike" aria-pressed="'+!home+'"')+'</div>'+
     '<p class="kitchen-hint">'+(home?'Select ingredients. Add amounts if you know them.':'Select ingredients to leave out of new plans and swap suggestions.')+'</p>'+
@@ -1011,6 +1012,24 @@ document.addEventListener('click',async event=>{
   if(b.dataset.view){setView(b.dataset.view);if(b.dataset.view==='calories'){if(calorieTracker)void calorieTracker.enter();return;}$('#main').focus({preventScroll:true});return;}
   if(b.dataset.calorie){await calorieTracker?.click(b);return;}
   const {action,id,index}=b.dataset;
+  if(action==='pantry-dinners'){
+    const moduleUrl='/pantry-dinners.js';
+    try{
+      const {openPantryDinners,updateDinnerGroceries}=await import(moduleUrl);
+      if(view!=='pantry'||dialog.open)return;
+      openPantryDinners({dialog,openDialog,esc,context:()=>{
+        const p=state.profile;
+        return {pantry:state.pantry,marked:markedPantry(),profile:{people:p.people,diet:p.diet,allergies:p.allergies||[],minutes:p.minutes,
+          appliances:p.appliances||[],cuisines:p.cuisines?.length?p.cuisines:[p.cuisine||'UAE mix'],dislikedIngredients:dislikedPantry()}};
+      },add:(recipeId,missing)=>{
+        state.extraGroceries=updateDinnerGroceries(state.extraGroceries||[],recipeId,missing);
+        persist();dialog.close();
+        if(missing.length){shoppingFilter='all';setView('shopping');notify('Shopping list updated.');}
+        else notify('You have everything for this dinner.');
+      }});
+    }catch{notify('Dinner search could not open. Try again.');}
+    return;
+  }
   if(action==='retry-calories'){renderCalories();return;}
   if(action==='shopping-filter'){shoppingFilter=['all','todo','bought'].includes(id)?id:'all';screen.innerHTML=shopping();screen.querySelector('[data-action="shopping-filter"][data-id="'+shoppingFilter+'"]').focus({preventScroll:true});}
   else if(action==='shopping-reset'){const ids=new Set(shoppingItems().map(i=>i.key));state.checked=state.checked.filter(key=>!ids.has(key));for(const item of state.extraGroceries||[])item.checked=false;persist();screen.innerHTML=shopping();notify('Bought items reset.');}
@@ -1856,7 +1875,7 @@ function openLinkedRecipe(){
     if(target===recipeOrigin)window.scrollTo(0,recipeScroll);
   }
 }
-setView(location.hash==='#shopping'?'shopping':location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
+setView(location.hash==='#pantry'?'pantry':location.hash==='#shopping'?'shopping':location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
 openLinkedRecipe();
 window.addEventListener('hashchange',openLinkedRecipe);
 window.mealdayStarted=true;

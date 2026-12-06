@@ -4,6 +4,7 @@ import {build} from 'esbuild';
 import {createHash} from 'node:crypto';
 import {readFile,writeFile,readdir,unlink} from 'node:fs/promises';
 const dist=new URL('../dist/',import.meta.url);
+await build({entryPoints:[fileURLToPath(new URL('../../src/ingredientIdentity.ts',import.meta.url))],platform:'node',format:'esm',outfile:fileURLToPath(new URL('../server/ingredient-index.mjs',import.meta.url)),target:['node22']});
 const imageManifest=JSON.parse(await readFile(new URL('../source/generated-recipe-images.json',import.meta.url),'utf8'));
 const photoMap=JSON.parse(await readFile(new URL('../source/recipe-photo-map.json',import.meta.url),'utf8'));
 for(const image of imageManifest.images)photoMap[image.id]=image.path;
