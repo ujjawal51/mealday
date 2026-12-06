@@ -1,3 +1,4 @@
+import {findPantryDinners} from './pantry-dinners.mjs';
 import {quoteWeek} from './shop-week-quote.mjs';
 import {createQualityFood} from './qualityfood.mjs';
 import {priceRequest,quoteStorePrices} from './store-prices.mjs';
@@ -54,6 +55,11 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
             if(!await store.saveFeedback(submission))return send(409,{error:'This reference is already in use. Please try again.'});
           }catch{return send(503,{error:'Feedback could not be sent. Please try again.'});}
           return send(201,{reference:submission._id});
+        }
+        if(path==='/api/pantry-dinners'){
+          if(req.method!=='POST')return send(405,{error:'Method not allowed.'},{Allow:'POST'});
+          const input=await body(16384,'Pantry request is too large.');
+          return send(200,findPantryDinners(await liveCatalogue(store),input));
         }
         if(path==='/api/shop-week/quote'){
           if(req.method!=='POST')return send(405,{error:'Method not allowed.'},{Allow:'POST'});
