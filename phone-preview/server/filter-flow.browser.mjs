@@ -1,3 +1,5 @@
+import {catalogueDocuments} from './recipe-catalogue.mjs';
+import {fixturePacks} from './retail-browser-fixture.mjs';
 // Synthetic guest only; no production users or paid retailer lookups.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -5,7 +7,7 @@ import {once} from 'node:events';
 import {chromium} from 'playwright';
 import {createApp} from './app.mjs';
 const state={profile:{name:'Filter test',city:'Dubai',shop:'LuLu',people:1,budget:500,minutes:60,cuisine:'UAE mix',cuisines:['UAE mix'],diet:'Any',days:[0],mealTypes:['dinner'],allergies:[],appliances:['Hob'],priorities:[]},pantry:{},favorites:[],checked:[],seed:1,result:{total:15,items:[],plan:[{day:0,meal:'dinner',recipeId:'arab-shakshuka'}],meals:[{id:'arab-shakshuka',name:'Classic Shakshuka with Pita',minutes:30,day:0,meal:'dinner',diet:'vegetarian',cuisine:'Arab',imageUrl:'/recipes/arab-shakshuka.webp'}]}};
-const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;server.on('request',createApp({origin,store:{storePriceRecords:async()=>[]}}));
+const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;server.on('request',createApp({qualityFood:fixturePacks,origin,store:{publishedRecipes:async()=>catalogueDocuments(),storePriceRecords:async()=>[]}}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 try{
  const context=await browser.newContext({viewport:{width:390,height:844}});await context.addInitScript(value=>localStorage.setItem('mealday.android.v1',JSON.stringify(value)),state);

@@ -5,6 +5,8 @@ const reviewed = new Map(catalogue.flatMap(([names,kind,variants]) =>
 
 export const ingredientAlias = name => reviewed.get(name)?.canonical || name;
 
+export const hasReviewedMatch = name => reviewed.has(name);
+
 const shop = 'https://www.qualityfood.ae';
 const freshFor = 5 * 60_000;
 

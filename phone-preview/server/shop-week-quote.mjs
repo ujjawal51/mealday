@@ -83,25 +83,49 @@ export async function quoteWeek(input, lookup) {
     }
   }
   await Promise.all(Array.from({length:Math.min(4,queries.length)},worker));
-  const profile = {diet,allergies};
-  for (const row of rows) {
-    const options=products.get(row.query.toLowerCase());
-    row.options=options || [];
-    row.status=options?'ready':'error';
-    if (row.edit) {
-      row.option=row.options.find(p=>p.available && p.id===row.edit.id && maySelectProduct(row,p,profile)) || null;
-      row.count=row.option?row.edit.count:0;
-    } else {
-      Object.assign(row,autoPick(row,row.options,profile) || {option:null,count:0});
-      cheaperMix(row,profile);
-    }
-    delete row.edit;
-    delete row.baseAmount;
+  return finishQuote(lines,rows,products,{diet,allergies},budget);
+}
+
+// Score search candidates and build checkout links with exactly the same pack selection.
+function priceRow(row, options, profile) {
+  row.options=options || [];
+  row.status=options?'ready':'error';
+  if (row.edit) {
+    row.option=row.options.find(p=>p.available && p.id===row.edit.id && maySelectProduct(row,p,profile)) || null;
+    row.count=row.option?row.edit.count:0;
+  } else {
+    Object.assign(row,autoPick(row,row.options,profile) || {option:null,count:0});
+    cheaperMix(row,profile);
   }
+  delete row.edit;
+  delete row.baseAmount;
+  return row;
+}
+
+function finishQuote(lines, rows, products, profile, budget) {
+  for (const row of rows) priceRow(row,products.get(row.query.toLowerCase()),profile);
   const budgetCents = Math.round(budget*100);
   const cart = basket(rows.flatMap(row=>row.mix || [row]));
   const selected = rows.reduce((n,row)=>n+(row.count>0?row.indices.length:0),0);
   const missing = lines.length-selected;
   const over = budgetCents ? Math.max(0,cart.subtotal-budgetCents) : 0;
   return {rows,quote:{...cart,selected,missing,total:lines.length,over,canOpenDirect:!!cart.url && !missing && !over}};
+}
+
+export function retailBasketPricer(products, profile) {
+  const prices = new Map();
+  return lines => {
+    let subtotal = 0;
+    for (const row of groupIngredients(lines,false)) {
+      const key=JSON.stringify([row.name,row.need,row.unit,row.requiredLabel]);
+      if (!prices.has(key)) {
+        priceRow(row,products.get(row.query.toLowerCase()),profile);
+        const price=row.count ? basket(row.mix || [row]).subtotal : Infinity;
+        prices.set(key,price);
+      }
+      subtotal+=prices.get(key);
+      if (!Number.isFinite(subtotal)) break;
+    }
+    return subtotal;
+  };
 }

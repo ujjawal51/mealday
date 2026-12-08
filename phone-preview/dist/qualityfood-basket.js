@@ -135,3 +135,26 @@ export async function storeSwapChoices(request, payload, cart, current) {
   const data=await request('/api/store-swaps',{...payload,unavailable});
   return availableReplacements(data.choices,data.storeProfile,current);
 }
+
+export function extraLines(extras) {
+  return (extras||[]).filter(row=>!row.checked).map(row=>{
+    const match=/^(\d+(?:\.\d+)?)\s*(\w+)$/.exec(String(row.quantity||'').trim());
+    return {...row,requiredLabel:row.quantity||'',need:match?.[1],unit:match?.[2]};
+  });
+}
+
+export async function buildStoreWeek(request,profile,pantry,seed,signals,extras) {
+  const fields=['people','budget','minutes','diet','cuisine','cuisines','city','shop','days','mealTypes','appliances','allergies','priorities','dislikedIngredients'];
+  const kitchen=Object.fromEntries(fields.map(key=>[key,profile[key]]));
+  const response=await fetch('/api/shop-week/plan',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({profile:kitchen,pantry,seed,signals,extras:extraLines(extras).map(({name,requiredLabel})=>({name,requiredLabel}))})});
+  const data=await response.json().catch(()=>({}));
+  if (!response.ok) throw Error(data.error||'QualityFood prices could not be checked. Try again.');
+  const result=await request('/api/quote',{profile,pantry,plan:data.plan});
+  return {...result,qualityFoodSubtotal:data.subtotal/100};
+}
+
+// New plans start with their verified pack choices. Edits survive ordinary list navigation.
+export function clearPriorCart() {
+  try { sessionStorage.removeItem(draftKey); } catch {}
+}

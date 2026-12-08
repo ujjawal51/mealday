@@ -4,7 +4,7 @@ import {swapBasketImpact} from '../dist/meal-carryover.js';
 import {nutritionForRecipe} from '../dist/nutrition.js';
 import {
   assertPlanPreferences, assertWithinBudget, basket, canonicalIngredients, compatible,
-  dishKey, generateDayPlan, initialProfile, recipes, stock, total,
+  dishKey, generateDayPlan, mealChoices, normalizePantry, initialProfile, recipes, stock, total,
   type Profile, type Recipe, type Slot,
   replaceCatalogue,
 } from '../../src/engine';
@@ -67,6 +67,25 @@ function pantry(x: any) {
   valid(record(x) && Object.keys(x).length <= 100, 'Choose up to 100 pantry ingredients.');
   for (const [id,value] of Object.entries(x)) valid(Object.hasOwn(pantryCatalog,id) && typeof value === 'number' && inRange(value,0,100000), 'Invalid pantry ingredient or amount.');
   return Object.fromEntries(Object.entries(x)) as Record<string,number>;
+}
+// Capture plain recipe vectors before any asynchronous retailer work begins.
+export function retailWeekInputs(input:any){
+  const p=profile(input.profile), have=normalizePantry(pantry(input.pantry));
+  const candidates=new Map<string,{id:string,family:string,lines:{key:string,name:string,unit:string,required:number}[]}>();
+  const slots=p.days.flatMap(day=>p.mealTypes!.map(meal=>({day,meal})));
+  const pools:Record<string,string[]>={};
+  for(const meal of p.mealTypes!){
+    const choices=mealChoices(p,meal);
+    const count=new Set(choices.map(dishKey)).size;
+    if(count<p.days.length)throw Error((count?'Only '+count:'No')+' different '+meal+' recipes match your preferences for '+p.days.length+' days.');
+    pools[meal]=choices.map(r=>r.id);
+    for(const recipe of choices){
+      if(candidates.has(recipe.id))continue;
+      const lines=basket([{day:0,recipeId:recipe.id}],p).map(({key,name,unit,required})=>({key,name,unit,required}));
+      candidates.set(recipe.id,{id:recipe.id,family:dishKey(recipe),lines});
+    }
+  }
+  return {profile:p,have,slots,pools,candidates:[...candidates.values()]};
 }
 function slots(x: any,p: Profile): Slot[] {
   valid(Array.isArray(x) && x.length === p.days.length * p.mealTypes!.length && x.length <= 21, 'Build a plan for these preferences first.');

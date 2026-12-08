@@ -1,3 +1,4 @@
+import {fixturePacks} from './retail-browser-fixture.mjs';
 // Exercise the shipped phone app, planner and catalogue with local recipes.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -21,7 +22,7 @@ const quote=await api(new Request(url,{method:'POST',headers:{'content-type':'ap
 assert.equal(quote.status,200);
 const initial={profile,pantry,result:await quote.json(),checked:[],favorites:[],seed:0};
 const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
-server.on('request',createApp({origin,store:{publishedRecipes:async()=>docs,storePriceRecords:async()=>[]}}));
+server.on('request',createApp({qualityFood:fixturePacks,origin,store:{publishedRecipes:async()=>docs,storePriceRecords:async()=>[]}}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 try{
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
