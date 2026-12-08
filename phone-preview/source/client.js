@@ -151,10 +151,7 @@ async function loadStorePricing(){
 }
 function getStoreBasket(){
   const remaining=shoppingItems().filter(row=>!state.checked.includes(row.key));
-  const extras=(state.extraGroceries||[]).filter(row=>!row.checked).map(row=>{
-    const m=/^(\d+(?:\.\d+)?)\s*(\w+)$/.exec(String(row.quantity||'').trim());
-    return {...row,requiredLabel:row.quantity||'',need:m?.[1],unit:m?.[2]};
-  });
+  const extras=storePricing.extraLines(state.extraGroceries);
   const ingredients=[...remaining,...extras], signature=storePricing.basketSignature(ingredients,state.profile);
   if(activeStoreBasket?.signature!==signature || activeStoreBasket.budget!==(Number(state.profile.budget)||0)){
     activeStoreBasket?.dispose();
@@ -347,7 +344,8 @@ async function generate(profile=state.profile,rollover=null){
     const seed=state.seed+1;
     const onboarding=['quick-start','setup','account'].includes(view);
     if(onboarding)await new Promise(resolve=>setTimeout(resolve,40));
-    const result=await request('/api/plan',{profile,pantry:rollover?.pantry??state.pantry,seed});
+    await loadStorePricing();
+    const result=await storePricing.buildStoreWeek(request,profile,rollover?.pantry??state.pantry,seed,recommendationSignals(),state.extraGroceries);
     if(attempt!==requestId||state!==previous)return;
     if(rollover&&state.result!==rollover.plan)throw Error('Your plan changed. Reopen the pantry update to try again.');
     if(onboarding&&['setup','account'].includes(view)){
@@ -355,6 +353,7 @@ async function generate(profile=state.profile,rollover=null){
       await new Promise(resolve=>setTimeout(resolve,720));
     }
     if(attempt!==requestId||state!==previous)return;
+    storePricing.clearPriorCart();activeStoreBasket?.dispose();activeStoreBasket=null;
     swapUndo=null;
     state={...state,planLocked:false,...(rollover?{pantry:rollover.pantry,carryoverCandidates:[]}:{}),profile,result,seed,checked:[],suggestionsReset:false,planHistory:rememberPlan(result)};
     day=profile.days[0];persist();
@@ -1840,7 +1839,7 @@ function sharePlan(){
   openDialog('Share your plan','Select the text to copy it.','<textarea class="control" rows="12" cols="40" readonly>'+esc(text)+'</textarea>');
 }
 function showPrivacy(){
-  openDialog('Privacy policy','Mealday Android','<div class="privacy-copy"><p>Mealday stores your cooking preferences, plans, pantry, shopping checkmarks, saved recipes, cooking history, recipe ratings and notes on this device. Cooking history is stored separately from the current plan. The planner runs on this device. Google verifies sign-ins; Mealday session cookies are HttpOnly. When you sign in to a connected backup server, your kitchen data is sent to that server and stored in its MongoDB database. Guest data is imported only when you choose Import guest kitchen. Signing out restores the guest kitchen; pending account changes are retained locally for later sign-in.</p><p>App ratings, feature requests and support messages are stored in a private database for the Mealday team. If you provide a reply email in Contact us, the team can use it to respond. Submissions are independent of your Mealday account.</p><p>Plan sharing uses Android sharing or a copyable text view. Calendar reminders are downloaded as a file for you to open and save in your calendar. A downloaded backup contains your kitchen data; keep it private. External recipe source links open in your browser.</p><p>Use Reset this kitchen in Settings to clear data stored by Mealday.</p></div>');
+  openDialog('Privacy policy','Mealday Android','<div class="privacy-copy"><p>Mealday stores your cooking preferences, plans, pantry, shopping checkmarks, saved recipes, cooking history, recipe ratings and notes on this device. Cooking history is stored separately from the current plan. Weekly planning checks your grocery needs against retailer pack prices on the Mealday server. Google verifies sign-ins; Mealday session cookies are HttpOnly. When you sign in to a connected backup server, your kitchen data is sent to that server and stored in its MongoDB database. Guest data is imported only when you choose Import guest kitchen. Signing out restores the guest kitchen; pending account changes are retained locally for later sign-in.</p><p>App ratings, feature requests and support messages are stored in a private database for the Mealday team. If you provide a reply email in Contact us, the team can use it to respond. Submissions are independent of your Mealday account.</p><p>Plan sharing uses Android sharing or a copyable text view. Calendar reminders are downloaded as a file for you to open and save in your calendar. A downloaded backup contains your kitchen data; keep it private. External recipe source links open in your browser.</p><p>Use Reset this kitchen in Settings to clear data stored by Mealday.</p></div>');
 }
 function resetDialog(){
   openDialog('Reset this kitchen?','','<p class="notice">This resets your current kitchen. If it belongs to an account, the reset will sync to that account when connected. Other account and guest recovery copies on this browser are retained.</p>'+button('Cancel','close')+' '+button('Reset kitchen','confirm-reset','danger'));

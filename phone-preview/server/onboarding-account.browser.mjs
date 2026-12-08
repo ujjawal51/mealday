@@ -1,3 +1,4 @@
+import {fixturePacks} from './retail-browser-fixture.mjs';
 import {catalogueDocuments} from './recipe-catalogue.mjs';
 // Google's external SDK and token verifier are mocked only for this isolated browser test.
 import assert from 'node:assert/strict';
@@ -34,7 +35,7 @@ const store=new Store();store.users.set('cook@gmail.com',{_id:'existing',email:'
 store.kitchens.set('existing',{revision:1,data:{state:{profile:{name:'Old profile',days:[0],mealTypes:['dinner'],people:2,shop:'LuLu',budget:100},pantry:{},result:null,checked:[],favorites:[],recipeJournal:{rice:{note:'Keep this cloud note',rating:5}}},history:{version:1,events:[]}}});
 const googleAuth=createGoogleAuth({clientId,verifyIdToken:async token=>JSON.parse(token)});
 const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
-server.on('request',createApp({store,origin,googleAuth,allowRegistration:true}));const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+server.on('request',createApp({qualityFood:fixturePacks,store,origin,googleAuth,allowRegistration:true}));const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 try{
  async function page(){
   const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});

@@ -1,4 +1,7 @@
 import {findPantryDinners} from './pantry-dinners.mjs';
+import {planRetailWeek} from './retail-week.mjs';
+// Isolate the planning snapshot from the bundled catalogue used for imports.
+import {installLiveCatalogue,retailWeekInputs} from '../dist/api.js?retail-planner';
 import {quoteWeek} from './shop-week-quote.mjs';
 import {createQualityFood} from './qualityfood.mjs';
 import {priceRequest,quoteStorePrices} from './store-prices.mjs';
@@ -15,6 +18,7 @@ import {token,digest,passwordHash,passwordMatches,validateAccount,validateSnapsh
 import {validateFeedback} from './feedback.mjs';
 const DAY=86400000;
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.ico':'image/x-icon','.woff2':'font/woff2'};
+let plannerRevision;
 export function createApp({store,origin,production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
   const limits=new Map();let dummy,wireCache;
   const googleCookieName=production?'__Host-mealday_google':'mealday_google';
@@ -60,6 +64,15 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
           if(req.method!=='POST')return send(405,{error:'Method not allowed.'},{Allow:'POST'});
           const input=await body(16384,'Pantry request is too large.');
           return send(200,findPantryDinners(await liveCatalogue(store),input));
+        }
+        if(path==='/api/shop-week/plan'){
+          if(req.method!=='POST')return send(405,{error:'Method not allowed.'},{Allow:'POST'});
+          const input=await body(128*1024,'Planning request is too large.');
+          const snapshot=await liveCatalogue(store);
+          if(snapshot.revision!==plannerRevision){installLiveCatalogue(snapshot);plannerRevision=snapshot.revision;}
+          let kitchen;
+          try{kitchen=retailWeekInputs(input);}catch(error){return send(422,{error:error.message});}
+          return send(200,await planRetailWeek(kitchen,input,qualityFood));
         }
         if(path==='/api/shop-week/quote'){
           if(req.method!=='POST')return send(405,{error:'Method not allowed.'},{Allow:'POST'});
