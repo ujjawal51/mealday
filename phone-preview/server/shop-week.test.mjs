@@ -155,3 +155,44 @@ test('server covers the entire need with mixed pack sizes when a single size exc
   assert.equal(manual.quote.canOpenDirect,false);
   await assert.rejects(quoteWeek({lines:[{name:'Carrots',edit:{id:'100',query:'carrots',count:-2}}]},lookup),{status:400});
 });
+
+test('automatic and edited quotes keep the requested preparation and free-from labels',async()=>{
+  const {quoteWeek}=await import('./shop-week-quote.mjs');
+  const fish={name:'Fresh boneless sardine fillets',need:280,unit:'g'};
+  const bread={name:'Egg- and dairy-free whole-wheat bread',need:4,unit:'slices'};
+  const option={...carrot,name:'Fresh boneless sardine fillets 500 g',kind:'fish'};
+  const loaf={...carrot,name:'Whole-wheat bread 12 slices',kind:'wheat',freeFrom:['Egg','Milk']};
+  for(const [line,p] of [[fish,{...option,name:'Whole cleaned sardines 500 g'}],
+    [fish,{...option,name:'Boneless sardine fillets in oil 500 g'}],[bread,{...loaf,freeFrom:[]}],
+    [bread,{...loaf,labelWarnings:['Milk']}],[bread,{...loaf,name:'Whole-wheat loaf 650 g'}]]){
+    for(const edit of [undefined,{query:'other products',id:p.id,count:1}]){
+      const {quote}=await quoteWeek({lines:[{...line,edit}]},async()=>({options:[p]}));
+      assert.equal(quote.missing,1);assert.equal(quote.url,'');
+    }
+  }
+  assert.equal(autoPick(fish,[option]).count,1);
+  assert.equal(autoPick(fish,[option],{diet:'Vegan'}),null);
+  assert.equal(autoPick(bread,[loaf],{allergies:['Egg','Milk']}).count,1);
+  assert.equal(autoPick(bread,[loaf],{allergies:['Gluten']}),null);
+});
+
+test('recipe availability checks separate quantities, respect exclusions and skip incomplete meals',async()=>{
+  const {availableReplacements}=await import('../dist/qualityfood-basket.js');
+  const {quoteWeek}=await import('./shop-week-quote.mjs');
+  const need=(name,grams)=>({name,need:grams,unit:'g'});
+  const large=need('Carrots',49500),small=need('Carrots',500);
+  const options=[{id:'partial',needs:[small,need('Missing',500)]},{id:'large',needs:[large]},
+    {id:'small',needs:[small]},{id:'pantry',needs:[]}];
+  const seen=[];
+  const check=async(_,req)=>{
+    const input=JSON.parse(req.body);assert.deepEqual(input.allergies,['Milk']);
+    const result=await quoteWeek(input,async q=>({options:q==='carrots'?[{...carrot,kind:'plant'}]:[]}));
+    seen.push(...result.rows);return Response.json(result);
+  };
+  const verified=await availableReplacements(options,{allergies:['Milk']},()=>true,check);
+  assert.deepEqual(verified.map(r=>r.id),['large','small','pantry']);
+  assert.deepEqual(seen.filter(r=>r.name==='Carrots').map(r=>r.count).sort((a,b)=>a-b),[1,99]);
+  assert.deepEqual(await availableReplacements(options,{},()=>false,check),[]);
+  const noStore=()=>Promise.resolve(Response.json({rows:[{indices:[0],status:'error',count:0}]}));
+  await assert.rejects(()=>availableReplacements([{needs:[small]}],{},()=>true,noStore),/availability/);
+});

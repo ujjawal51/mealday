@@ -76,14 +76,48 @@ function eligible(option, profile) {
   const warnings=[...(declaredAllergens[option.kind]||[]),...(option.labelWarnings||[])];
   return !avoid.some(x=>!knownAllergies.has(x)||warnings.includes(x));
 }
+// These recipe specifications must survive a manual search or a restored cart edit.
+function specification(row) {
+  const name=nameKey(row.name);
+  if (/\bboneless sardine fillets?\b/.test(name)) return 'sardines';
+  if (name.includes('egg') && name.includes('dairy free') && name.includes('whole wheat bread')) return 'bread';
+  return '';
+}
+
+export function maySelectProduct(row, option, profile={}) {
+  const rule=specification(row);
+  if (/^halal[- ]labelled/i.test(row.name) && !option.halalLabel) return false;
+  if (/^halal[- ]labelled lean minced beef$/i.test(row.name) &&
+      (!/\b(?:lean|low[- ]fat)\b/i.test(option.name) || !/\bbeef\b/i.test(option.name) ||
+       !/\b(?:mince[d]?|ground)\b/i.test(option.name))) return false;
+  if (!rule) return eligible(option,profile);
+  const title=(option.name+' '+(option.variant||'')).toLowerCase();
+  if (!suggestedPacks(row,option)) return false;
+  if (rule==='sardines') {
+    if (!/\bsardines?\b/.test(title) || !/\b(?:boneless|deboned)\b/.test(title) ||
+        !/\bfillets?\b/.test(title) || !/\bfresh\b/.test(title) ||
+        /\b(?:whole|frozen|tinned|canned|oil|sauce|smoked|marinated)\b/.test(title)) return false;
+    return eligible({...option,kind:'fish'},profile);
+  }
+  const free=option.freeFrom||[];
+  if (!/\bwhole[- ]?wheat\b/.test(title) || !/\b(?:bread|loaf)\b/.test(title) ||
+      !free.includes('Egg') || !free.includes('Milk') ||
+      (option.labelWarnings||[]).some(a=>a==='Egg'||a==='Milk')) return false;
+  // Other dietary restrictions still require a reviewed product.
+  const avoid=profile?.allergies||[];
+  if (!option.kind && (avoid.some(a=>!['None','Egg','Milk'].includes(a)) ||
+      !['Any','Non-vegetarian'].includes(profile?.diet||'Any'))) return false;
+  return eligible({...option,kind:option.kind||'wheat'},profile);
+}
+
 export function autoPick(row, options, profile={}) {
   const key=nameKey(row.name);
   if (!key) return null;
   const accepted=[key,...(simpleMatches.get(key)||[])];
   let best=null;
   for (const option of options) {
-    if (!option.available || !eligible(option,profile)) continue;
-    if (!option.kind) {
+    if (!option.available || !maySelectProduct(row,option,profile)) continue;
+    if (!option.kind && !specification(row)) {
       const title=nameKey(option.name+' '+option.variant);
       const vendor=nameKey(option.vendor||'');
       const unbranded=vendor && title.startsWith(vendor+' ')?title.slice(vendor.length+1):title;

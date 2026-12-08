@@ -169,7 +169,7 @@ export async function api(request:Request,url:URL) {
       if (!r) return json({error:'Recipe not found.'},404);
       return json(recipeDetail(r));
     }
-    if (['/api/plan','/api/quote','/api/swaps','/api/swap'].includes(path) && method==='POST') {
+    if (['/api/plan','/api/quote','/api/swaps','/api/store-swaps','/api/swap'].includes(path) && method==='POST') {
       const body=await readBody(request),p=profile(body.profile),kitchen=pantry(body.pantry);
       if (path==='/api/plan') {
         const seed=Number.isSafeInteger(body.seed)?body.seed:0;
@@ -184,7 +184,24 @@ export async function api(request:Request,url:URL) {
       assertPlanPreferences(plan,existingProfile);
       if(path==='/api/quote') return json(planResult(plan,existingProfile,kitchen));
       valid(Number.isInteger(body.index)&&inRange(body.index,0,plan.length-1),'Choose a meal in the plan.');
-      const choices=mealSwapChoices(plan,body.index,p,kitchen).filter(x=>catalog.has(x.recipe.id)&&x.allowed);
+      const storeSwap=path==='/api/store-swaps';
+      const oldRecipe=catalog.get(plan[body.index].recipeId)!;
+      const keepFreeFrom=storeSwap && oldRecipe.items.some(([id])=>/egg- and dairy-free/i.test(stock[id].name));
+      const swapProfile=keepFreeFrom?{...p,allergies:[...new Set([...p.allergies,'Egg','Milk'])]}:p;
+      const choices=mealSwapChoices(plan,body.index,swapProfile,kitchen).filter(x=>catalog.has(x.recipe.id)&&x.allowed);
+      if(storeSwap){
+        const blocked=selected(body.unavailable,Object.keys(pantryCatalog),'unavailable ingredients',false);
+        const unavailable=new Set(blocked);
+        const candidates=choices.flatMap(choice=>{
+          const ingredients=new Set(choice.recipe.items.map(([id])=>id));
+          const needed=basket(choice.plan,p,kitchen).filter(item=>
+            item.packs>0 && item.sourceKeys.some(id=>ingredients.has(id)));
+          if(needed.some(item=>unavailable.has(item.key)))return [];
+          return [{...summary(choice.recipe),total:choice.cost,change:choice.change,
+            needs:needed.map(({name,need,unit})=>({name,need,unit}))}];
+        });
+        return json({choices:candidates,storeProfile:{diet:swapProfile.diet,allergies:swapProfile.allergies}});
+      }
       if(path==='/api/swaps') return json({choices:choices.slice(0,18).map(x=>({...summary(x.recipe),total:x.cost,change:x.change}))});
       const choice=choices.find(x=>x.recipe.id===body.recipeId);
       if(!choice) return json({error:'This swap exceeds your budget or does not match your preferences.'},422);

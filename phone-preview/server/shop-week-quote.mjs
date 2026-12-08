@@ -1,12 +1,12 @@
 import {ingredientAlias} from './qualityfood.mjs';
-import {autoPick, basket, measure, packAmount, searchTerm} from '../dist/shop-week-model.js';
+import {autoPick, basket, maySelectProduct, measure, packAmount, searchTerm} from '../dist/shop-week-model.js';
 
 function invalid() {
   throw Object.assign(Error('Invalid shopping list.'), {status:400});
 }
 const shortText = (value, max) => typeof value === 'string' && value.length <= max;
 
-function groupIngredients(lines) {
+function groupIngredients(lines, independent) {
   const groups = new Map();
   for (const [index, line] of lines.entries()) {
     if (!line || !shortText(line.name,160) || !line.name.trim() ||
@@ -21,7 +21,7 @@ function groupIngredients(lines) {
     const needed = line.requiredLabel == null && measure(line.need,line.unit);
     // Only pool quantities with compatible units and identical purchase instructions.
     // Old, individually edited rows keep their separate pack counts.
-    const key = needed && (!edit || edit.pooled)
+    const key = !independent && needed && (!edit || edit.pooled)
       ? JSON.stringify([alias,needed.unit,edit?.id,edit?.query,edit?.count])
       : index;
     const group = groups.get(key);
@@ -72,7 +72,7 @@ export async function quoteWeek(input, lookup) {
   const {lines,budget=0,diet='Any',allergies=[]} = input || {};
   if (!Array.isArray(lines) || lines.length>500 || !Number.isFinite(budget) || budget<0 || budget>1e7 ||
       !shortText(diet,60) || !Array.isArray(allergies) || allergies.length>40 || !allergies.every(a=>shortText(a,80))) invalid();
-  const rows = groupIngredients(lines);
+  const rows = groupIngredients(lines, input.purpose==='recipe-availability');
   const queries = [...new Set(rows.map(row=>row.query.toLowerCase()))];
   const products = new Map();
   let cursor=0;
@@ -89,7 +89,7 @@ export async function quoteWeek(input, lookup) {
     row.options=options || [];
     row.status=options?'ready':'error';
     if (row.edit) {
-      row.option=row.options.find(p=>p.available && p.id===row.edit.id) || null;
+      row.option=row.options.find(p=>p.available && p.id===row.edit.id && maySelectProduct(row,p,profile)) || null;
       row.count=row.option?row.edit.count:0;
     } else {
       Object.assign(row,autoPick(row,row.options,profile) || {option:null,count:0});
