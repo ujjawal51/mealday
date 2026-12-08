@@ -8,7 +8,7 @@ import {catalogueDocuments} from './recipe-catalogue.mjs';
 const rows=catalogueDocuments();
 const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');
 const origin='http://127.0.0.1:'+server.address().port;
-server.on('request',createApp({origin,store:{publishedRecipes:async()=>rows,storePriceRecords:async()=>[]}}));
+server.on('request',createApp({origin,qualityFood:async()=>({options:[]}),store:{publishedRecipes:async()=>rows,storePriceRecords:async()=>[]}}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 try {
  const page=await browser.newPage({viewport:{width:320,height:740},reducedMotion:'reduce'});
@@ -55,7 +55,7 @@ try {
  assert.equal(saved.result.meals.length,5);assert(saved.result.total<=150);
  assert.equal(new Set(saved.result.meals.map(m=>m.id)).size,5);
  for(const meal of saved.result.meals){assert.equal(meal.cuisine,'South Asian');assert.equal(meal.mealComplete,true);assert(meal.minutes<=30);}
- await page.getByText('Catalogue estimate · delivery not included',{exact:true}).waitFor();
+ await page.locator('[data-store-quote]').getByText('No priced items',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Settings',exact:true}).click();
  assert.equal(await page.getByRole('button',{name:'Manage subscription'}).count(),0);
  await page.getByRole('button',{name:/Contact us/}).click();

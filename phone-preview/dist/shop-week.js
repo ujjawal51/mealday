@@ -1,4 +1,4 @@
-import {related, suggestedPacks} from './shop-week-model.js';
+import {related, suggestedPacks, maySelectProduct} from './shop-week-model.js';
 import {createStoreBasket, dirhams as money, searchProducts as search, searchTerm, quoteAmount} from './qualityfood-basket.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -6,14 +6,13 @@ const label = product => [product.name,product.variant].filter(Boolean).join(' �
 const price = product => '<strong>'+money(product.cents)+'</strong>'+(product.was?' <del>'+money(product.was)+'</del>':'');
 const picture = product => product?.image?'<img loading="lazy" alt="" src="'+escape(product.image)+'">':'';
 const alternateTerms = new Map([
-  ['fresh boneless sardine fillets','whole cleaned sardines'], ['egg- and dairy-free whole-wheat bread','wholegrain wheat bread'],
   ['basmati rice','rice'], ['plain yogurt','plain yogurt'], ['paneer','cottage cheese'],
   ['tuna (drained weight)','tuna in spring water'], ['pitted dates','dates'],
   ['tortilla wraps','wraps'], ['fresh milk','milk'], ['ready-made khameer bread','flatbread'],
   ['canned kidney beans (drained weight)','kidney beans'], ['canned white beans (drained weight)','white beans']
 ]);
 
-export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingredients,profile),direct=false,back}) {
+export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingredients,profile),direct=false,back,plan,replaceMeal}) {
   const hasAllergies=(profile.allergies||[]).some(x=>x!=='None');
   let openWhenComplete=direct;
   const controller = new AbortController();
@@ -30,8 +29,18 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
     '<div class="sw-grid"></div><div class="sw-bar"><div class="sw-total"></div><a class="sw-cart" target="_blank" rel="noopener noreferrer"></a></div>'+
     '<dialog class="sw-dialog" aria-label="Choose a product"></dialog>');
   const grid=host.querySelector('.sw-grid'), dialog=host.querySelector('dialog'), bar=host.querySelector('.sw-cart');
+  function affectedMeals(row) {
+    if(!replaceMeal||!plan?.recipes)return [];
+    const keys=new Set(row.indices.flatMap(i=>cart.ingredients[i].sourceKeys||[cart.ingredients[i].key]));
+    return plan.plan.flatMap((slot,index)=>{
+      const meal=plan.recipes[slot.recipeId];
+      return (!slot.mode||slot.mode==='cook')&&meal?.items.some(item=>keys.has(item.id))?[{index,name:meal.name}]:[];
+    });
+  }
+  const replacementButtons=row=>affectedMeals(row).map(({index,name})=>
+    '<button type="button" class="sw-choice" data-op="replace" data-slot="'+index+'">Replace '+escape(name)+'</button>').join('');
   function renderCard(row,i) {
-    const selected=row.count>0, product=row.mix?.[0].option||row.option||row.options.find(x=>x.available&&related(row,x));
+    const selected=row.count>0, product=row.mix?.[0].option||row.option||row.options.find(x=>x.available&&related(row,x)&&maySelectProduct(row,x,profile));
     const unavailable=row.status==='ready'&&!product;
     const state=row.status==='loading'?'Finding products…':row.status==='error'?'Store unavailable':unavailable?'No available match':product?label(product):'';
     const quantity=row.requiredLabel||([row.need,row.unit].filter(Boolean).join(' '));
@@ -43,7 +52,8 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
       '<p class="sw-product">'+escape(description)+'</p>'+
       (row.status==='ready'&&product?.available?'<p class="sw-price">'+(row.mix?money(row.mix.reduce((n,p)=>n+p.count*p.option.cents,0)):price(product))+'</p>':'')+
       '<div class="sw-tools">'+(selected&&!row.mix?'<div class="sw-step"><button data-op="minus" aria-label="One fewer pack of '+escape(row.name)+'">−</button><span>'+row.count+'</span><button data-op="plus" aria-label="One more pack of '+escape(row.name)+'" '+(row.count>=99?'disabled':'')+'>+</button></div>':'')+
-      (row.status==='ready'?'<button class="sw-choice" data-op="choose">'+(selected?'Show alternatives':unavailable?'Search alternatives':'Choose product')+'</button>':row.status==='error'?'<button class="sw-choice" data-op="retry">Try again</button>':'')+'</div></article>';
+      (row.status==='ready'?'<button class="sw-choice" data-op="choose">'+(selected?'Show alternatives':unavailable?'Search alternatives':'Choose product')+'</button>':row.status==='error'?'<button class="sw-choice" data-op="retry">Try again</button>':'')+
+      (unavailable?replacementButtons(row):'')+'</div></article>';
   }
   let focusRow,focusOp;
   function update() {
@@ -77,12 +87,13 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
   }
   let editIndex=0, choices=[], choiceQuery='', searchId=0;
   function listOptions(options,query) {
+    options=options.filter(p=>maySelectProduct(rows[editIndex],p,profile));
     choices=options;
     choiceQuery=query;
     dialog.querySelector('.sw-options').innerHTML=options.length?options.map((p,j)=>
       '<div class="sw-option">'+picture(p)+'<div><strong>'+escape(label(p))+'</strong><p>'+price(p)+'</p>'+
       '<a href="'+escape(p.url)+'" target="_blank" rel="noopener noreferrer">Product details ↗</a></div>'+
-      '<button type="button" data-pick="'+j+'" '+(!p.available?'disabled':'')+'>'+(p.available?'Select':'Sold out')+'</button></div>').join(''):'<p>No products found. Try another name.</p>';
+      '<button type="button" data-pick="'+j+'" '+(!p.available?'disabled':'')+'>'+(p.available?'Select':'Sold out')+'</button></div>') .join(''):'<p>No matching products found.</p>'+replacementButtons(rows[editIndex]);
   }
   function choose(i) {
     editIndex=i;searchId++;
@@ -117,6 +128,7 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
     const button=event.target.closest('[data-op]');if(!button)return;
     const i=Number(button.closest('article').dataset.row), row=rows[i], op=button.dataset.op;
     openWhenComplete=false;
+    if(op==='replace'){replaceMeal(Number(button.dataset.slot));return;}
     if(op==='choose'){choose(i);return;}
     if(op==='retry'){cart.retry(i);return;}
     const count=op==='plus'?Math.min(99,row.count+1):op==='minus'?Math.max(0,row.count-1):0;
@@ -125,6 +137,7 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
   };
   dialog.onclick=event=>{
     const button=event.target.closest('button');
+    if(button?.dataset.op==='replace'){dialog.close();replaceMeal(Number(button.dataset.slot));return;}
     if(button?.hasAttribute('data-close'))dialog.close();
     if(!button?.hasAttribute('data-pick'))return;
     const product=choices[Number(button.dataset.pick)];

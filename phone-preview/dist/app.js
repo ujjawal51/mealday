@@ -186,7 +186,7 @@ function renderShopWeek(){
   Promise.all([import(moduleUrl),loadStorePricing()]).then(([module])=>{
     if(!host.isConnected)return;
     const direct=directShopRequest;directShopRequest=false;
-    leaveShopWeek=module.mount(host,{cart:getStoreBasket(),profile:state.profile,direct,back:()=>setView('shopping')});
+    leaveShopWeek=module.mount(host,{cart:getStoreBasket(),profile:state.profile,direct,back:()=>setView('shopping'),plan:state.result,replaceMeal:swaps});
   }).catch(()=>{
     if(host.isConnected)host.innerHTML='<p>Store products could not open.</p>'+button('Grocery list','go-shopping','ghost');
   });
@@ -871,13 +871,16 @@ async function swaps(index){
   };
   show('<p role="status">Finding meals that fit your preferences and budget…</p>');
   try{
-    const data=await request('/api/swaps',{profile:state.profile,pantry:state.pantry,plan:source.plan,index});
-    if(attempt!==swapRequest||!dialog.open||!dialog.classList.contains('swap-sheet')||swapIndex!==index||state.result!==source)return;
-    const choices=[...data.choices].sort((a,b)=>a.total-b.total);
+    const cart=view==='shop-week'?activeStoreBasket:null;
+    const current=()=>attempt===swapRequest&&dialog.open&&dialog.classList.contains('swap-sheet')&&swapIndex===index&&state.result===source&&(!cart||view==='shop-week'&&activeStoreBasket===cart);
+    const payload={profile:state.profile,pantry:state.pantry,plan:source.plan,index};
+    const choices=cart?await storePricing.storeSwapChoices(request,payload,cart,current):
+      (await request('/api/swaps',payload)).choices.sort((a,b)=>a.total-b.total);
+    if(!current())return;
     show(choices.length?'<div class="swap-filters"><label>Search meals<input class="control" type="search" id="swap-search" placeholder="Search available meals"></label><label>Sort meals<select class="control" id="swap-sort"><option value="grocery">Lowest grocery cost</option><option value="time">Shortest cooking time</option></select></label></div><div class="swap-track" aria-label="Available meals">'+choices.map(r=>{
       const name=recipeLabel(r.id,r.name);
       return '<article class="swap-option" data-total="'+r.total+'" data-minutes="'+r.minutes+'" data-name="'+esc(name.toLowerCase())+'"><img src="'+photo(r)+'" alt="" loading="lazy"><div class="swap-option-copy"><h3>'+esc(name)+'</h3><p>'+esc(r.minutes)+' min · '+state.profile.people+' servings</p><p>AED '+money(r.total)+' estimated week</p><small>'+esc(swapCostText(-Math.round(r.change*100)))+'</small>'+(r.recommendationReason?'<small>'+esc(r.recommendationReason)+'</small>':'')+'</div>'+button('Choose this meal','apply-swap','green wide','','data-id="'+esc(r.id)+'" aria-label="Choose '+esc(name)+'"')+'</article>';
-    }).join('')+'</div><p class="swap-empty" role="status" hidden>No matching meals.</p>':'<p class="empty">No other meal fits these settings. Try a longer cooking time or a higher budget.</p>');
+    }).join('')+'</div><p class="swap-empty" role="status" hidden>No matching meals.</p>':(cart?'<p class="empty">No replacement with available ingredients fits this meal.</p>':'<p class="empty">No other meal fits these settings. Try a longer cooking time or a higher budget.</p>'));
   }catch(err){if(attempt===swapRequest&&dialog.open&&dialog.classList.contains('swap-sheet')&&swapIndex===index&&state.result===source)show('<p role="alert" class="notice">'+esc(err.message)+'</p>');}
 }
 function filterSwaps(){
@@ -968,7 +971,7 @@ function confirmSwap(){
   notify('Your plan or grocery list changed. Preview the swap again.');return;
  }
  saveSwapResult(preview.result);
- detail=null;day=preview.previous.plan[preview.index].day;setView('day');
+ detail=null;day=preview.previous.plan[preview.index].day;setView(view==='shop-week'?'shopping':'day');
  showSwapImpact(preview.result.swapImpact);
 }
 function undoSwap(){

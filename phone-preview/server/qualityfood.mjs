@@ -19,7 +19,7 @@ function imageUrl(value) {
 const allergenWords={Egg:/\beggs?\b/i,Milk:/\b(milk|whey|casein|dairy|butter)\b/i,Gluten:/\b(gluten|wheat|barley|rye)\b/i,Fish:/\bfish\b/i,Shellfish:/\b(shellfish|crustaceans?|prawns?|shrimp)\b/i,Peanuts:/\bpeanuts?\b/i,'Tree nuts':/\b(nuts?|almonds?|walnuts?|cashews?|pistachios?|hazelnuts?)\b/i,Sesame:/\bsesame\b/i,Soy:/\b(soy|soya|soybeans?)\b/i};
 function labelWarnings(description) {
   const text=String(description||'').replace(/<[^>]*>/g,' ');
-  const sections=text.match(/(?:ingredients\s*:|allergen(?:s| information)?\s*:|may contain|contains traces of|shared (?:equipment|facility)|processed in a facility)[^.]{0,1000}/gi)||[];
+  const sections=text.match(/(?:ingredients\s*:|allergen(?:s| information)?\s*:|may contain|\bcontains\b|shared (?:equipment|facility)|processed in a facility)[^.]{0,1000}/gi)||[];
   return Object.entries(allergenWords).filter(([,pattern])=>sections.some(section=>pattern.test(section))).map(([name])=>name);
 }
 
@@ -62,7 +62,8 @@ export function createQualityFood(fetcher = fetch) {
         if (products.some(p => p.available && p.kind)) return {options:products};
       } catch { /* Try the current store search if a listed product moved. */ }
     }
-    const params = new URLSearchParams({q: query, 'resources[type]': 'product', 'resources[limit]': '5'});
+    const discoveryTerms={'fresh boneless sardine fillets':'sardine','egg- and dairy-free whole-wheat bread':'whole wheat bread'};
+    const params = new URLSearchParams({q: discoveryTerms[query] || query, 'resources[type]': 'product', 'resources[limit]': '5'});
     const result = await json('/search/suggest.json?' + params);
     const hits = result?.resources?.results?.products;
     if (!Array.isArray(hits)) throw Error('Invalid store response');
@@ -81,6 +82,9 @@ export function createQualityFood(fetcher = fetch) {
         const reviewedVariant=entry?.variants.find(([handle,id])=>handle===handles[index] && id===String(v.id));
         options.push({
           labelWarnings: labelWarnings(p.description),
+          freeFrom: [['Egg',/\begg[- ]free\b/i],['Milk',/\b(?:milk|dairy)[- ]free\b/i]]
+            .filter(([,claim])=>[p.title,...(Array.isArray(p.tags)?p.tags:[])].some(label=>claim.test(label) && !/\b(?:not|non|no claim)\b/i.test(label))).map(([allergen])=>allergen),
+          halalLabel: (Array.isArray(p.tags)&&p.tags.some(tag=>/^halal$/i.test(tag))) || /^halal\b/i.test(p.title),
           kind: reviewedVariant ? entry.kind : null,
           packAmounts: reviewedVariant?.[2],
           id: String(v.id), name: String(p.title), vendor: String(p.vendor||''), variant, cents: v.price,

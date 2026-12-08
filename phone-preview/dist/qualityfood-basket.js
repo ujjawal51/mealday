@@ -39,7 +39,7 @@ export function createStoreBasket(ingredients, profile, signature = basketSignat
   let request, checkedAt=0;
   const empty = {items:0,subtotal:0,url:'',selected:0,total:ingredients.length,missing:ingredients.length,over:0,canOpenDirect:false};
   const cart = {
-    signature, budget:Number(profile.budget)||0, rows:[], quote:empty, loading:false,
+    signature, ingredients, budget:Number(profile.budget)||0, rows:[], quote:empty, loading:false,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     dispose() { listeners.clear(); request?.abort(); },
     refreshIfStale() {
@@ -99,4 +99,39 @@ export function quoteAmount(cart) {
 export function quoteContents(cart) {
   const label=!cart.loading && cart.quote.selected && cart.quote.missing?'Selected packs':'QualityFood subtotal';
   return '<span>'+label+'</span><div class="overview-cost"><strong>'+quoteAmount(cart)+'</strong></div>';
+}
+
+// A recipe can be offered only after its outstanding quantities have retail packs.
+// Share checks across candidates and keep each batch small for the merchant.
+export async function availableReplacements(candidates, profile, current=()=>true, fetcher=fetch) {
+  const checked=new Map(), results=[];
+  const key=line=>JSON.stringify([line.name,line.need,line.unit]);
+  let storeError=false;
+  for(let start=0;start<candidates.length && results.length<3 && current();start+=4){
+    const batch=candidates.slice(start,start+4).filter(recipe=>!recipe.needs.some(line=>checked.get(key(line))===false));
+    const unseen=new Map(batch.flatMap(recipe=>recipe.needs.filter(line=>!checked.has(key(line))).map(line=>[key(line),line])));
+    // Different recipes are alternatives; their quantities must never be pooled together.
+    const lines=[...unseen.values()];
+    for(let offset=0;offset<lines.length && current();offset+=40){
+      const group=lines.slice(offset,offset+40);
+      const response=await fetcher('/api/shop-week/quote',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({purpose:'recipe-availability',lines:group,diet:profile.diet,allergies:profile.allergies}),signal:AbortSignal.timeout(45000)});
+      if(!response.ok)throw Error('Store prices could not be checked. Try again.');
+      const {rows}=await response.json();
+      for(const row of rows){
+        if(row.status!=='ready'){storeError=true;continue;}
+        for(const index of row.indices)checked.set(key(group[index]),row.count>0);
+      }
+    }
+    for(const recipe of batch)if(recipe.needs.every(line=>checked.get(key(line))===true))results.push(recipe);
+  }
+  if(!results.length && storeError)throw Error('Store availability could not be confirmed. Try again.');
+  return results.slice(0,3);
+}
+
+export async function storeSwapChoices(request, payload, cart, current) {
+  const unavailable=[...new Set(cart.rows.filter(row=>row.status==='ready'&&!row.option)
+    .flatMap(row=>row.indices.map(i=>cart.ingredients[i].key)).filter(Boolean))];
+  const data=await request('/api/store-swaps',{...payload,unavailable});
+  return availableReplacements(data.choices,data.storeProfile,current);
 }
