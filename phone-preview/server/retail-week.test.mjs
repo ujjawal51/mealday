@@ -17,6 +17,8 @@ test('uses actual whole packs across days, subtracts pantry once, and enforces t
  await assert.rejects(planRetailWeek(args(41.99),preferred,lookup),e=>e.status===422);
  assert.equal((await planRetailWeek(args(21,{rice:20}),preferred,lookup)).subtotal,2100);
  assert.equal((await planRetailWeek(args(20,{rice:520}),preferred,lookup)).subtotal,0);
+ // A merchant outage on other recipes cannot invalidate a fully stocked week.
+ assert.equal((await planRetailWeek(args(20,{rice:520}),preferred,async()=>{throw Error('offline');})).subtotal,0);
 });
 test('includes extra groceries and rejects unavailable or unverified baskets',async()=>{
  await assert.rejects(planRetailWeek(args(42),{extras:[{name:'rice',requiredLabel:'1 pack'}]},lookup),e=>e.status===422);

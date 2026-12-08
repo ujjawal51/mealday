@@ -93,7 +93,6 @@ export async function planRetailWeek({profile,have,slots,pools,candidates},input
       }
     }
     await Promise.all(Array.from({length:Math.min(4,queued.length)},load));
-    if (failed.size && !products.size) break;
     const price=retailBasketPricer(products,profile);
     if (price(extraLines)>limit) break;
     const cost=quantities=>price(linesFor(quantities));
@@ -106,7 +105,16 @@ export async function planRetailWeek({profile,have,slots,pools,candidates},input
       const {quote}=await quoteWeek({...profile,lines:linesFor(match.quantities)},q=>({options:products.get(q)}));
       if (!quote.missing && quote.subtotal<=limit) return {plan:match.plan,subtotal:quote.subtotal};
     }
-    if (take===longest) break;
+    if (take===longest) {
+      // Distinguish unavailable dishes from an unaffordable combination. A
+      // larger budget cannot buy a required pack that the retailer lacks.
+      if (!failed.size && Object.entries(byMeal).some(([meal,recipes])=>{
+        const available=recipes.filter(recipe=>Number.isFinite(cost(new Map(recipe.lines.map(l=>[l.key,l.required])))));
+        return new Set(available.map(r=>r.family)).size<slots.filter(slot=>slot.meal===meal).length;
+      })) throw fail(422,'Too few distinct meals have all their ingredients available at QualityFood. Try fewer days or different meal preferences.');
+      break;
+    }
+    if (failed.size && !products.size && !candidates.some(recipe=>recipe.lines.every(l=>l.required<=(have[l.key]||0)))) break;
   }
   if (failed.size) throw fail(503,'QualityFood prices could not be verified for a full week. Try again.');
   throw fail(422,'Could not find a complete QualityFood basket within AED '+profile.budget.toFixed(2)+' for these meals. Try fewer days or a different budget.');
