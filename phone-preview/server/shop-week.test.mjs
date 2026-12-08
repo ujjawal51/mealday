@@ -196,3 +196,22 @@ test('recipe availability checks separate quantities, respect exclusions and ski
   const noStore=()=>Promise.resolve(Response.json({rows:[{indices:[0],status:'error',count:0}]}));
   await assert.rejects(()=>availableReplacements([{needs:[small]}],{},()=>true,noStore),/availability/);
 });
+
+test('a meal edit must cover the full week and extra dinners with available packs inside the budget',async()=>{
+  const {verifyPlanEdit}=await import('../dist/qualityfood-basket.js');
+  const {quoteWeek}=await import('./shop-week-quote.mjs');
+  const product={...carrot,name:'Carrots 500 g',kind:'plant',cents:800};
+  const input={purpose:'plan-edit',budget:8,lines:[{name:'Carrots',need:200,unit:'g'}]};
+  const lookup=async()=>({options:[product]});
+  const result={items:[{...input.lines[0],packs:1}],swapImpact:{}};
+  const state={profile:{budget:8},extraGroceries:[{pantryDinner:'first',ingredientId:'carrot',name:'Carrots',quantity:'250 g'}]};
+  const fetcher=async(_,req)=>Response.json(await quoteWeek(JSON.parse(req.body),lookup));
+  await verifyPlanEdit(result,state,fetcher);
+  assert.equal(result.qualityFoodSubtotal,8);
+  state.extraGroceries[0].quantity='350 g';
+  await assert.rejects(()=>verifyPlanEdit(result,state,fetcher),/budget/);
+  await assert.rejects(quoteWeek(input,async()=>({options:[]})),{status:422});
+  await assert.rejects(quoteWeek(input,async()=>{throw Error('offline');}),{status:503});
+  const underfilled={...input,lines:[{...input.lines[0],need:550,edit:{query:'carrots',id:product.id,count:1}}]};
+  await assert.rejects(quoteWeek(underfilled,lookup),/quantities/);
+});

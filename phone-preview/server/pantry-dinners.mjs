@@ -60,6 +60,7 @@ function parsePhrase(raw,names,index){
   const count=!/^(g|kg|ml|l|litres?)$/i.test(native);
   const from=measure(Number(amount),standardized||(count?native:'each')),to=measure(1,native);
   const value=from&&to&&from.unit===to.unit?round(from.amount/to.amount):!standardized&&count?Number(amount):null;
+  if(value!==null && (!Number.isFinite(value)||value>100000))invalid('Enter a pantry amount up to 100,000.');
   return {id,amount:value};
 }
 
@@ -94,10 +95,11 @@ export function findPantryDinners(snapshot,input){
   for(const [key,qty] of Object.entries(pantry))if(Object.hasOwn(index.byId,key)&&Number.isFinite(qty)&&qty>0){
     const {key:id,factor}=index.byId[key];home.set(id,round((home.get(id)||0)+qty*factor));
   }
-  const entered=new Set();
+  const entered=new Set(),reported=new Set();
   for(const phrase of query.split(/[,;\n]|\s+(?:aur|and|और)\s+|\s*&\s*/iu)){
     const item=parsePhrase(phrase,names,index);if(!item)continue;
     if(item.unrecognized){unknown.push(item.unrecognized);continue;}
+    if(item.amount!==null)reported.add(item.id);
     if(item.amount===0){home.delete(item.id);entered.delete(item.id);continue;}
     if(item.amount!==null||!home.has(item.id))home.set(item.id,item.amount);
     entered.add(item.id);
@@ -112,7 +114,7 @@ export function findPantryDinners(snapshot,input){
       const {key:id,factor}=index.byId[key];
       needed.set(id,round((needed.get(id)||0)+amount*factor*p.people));
     }
-    const items=Array.from(needed,([id,required])=>({id,name:index.canonical[id].name,unit:index.canonical[id].unit,required,home:home.has(id)?home.get(id):0}));
+    const items=Array.from(needed,([id,required])=>({id,name:index.canonical[id].name,unit:index.canonical[id].unit,required,home:home.has(id)?home.get(id):0,reported:reported.has(id),sources:index.aliases[id].map(key=>[key,index.byId[key].factor])}));
     const matches=items.filter(i=>home.has(i.id)).length,typed=items.filter(i=>entered.has(i.id)).length;
     if(!matches||(entered.size&&!typed))continue;
     const missing=items.filter(i=>i.home!==null&&i.home<i.required).length;

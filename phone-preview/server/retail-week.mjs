@@ -1,4 +1,4 @@
-import {searchTerm} from '../dist/shop-week-model.js';
+import {searchTerm,measure} from '../dist/shop-week-model.js';
 import {preferenceScore,preferenceSignals} from '../dist/recommendations.js';
 import {hasReviewedMatch} from './qualityfood.mjs';
 import {quoteWeek,retailBasketPricer} from './shop-week-quote.mjs';
@@ -57,9 +57,11 @@ function pickWeek(slots,pools,price,limit) {
 export async function planRetailWeek({profile,have,slots,pools,candidates},input,lookup) {
   const extras=input.extras??[];
   if (!Array.isArray(extras)||extras.length>100||extras.some(row=>!row||typeof row.name!=='string'||
-      !row.name.trim()||row.name.length>160||typeof row.requiredLabel!=='string'||row.requiredLabel.length>120))
+      !row.name.trim()||row.name.length>160||(row.requiredLabel==null
+        ? !Number.isFinite(row.need)||row.need<=0||row.need>1e8||typeof row.unit!=='string'||!measure(row.need,row.unit)
+        : typeof row.requiredLabel!=='string'||row.requiredLabel.length>120)))
     throw fail(400,'Check the names and quantities of your extra groceries.');
-  const extraLines=extras.map(({name,requiredLabel})=>({name,requiredLabel}));
+  const extraLines=extras.map(({name,requiredLabel,need,unit})=>requiredLabel==null?{name,need,unit}:{name,requiredLabel});
   const limit=Math.round(profile.budget*100), products=new Map(), failed=new Set();
   const ingredients=new Map(),signals=preferenceSignals(input.signals);
   const ranked=new Map(candidates.map(recipe=>{

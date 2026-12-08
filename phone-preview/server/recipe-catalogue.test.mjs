@@ -13,7 +13,7 @@ function fixture(initial=[]){
 test('Full recipe import keeps quantities, steps, existing records and photo/nutrition status',async()=>{
  const documents=catalogueDocuments();assert.equal(documents.length,420);
  await Promise.all(documents.map(doc=>access(new URL('../dist'+doc.photo.path,import.meta.url))));
- assert.equal(documents.filter(doc=>doc.nutrition.complete).length,376);
+ assert.equal(documents.filter(doc=>doc.nutrition.complete).length,404);
  assert.ok(documents.filter(doc=>!doc.nutrition.complete).every(doc=>doc.nutrition.totals===null));
  assert.equal(new Set(documents.map(d=>d.id)).size,420);
  assert.equal(documents.filter(doc=>doc.photo.status==='missing').length,0);
