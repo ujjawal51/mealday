@@ -165,6 +165,7 @@ function getStoreBasket(){
   return activeStoreBasket;
 }
 function quoteCard(){
+  if(state.result?.catalogueEstimate)return '<div class="overview-card"><span>Catalogue estimate</span><strong>AED '+money(state.result.total)+'</strong><small>Store price not verified</small></div>';
   loadStorePricing().then(()=>{
     const target=screen.querySelector('[data-store-quote]');
     if(target)target.innerHTML=storePricing.quoteContents(getStoreBasket());
@@ -337,7 +338,8 @@ function keepChecked(previous,next,checked){
   const before=new Map((previous?.items||[]).map(item=>[item.key,item]));
   return checked.filter(id=>next.items.some(item=>item.key===id&&item.packs===before.get(id)?.packs&&item.pack===before.get(id)?.pack));
 }
-async function generate(profile=state.profile,rollover=null){
+let storeUnavailable=false;
+async function generate(profile=state.profile,rollover=null,estimate=false){
   if(busy)return;
   if(isPlanLocked()&&!rollover&&!planHasHeldRecipe(state.result)){
     error='Your plan is locked. Unlock it from My week before rebuilding.';
@@ -345,14 +347,16 @@ async function generate(profile=state.profile,rollover=null){
   }
   const previous=state;
   const attempt=++requestId;
-  busy=true;error='';
+  busy=true;error='';storeUnavailable=false;
   if(!dialog.open)render();
   try{
     const seed=state.seed+1;
     const onboarding=['quick-start','setup','account'].includes(view);
     if(onboarding)await new Promise(resolve=>setTimeout(resolve,40));
     await loadStorePricing();
-    const result=await storePricing.buildStoreWeek(request,profile,rollover?.pantry??state.pantry,seed,recommendationSignals(),state.extraGroceries);
+    const result=estimate
+      ? {...await request('/api/plan',{profile,pantry:state.pantry,seed,signals:recommendationSignals()}),catalogueEstimate:true}
+      : await storePricing.buildStoreWeek(request,profile,rollover?.pantry??state.pantry,seed,recommendationSignals(),state.extraGroceries);
     if(attempt!==requestId||state!==previous)return;
     if(rollover&&state.result!==rollover.plan)throw Error('Your plan changed. Reopen the pantry update to try again.');
     if(onboarding&&['setup','account'].includes(view)){
@@ -369,7 +373,7 @@ async function generate(profile=state.profile,rollover=null){
     setView('week');
     notify(rollover?'Next week planned with your confirmed pantry.':'Your '+result.meals.length+' meals are planned.');
   }catch(err){
-    error=err.message;
+    error=err.message;storeUnavailable=!!err.storeUnavailable;
     if(dialog.open){const message=$('#form-error',dialog);if(message){message.hidden=false;message.textContent=error;}else notify(error);}
   }finally{busy=false;if(['week','quick-start','setup','plan'].includes(view))render();}
 }
@@ -1048,7 +1052,8 @@ document.addEventListener('click',async event=>{
   else if(action==='grocery-add')setView('add-grocery');
   else if(action==='grocery-cancel')setView('shopping');
   else if(action==='open-calories'){setView('calories');}
-  else if(action==='quick-start'){error='';quickDraft=structuredClone(state.profile);quickAdvanced=false;setView('quick-start',false);}
+  else if(action==='quick-start'){error='';storeUnavailable=false;quickDraft=structuredClone(state.profile);quickAdvanced=false;setView('quick-start',false);}
+  else if(action==='quick-estimate'&&view==='quick-start'&&storeUnavailable&&!state.result){await generate(quickDraft,null,true);}
   else if(action==='quick-cancel'){if(!busy){error='';setView(state.result?'week':'welcome',false);}}
   else if(action==='quick-fewer'){if(!busy&&quickDraft.days.length>1){
     quickDraft={...quickDraft,days:quickDraft.days.slice(0,shorterDayCount(quickDraft))};await generate(quickDraft);
@@ -1673,7 +1678,8 @@ function quickStart(){
   const field=(title,name,values,selected)=>'<label class="field">'+title+dropdown(name,values,selected)+'</label>';
   const multi=(title,name,values,selected)=>'<fieldset class="quick-section"><legend>'+title+'</legend>'+chips(name,values,selected)+'</fieldset>';
   const cuisine='<label class="field">Cuisine<select name="cuisine" class="control">'+styles.map(([value,,label])=>'<option value="'+esc(value)+'" '+(value===p.cuisine?'selected':'')+'>'+esc(label||value)+'</option>').join('')+'</select></label>';
-  const hint=error?'<div class="notice" role="alert"><strong>Let’s adjust your plan</strong><p>'+esc(error.replace(/ after recent-history exclusions/,'').replace(/,? or allow recently suggested meals in Plan settings/,''))+'</p><p>Your budget, diet and exclusions stay as entered. Edit the time or days below.</p></div>':'';
+  const recovery=storeUnavailable&&!state.result&&!(state.extraGroceries||[]).length;
+  const hint=recovery?'<div class="notice" role="alert">Store prices are unavailable. Try again or use catalogue estimates.</div>':error?'<div class="notice" role="alert"><strong>Let’s adjust your plan</strong><p>'+esc(error.replace(/ after recent-history exclusions/,'').replace(/,? or allow recently suggested meals in Plan settings/,''))+'</p><p>Your budget, diet and exclusions stay as entered. Edit the time or days below.</p></div>':'';
   return '<section class="quick-start-page"><header>'+button('Back','quick-cancel','ghost small','back',busy?'disabled':'')+'<p class="section-caption">MEALDAY · QUICK START</p><h1>Plan your first week</h1><p>See your meals and grocery estimate without signing up.</p></header>'+
     hint+'<form id="quick-start-form" class="plan-form"><fieldset class="surface-card quick-start-fields" '+(busy?'disabled':'')+'><legend>Your dinner plan</legend>'+
     '<label class="field">People<input class="control" name="people" type="number" min="1" max="12" step="1" required value="'+esc(p.people)+'"></label>'+cuisine+
@@ -1685,8 +1691,9 @@ function quickStart(){
     multi('Appliances','appliances',appliances.map(x=>[x[0],x[0]]),p.appliances)+multi('Cooking days','days',DAYS.map((name,i)=>[i,name]),p.days)+
     multi('Meals to plan','mealTypes',[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner']],p.mealTypes)+'</div></details>'+
     '<button type="submit" class="button green wide">'+(busy?'Building your plan…':'Build my week')+'</button>'+
-    (error&&p.minutes<30?button('Try up to 30 minutes','quick-more-time','ghost wide'):'')+
-    (error&&p.days.length>1?button('Try '+shorterDayCount(p)+(shorterDayCount(p)===1?' day':' days'),'quick-fewer','ghost wide'):'')+'</fieldset></form></section>';
+    (recovery?button('Use grocery estimate','quick-estimate','ghost wide'):'')+
+    (!recovery&&error&&p.minutes<30?button('Try up to 30 minutes','quick-more-time','ghost wide'):'')+
+    (!recovery&&error&&p.days.length>1?button('Try '+shorterDayCount(p)+(shorterDayCount(p)===1?' day':' days'),'quick-fewer','ghost wide'):'')+'</fieldset></form></section>';
 }
 function preferenceCards(title,subtitle,name,rows,selected,single=false){
  const cards=rows.map(([key,glyph,description,svg])=>{

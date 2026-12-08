@@ -64,4 +64,25 @@ try {
  assert.match(await support.innerText(),/privately/);assert.equal(await support.getByRole('link').count(),0);
  assert.equal(await support.getByRole('textbox',{name:'How can we help?'}).count(),1);
  console.log(JSON.stringify({message:'Guest planning and recovery passed',total:saved.result.total,meals:saved.result.meals.map(m=>m.name)}));
+ const outage=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await outage.route('**/api/shop-week/plan',route=>route.fulfill({status:503,json:{error:'QualityFood temporarily unavailable.'}}));
+ await outage.goto(origin);
+ await outage.getByRole('button',{name:'Quick start',exact:true}).click();
+ await outage.getByRole('spinbutton',{name:'People',exact:true}).fill('3');
+ await outage.locator('[name=cuisine]').selectOption('South Asian');
+ await outage.getByRole('button',{name:'Build my week'}).click();
+ const estimate=outage.getByRole('button',{name:'Use grocery estimate'});
+ await estimate.waitFor();
+ assert.equal(await outage.evaluate(()=>localStorage.getItem('mealday.android.v1')),null,'An outage must not silently switch the shopper to catalogue prices');
+ await estimate.click();
+ await outage.getByText('Store price not verified',{exact:true}).waitFor({timeout:30000});
+ const fallback=await outage.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));
+ assert.equal(fallback.result.catalogueEstimate,true);
+ assert.equal(fallback.result.qualityFoodSubtotal,undefined);
+ assert.equal(fallback.result.meals.length,5);
+ assert.equal(fallback.profile.budget,150);
+ assert(fallback.result.total<=150);
+ await outage.close();
+ console.log('QualityFood outage: explicit catalogue fallback preserved the guest profile and labelled the estimate.');
+
 } finally {await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
