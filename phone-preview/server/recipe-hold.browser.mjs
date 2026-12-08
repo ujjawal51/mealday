@@ -35,7 +35,41 @@ try{
  assert(!saved.result.meals.some(m=>m.id===paused));
  assert.equal(saved.pantry.rice,450);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- console.log('Legacy phone plan blocked; fresh five-dinner plan builds without deleting pantry.');
+ const browserState=async p=>p.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));
+ const outage=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await outage.addInitScript(snapshot=>{if(!localStorage.getItem('mealday.android.v1'))localStorage.setItem('mealday.android.v1',JSON.stringify(snapshot));},state);
+ await outage.route('**/api/shop-week/plan',route=>route.fulfill({status:503,json:{error:'Store quote unavailable'}}));
+ await outage.goto(origin+'/#shopping');
+ await outage.getByRole('button',{name:'Rebuild plan',exact:true}).click();
+ const estimate=outage.getByRole('button',{name:'Use grocery estimate',exact:true});
+ await estimate.waitFor();
+ assert.deepEqual(await browserState(outage),state,'no silent replacement');
+ await estimate.click();
+ await outage.getByText('Store price not verified',{exact:true}).waitFor({timeout:30000});
+ const replacement=await browserState(outage);
+ assert.equal(replacement.result.meals.length,5);
+ assert(replacement.result.total<=state.profile.budget);
+ assert(!replacement.result.recipes[paused]);
+ assert.equal(replacement.result.catalogueEstimate,true);
+ await outage.locator('.nav [data-view=shopping]').click();
+ await outage.reload();
+ await outage.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();
+ await outage.getByRole('checkbox',{name:/^Bought /}).first().waitFor();
+ assert.equal((await browserState(outage)).pantry.rice,450);
+ await outage.goto(origin+'/#recipe/'+paused);
+ await outage.getByText('This recipe is paused for ingredient review.',{exact:true}).waitFor();
+ await outage.close();
+
+ const control=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await control.addInitScript(snapshot=>{if(!localStorage.getItem('mealday.android.v1'))localStorage.setItem('mealday.android.v1',JSON.stringify(snapshot));},saved);
+ await control.route('**/api/shop-week/plan',route=>route.fulfill({status:503,json:{error:'Store quote unavailable'}}));
+ await control.goto(origin+'/#week');
+ await control.getByRole('button',{name:'Rebuild plan',exact:true}).click();
+ await control.getByText('Store quote unavailable',{exact:true}).waitFor();
+ assert.equal(await control.getByRole('button',{name:'Use grocery estimate'}).count(),0);
+ assert.deepEqual(await browserState(control),saved,'a valid saved week stays intact');
+ await control.close();
+ console.log('Held plan recovered with store prices or an explicit estimate; valid plan unchanged on outage.');
 }finally{
  await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));
 }

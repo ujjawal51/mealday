@@ -205,10 +205,11 @@ function render(){
     if(busy)screen.innerHTML=renderGeneration();
     else renderWizard();
   }
-  if(['week','day','shopping','shop-week','shop-share'].includes(view)&&planHasHeldRecipe(state.result)){
+  if(heldPlanView()){
     screen.innerHTML='<section class="page-head"><h1>Your plan needs an update</h1><p role="alert">'+
-      esc(error||'A recipe was paused for ingredient review. Rebuild your plan before cooking or shopping from it.')+'</p>'+
-      button(busy?'Planning…':'Rebuild plan','generate','green','refresh',busy?'disabled':'')+'</section>';
+      esc(storeUnavailable?'Store prices are unavailable. The estimate excludes any extra items.':error||'Rebuild before cooking or shopping. A recipe is under review.')+'</p>'+
+      button(busy?'Planning…':'Rebuild plan','generate','green','refresh',busy?'disabled':'')+
+      (storeUnavailable?estimateButton():'')+'</section>';
     return;
   }
   if(view==='week')screen.innerHTML=week();
@@ -339,6 +340,8 @@ function keepChecked(previous,next,checked){
   return checked.filter(id=>next.items.some(item=>item.key===id&&item.packs===before.get(id)?.packs&&item.pack===before.get(id)?.pack));
 }
 let storeUnavailable=false;
+const heldPlanView=()=>['week','day','shopping','shop-week','shop-share'].includes(view)&&planHasHeldRecipe(state.result);
+const estimateButton=()=>button('Use grocery estimate','quick-estimate','ghost wide');
 async function generate(profile=state.profile,rollover=null,estimate=false){
   if(busy)return;
   if(isPlanLocked()&&!rollover&&!planHasHeldRecipe(state.result)){
@@ -375,7 +378,7 @@ async function generate(profile=state.profile,rollover=null,estimate=false){
   }catch(err){
     error=err.message;storeUnavailable=!!err.storeUnavailable;
     if(dialog.open){const message=$('#form-error',dialog);if(message){message.hidden=false;message.textContent=error;}else notify(error);}
-  }finally{busy=false;if(['week','quick-start','setup','plan'].includes(view))render();}
+  }finally{busy=false;if(heldPlanView()||['week','quick-start','setup','plan'].includes(view))render();}
 }
 function dropdown(name,values,value){
   return '<select class="control" name="'+name+'">'+values.map(v=>'<option '+(String(v)===String(value)?'selected':'')+' value="'+esc(v)+'">'+esc((name==='minutes'||name==='wizard-minutes')?(v===1440?'Plan ahead':v+' minutes'):v)+'</option>').join('')+'</select>';
@@ -1053,7 +1056,10 @@ document.addEventListener('click',async event=>{
   else if(action==='grocery-cancel')setView('shopping');
   else if(action==='open-calories'){setView('calories');}
   else if(action==='quick-start'){error='';storeUnavailable=false;quickDraft=structuredClone(state.profile);quickAdvanced=false;setView('quick-start',false);}
-  else if(action==='quick-estimate'&&view==='quick-start'&&storeUnavailable&&!state.result){await generate(quickDraft,null,true);}
+  else if(action==='quick-estimate'&&storeUnavailable){
+    if(heldPlanView())await generate(state.profile,null,true);
+    else if(view==='quick-start'&&!state.result)await generate(quickDraft,null,true);
+  }
   else if(action==='quick-cancel'){if(!busy){error='';setView(state.result?'week':'welcome',false);}}
   else if(action==='quick-fewer'){if(!busy&&quickDraft.days.length>1){
     quickDraft={...quickDraft,days:quickDraft.days.slice(0,shorterDayCount(quickDraft))};await generate(quickDraft);
@@ -1691,7 +1697,7 @@ function quickStart(){
     multi('Appliances','appliances',appliances.map(x=>[x[0],x[0]]),p.appliances)+multi('Cooking days','days',DAYS.map((name,i)=>[i,name]),p.days)+
     multi('Meals to plan','mealTypes',[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner']],p.mealTypes)+'</div></details>'+
     '<button type="submit" class="button green wide">'+(busy?'Building your plan…':'Build my week')+'</button>'+
-    (recovery?button('Use grocery estimate','quick-estimate','ghost wide'):'')+
+    (recovery?estimateButton():'')+
     (!recovery&&error&&p.minutes<30?button('Try up to 30 minutes','quick-more-time','ghost wide'):'')+
     (!recovery&&error&&p.days.length>1?button('Try '+shorterDayCount(p)+(shorterDayCount(p)===1?' day':' days'),'quick-fewer','ghost wide'):'')+'</fieldset></form></section>';
 }
