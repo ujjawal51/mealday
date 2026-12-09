@@ -305,7 +305,7 @@ function reviewLeftovers(){
   carryoverPlan=state.result;carryoverFormRows=leftoverRows();
   if(!carryoverPlan||!carryoverFormRows.length)return;
   openDialog('Confirm pantry amounts','Only amounts you confirm are carried into the next plan.',
-   '<form id="leftover-form"><p>Estimates assume you buy the planned packs and cook all the planned meals. Check what you actually have and can still use. For ingredients already in your pantry, enter the remaining amount or 0.</p>'+
+   '<form id="leftover-form"><p>Check what you can still use. Enter the amount left or 0.</p>'+
    '<div class="carryover-rows">'+carryoverFormRows.map(row=>'<label class="carryover-row"><span><strong>'+esc(row.name)+'</strong><small>'+(row.expected==null?'Removed from a recent plan':('Expected: '+quantity(row.expected)+' '+esc(row.unit)))+'</small></span><span><input class="control" type="number" inputmode="decimal" name="leftover-'+esc(row.key)+'" aria-label="'+esc(row.name+' remaining in '+row.unit)+'" min="0" max="100000" step=".01" '+(state.pantry[row.key]>0?'required':'')+'><small>'+esc(row.unit)+'</small></span></label>').join('')+'</div>'+
    '<p id="form-error" role="alert" hidden></p><button class="button green wide" type="submit">Confirm and plan next week</button></form>');
 }
@@ -358,7 +358,7 @@ async function generate(profile=state.profile,rollover=null,estimate=false){
     if(onboarding)await new Promise(resolve=>setTimeout(resolve,40));
     await loadStorePricing();
     const result=estimate
-      ? {...await request('/api/plan',{profile,pantry:state.pantry,seed,signals:recommendationSignals()}),catalogueEstimate:true}
+      ? {...await request('/api/plan',{profile,pantry:state.pantry,seed}),catalogueEstimate:true}
       : await storePricing.buildStoreWeek(request,profile,rollover?.pantry??state.pantry,seed,recommendationSignals(),state.extraGroceries);
     if(attempt!==requestId||state!==previous)return;
     if(rollover&&state.result!==rollover.plan)throw Error('Your plan changed. Reopen the pantry update to try again.');
@@ -897,6 +897,7 @@ dialog.addEventListener('change',event=>{if(event.target.id==='swap-sort')filter
 function saveSwapResult(result){
  confirmRecipeVersions(state.result,result);
  const previous=state;
+ if(previous.result.catalogueEstimate&&result.qualityFoodSubtotal==null)result.catalogueEstimate=true;
  const impact=result.swapImpact;
  const removed=new Map((state.carryoverCandidates||[]).map(row=>[row.key,row]));
  for(const row of impact?.rows||[])if(row.removed)removed.set(row.key,{key:row.key,name:row.name,unit:row.unit});

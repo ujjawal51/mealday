@@ -66,6 +66,8 @@ try {
  console.log(JSON.stringify({message:'Guest planning and recovery passed',total:saved.result.total,meals:saved.result.meals.map(m=>m.name)}));
  const outage=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await outage.route('**/api/shop-week/plan',route=>route.fulfill({status:503,json:{error:'QualityFood temporarily unavailable.'}}));
+ let merchantQuotes=0;
+ await outage.route('**/api/shop-week/quote',route=>{merchantQuotes++;return route.fulfill({status:503,json:{error:'Store quote unavailable'}});});
  await outage.goto(origin);
  await outage.getByRole('button',{name:'Quick start',exact:true}).click();
  await outage.getByRole('spinbutton',{name:'People',exact:true}).fill('3');
@@ -82,6 +84,24 @@ try {
  assert.equal(fallback.result.meals.length,5);
  assert.equal(fallback.profile.budget,150);
  assert(fallback.result.total<=150);
+ const beforeSwapQuotes=merchantQuotes;
+ await outage.getByRole('button',{name:'Swap Monday dinner',exact:true}).click();
+ await outage.locator('dialog .swap-option button').first().click();
+ await outage.getByRole('button',{name:'Confirm swap',exact:true}).click();
+ await outage.getByRole('button',{name:'View updated grocery list',exact:true}).click();
+ await outage.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();
+ await outage.reload();
+ await outage.getByRole('checkbox',{name:/^Bought /}).first().waitFor();
+ await outage.getByRole('button',{name:'My week',exact:true}).click();
+ await outage.getByText('Store price not verified',{exact:true}).waitFor();
+ const swapped=await outage.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));
+ assert.notEqual(swapped.result.plan[0].recipeId,fallback.result.plan[0].recipeId);
+ assert.notDeepEqual(swapped.result.items,fallback.result.items);
+ assert.equal(swapped.result.catalogueEstimate,true);
+ assert.equal(swapped.result.qualityFoodSubtotal,undefined);
+ assert(swapped.result.total<=150);
+ assert.deepEqual(swapped.pantry,fallback.pantry);
+ assert.equal(merchantQuotes,beforeSwapQuotes);
  await outage.close();
  console.log('QualityFood outage: explicit catalogue fallback preserved the guest profile and labelled the estimate.');
 
