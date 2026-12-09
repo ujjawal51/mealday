@@ -118,8 +118,8 @@ async function request(path,body,offline=false) {
   const res=await api(new Request(url,init),url,offline);
   const mode=res.headers.get('X-Mealday-Catalogue');
   if(mode&&mode!==lastCatalogueMode){
-    if(mode==='cached-offline')notify('Recipe service unavailable. Using your last synced catalogue; recent edits may be missing.');
-    if(mode==='bundled-offline')notify('Recipe service unavailable. Using the packaged offline recipes; recent edits may be missing.');
+    if(mode==='cached-offline')notify('Using your last synced recipes. Recent changes may be missing.');
+    if(mode==='bundled-offline')notify('Using offline recipes. Recent changes may be missing.');
     lastCatalogueMode=mode;
   }
   const data=await res.json();
@@ -207,7 +207,7 @@ function render(){
   }
   if(heldPlanView()){
     screen.innerHTML='<section class="page-head"><h1>Your plan needs an update</h1><p role="alert">'+
-      esc(storeUnavailable?'Store prices are unavailable. The estimate excludes any extra items.':error||'Rebuild before cooking or shopping. A recipe is under review.')+'</p>'+
+      esc(storeUnavailable?'Store prices are unavailable. Extras not included.':error||'Rebuild before cooking or shopping. A recipe is under review.')+'</p>'+
       button(busy?'Planning…':'Rebuild plan','generate','green','refresh',busy?'disabled':'')+
       (storeUnavailable?estimateButton():'')+'</section>';
     return;
@@ -559,9 +559,10 @@ const retailers=new Map([
  ['Careem Quik','https://www.careem.com/en-AE/groceries/'],
 ]);
 let shoppingRetailer=null;
+const leftToBuy=()=>[...shoppingItems().filter(i=>!state.checked.includes(i.key)),...(state.extraGroceries||[]).filter(i=>!i.checked)];
 function shopOrShare(){
  const retailer=shoppingRetailer||(retailers.has(state.profile.shop)?state.profile.shop:retailers.keys().next().value);
- const remaining=[...shoppingItems().filter(item=>!state.checked.includes(item.key)),...(state.extraGroceries||[]).filter(item=>!item.checked)];
+ const remaining=leftToBuy();
  const count=remaining.length;
  const productLinks=retailer==='LuLu'&&count?'<ul class="retailer-item-search">'+remaining.map(item=>
    '<li><span>'+esc(item.name)+'</span><a href="https://gcc.luluhypermarket.com/en-ae/list/?search_text='+esc(encodeURIComponent(item.name))+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('Find '+item.name+' at LuLu')+'">Find at LuLu</a></li>').join('')+'</ul>':'';
@@ -570,12 +571,12 @@ function shopOrShare(){
   '<article class="surface-card shopping-together"><img src="/chef.png" alt="" width="60" height="73"><div><h2>Shopping together?</h2><p>Share your grocery list with someone.</p>'+button('Share grocery list','shopping-share','ghost small','share')+'</div></article>'+
   '<section class="surface-card retailer-card"><h2>Choose a store</h2><p>'+count+' '+(count===1?'item':'items')+' left to buy · '+esc(state.profile.city)+'</p>'+
   '<div class="retailer-grid" role="group" aria-label="Grocery stores">'+[...retailers.keys()].map(name=>button(esc(name),'retailer','ghost','','data-id="'+esc(name)+'" aria-pressed="'+(name===retailer)+'"')).join('')+'</div>'+
-  '<div class="retailer-actions">'+button('Copy list','copy','ghost','copy')+'<a class="button green" href="'+retailers.get(retailer)+'" target="_blank" rel="noopener noreferrer">Open '+esc(retailer)+'</a></div>'+
-  '<p class="quick-help">Use your list to add items in the store. Check current prices and delivery with the retailer.</p>'+productLinks+'</section></section>';
+  '<div class="retailer-actions">'+button('Copy list','copy','ghost','copy',count?'':'disabled')+'<a class="button green" href="'+retailers.get(retailer)+'" target="_blank" rel="noopener noreferrer">Open '+esc(retailer)+'</a></div>'+
+  '<p class="quick-help">Paste the remaining items into the store’s list. Check prices and delivery there.</p>'+productLinks+'</section></section>';
 }
 function openCheckoutComparison(){
   openDialog('Compare with my checkout','Manual comparison · nothing is saved or sent.',
-    '<form id="checkout-comparison"><p>Use the same basket and quantities. Leave unrelated extras out. The catalogue estimates the grocery subtotal, not delivery.</p>'+
+    '<form id="checkout-comparison"><p>Use the same items and amounts. Catalogue estimates exclude delivery.</p>'+
     '<label class="field">Retailer grocery subtotal (AED)<input class="control" type="number" name="subtotal" min="0" max="50000" step=".01" required></label>'+
     '<label class="field">Delivery and checkout fees (AED)<input class="control" type="number" name="fees" min="0" max="10000" step=".01" placeholder="0"></label>'+
     '<button type="submit" class="button green wide">Compare totals</button><p><output aria-live="polite"></output></p></form>');
@@ -1190,7 +1191,8 @@ document.addEventListener('click',async event=>{
     else logCook(r);
     renderRecipeDetail(r);
   } else if(action==='copy'){
-    const list=groceryListText();
+    const list=view==='shop-share'?leftToBuy().map(i=>[i.name,i.quantity||(i.need>0?+i.need.toFixed(2)+' '+i.unit:'')].filter(Boolean).join(' ')).join('\n'):groceryListText();
+    if(!list)return;
     try{if(window.MealdayAndroid)window.MealdayAndroid.copy(list);else await navigator.clipboard.writeText(list);notify('Grocery list copied.');}catch{openDialog('Copy grocery list','Select the text to copy it.','<textarea class="control" rows="12" cols="40" readonly>'+esc(list)+'</textarea>');}
   }
 });
