@@ -9,8 +9,7 @@ import {catalogueDocuments} from './recipe-catalogue.mjs';
 const rows=catalogueDocuments();
 const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');
 const origin='http://127.0.0.1:'+server.address().port;
-let inStock=true;
-server.on('request',createApp({qualityFood:q=>inStock?fixturePacks(q):{options:[]},origin,store:{publishedRecipes:async()=>rows,storePriceRecords:async()=>[]}}));
+server.on('request',createApp({qualityFood:fixturePacks,origin,store:{publishedRecipes:async()=>rows,storePriceRecords:async()=>[]}}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 try {
  const page=await browser.newPage({viewport:{width:320,height:740},reducedMotion:'reduce'});
@@ -45,7 +44,6 @@ try {
  await page.getByRole('button',{name:'Build my week'}).click();
  await page.getByRole('alert').waitFor({timeout:25000});
  assert.match(await page.getByRole('alert').innerText(),/recipes match/);
- assert.equal(await page.getByRole('button',{name:'Use grocery estimate'}).count(),0);
  assert.equal(await page.locator('[name=minutes]').inputValue(),'15');
  assert.equal(await page.locator('[name=cuisine]').inputValue(),'South Asian');
  assert.equal(await page.locator('[name=days]:checked').count(),5);
@@ -65,90 +63,53 @@ try {
  const support=page.getByRole('dialog',{name:'Contact us'});
  assert.match(await support.innerText(),/privately/);assert.equal(await support.getByRole('link').count(),0);
  assert.equal(await support.getByRole('textbox',{name:'How can we help?'}).count(),1);
+ for(const cuisine of ['South Asian','Emirati']){
+  const fallback=await browser.newPage({viewport:{width:390,height:844}});
+  let storeAttempts=0;
+  await fallback.route('**/api/shop-week/plan',route=>{
+    storeAttempts++;
+    return route.fulfill({status:503,json:{code:'store-unavailable',error:'QualityFood temporarily unavailable'}});
+  });
+  await fallback.goto(origin);
+  await fallback.getByRole('button',{name:'Quick start',exact:true}).click();
+  await fallback.getByRole('spinbutton',{name:'People',exact:true}).fill('3');
+  await fallback.locator('[name=cuisine]').selectOption(cuisine);
+  await fallback.getByRole('button',{name:'Build my week'}).click();
+  await fallback.getByRole('button',{name:'Retry store prices'}).click();
+  await fallback.getByRole('button',{name:'Continue with estimated plan'}).waitFor();
+  assert.equal(storeAttempts,2);
+  assert.equal(await fallback.getByRole('button',{name:'Try 4 days'}).count(),0);
+  await fallback.getByRole('button',{name:'Continue with estimated plan'}).click();
+  await fallback.getByText('Weekly grocery estimate',{exact:true}).waitFor({timeout:30000});
+  const snapshot=()=>fallback.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));
+  const estimated=await snapshot();
+  assert.equal(estimated.result.pricingMode,'estimate');
+  assert.equal(estimated.result.qualityFoodSubtotal,undefined);
+  assert.equal(estimated.profile.people,3);
+  assert.equal(estimated.profile.budget,150);
+  assert.equal(estimated.result.meals.length,5);
+  assert(estimated.result.total<=150);
+  assert(estimated.result.meals.every(meal=>meal.cuisine===cuisine&&meal.mealComplete&&meal.minutes<=30));
+  let changedSlot=-1;
+  for(const [index,day] of ['Monday','Tuesday','Wednesday','Thursday','Friday'].entries()){
+    await fallback.getByRole('button',{name:'Swap '+day+' dinner',exact:true}).click();
+    const choice=fallback.locator('.swap-option button').first();
+    await choice.or(fallback.getByText('No other meal fits these settings.',{exact:false})).waitFor();
+    if(await choice.count()){
+      await choice.click();
+      await fallback.getByRole('button',{name:'Confirm swap',exact:true}).click();
+      changedSlot=index;
+      break;
+    }
+    await fallback.keyboard.press('Escape');
+  }
+  assert.notEqual(changedSlot,-1,'Expected at least one in-budget swap');
+  const changed=await snapshot();
+  assert.equal(changed.result.pricingMode,'estimate');
+  assert(changed.result.total<=150);
+  assert.notEqual(changed.result.meals[changedSlot].id,estimated.result.meals[changedSlot].id);
+  console.log(JSON.stringify({cuisine,estimatedTotal:estimated.result.total,afterSwap:changed.result.total}));
+  await fallback.close();
+ }
  console.log(JSON.stringify({message:'Guest planning and recovery passed',total:saved.result.total,meals:saved.result.meals.map(m=>m.name)}));
- const outage=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
- // Only shorten the retailer deadline in this fixture; let the real fetch abort.
- await outage.addInitScript(()=>{
-   const timeout=AbortSignal.timeout.bind(AbortSignal);
-   AbortSignal.timeout=ms=>timeout(ms===20000?700:ms);
- });
- let finishQuote,settleQuote;
- const delayed=new Promise(resolve=>{finishQuote=resolve;});
- const settled=new Promise(resolve=>{settleQuote=resolve;});
- await outage.route('**/api/shop-week/plan',async route=>{
-   await delayed;
-   try{await route.fulfill({status:200,json:{plan:saved.result.plan,subtotal:Math.round(saved.result.qualityFoodSubtotal*100)}});}
-   catch{}finally{settleQuote();}
- });
- let merchantQuotes=0;
- await outage.route('**/api/shop-week/quote',route=>{merchantQuotes++;return route.fulfill({status:503,json:{error:'Store quote unavailable'}});});
- await outage.goto(origin);
- await outage.getByRole('button',{name:'Quick start',exact:true}).click();
- await outage.getByRole('spinbutton',{name:'People',exact:true}).fill('3');
- await outage.locator('[name=cuisine]').selectOption('South Asian');
- await outage.getByRole('button',{name:'Build my week'}).click();
- const estimate=outage.getByRole('button',{name:'Use grocery estimate'});
- await estimate.waitFor();
- assert.equal(await outage.evaluate(()=>localStorage.getItem('mealday.android.v1')),null,'An outage must not silently switch the shopper to catalogue prices');
- await estimate.click();
- await outage.getByText('Store price not verified',{exact:true}).waitFor({timeout:30000});
- const fallback=await outage.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));
- assert.equal(fallback.result.catalogueEstimate,true);
- assert.equal(fallback.result.qualityFoodSubtotal,undefined);
- assert.equal(fallback.result.meals.length,5);
- assert.equal(fallback.profile.budget,150);
- assert(fallback.result.total<=150);
- finishQuote();
- await settled;
- assert.deepEqual(await outage.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1'))),fallback);
- const beforeSwapQuotes=merchantQuotes;
- await outage.getByRole('button',{name:'Swap Monday dinner',exact:true}).click();
- await outage.locator('dialog .swap-option button').first().click();
- await outage.getByRole('button',{name:'Confirm swap',exact:true}).click();
- await outage.getByRole('button',{name:'View updated grocery list',exact:true}).click();
- await outage.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();
- await outage.reload();
- await outage.getByRole('checkbox',{name:/^Bought /}).first().waitFor();
- await outage.getByRole('button',{name:'My week',exact:true}).click();
- await outage.getByText('Store price not verified',{exact:true}).waitFor();
- const swapped=await outage.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));
- assert.notEqual(swapped.result.plan[0].recipeId,fallback.result.plan[0].recipeId);
- assert.notDeepEqual(swapped.result.items,fallback.result.items);
- assert.equal(swapped.result.catalogueEstimate,true);
- assert.equal(swapped.result.qualityFoodSubtotal,undefined);
- assert(swapped.result.total<=150);
- assert.deepEqual(swapped.pantry,fallback.pantry);
- assert.equal(merchantQuotes,beforeSwapQuotes);
- await outage.close();
- const verified=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
- await verified.addInitScript(snapshot=>{if(!localStorage.getItem('mealday.android.v1'))localStorage.setItem('mealday.android.v1',JSON.stringify(snapshot));},saved);
- await verified.route('**/api/shop-week/quote',route=>route.fulfill({status:503,json:{error:'Store quote unavailable'}}));
- await verified.goto(origin+'/#week');
- await verified.getByRole('button',{name:'Swap Monday dinner',exact:true}).click();
- const choice=verified.locator('dialog .swap-option button').first();
- await choice.waitFor();
- const quote=verified.waitForResponse(r=>r.url().endsWith('/api/shop-week/quote')&&r.request().method()==='POST');
- await choice.click();
- assert.equal((await quote).status(),503);
- await verified.getByText('Store quote unavailable',{exact:true}).waitFor();
- assert.equal(await verified.getByRole('button',{name:'Confirm swap',exact:true}).count(),0);
- assert.deepEqual(await verified.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1'))),saved);
- await verified.close();
- // Genuine server-side no-basket result, not a generic preference 422.
- inStock=false;
- const noBasket=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
- await noBasket.goto(origin);
- await noBasket.getByRole('button',{name:'Quick start',exact:true}).click();
- await noBasket.getByRole('spinbutton',{name:'People',exact:true}).fill('3');
- await noBasket.locator('[name=cuisine]').selectOption('South Asian');
- const response=noBasket.waitForResponse(r=>r.url().endsWith('/api/shop-week/plan'));
- await noBasket.getByRole('button',{name:'Build my week'}).click();
- const failed=await response;
- assert.equal(failed.status(),422);
- assert.equal((await failed.json()).reason,'retailer_no_basket');
- await noBasket.getByRole('button',{name:'Use grocery estimate'}).click();
- await noBasket.getByText('Store price not verified',{exact:true}).waitFor();
- await noBasket.close();
- console.log('Slow retailer and incomplete basket: explicit catalogue choice, no late overwrite, and valid swap.');
-
 } finally {await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

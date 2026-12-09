@@ -6,14 +6,14 @@ function fixture(initial=[]){
  const rows=new Map(initial.map(doc=>[doc.id,structuredClone(doc)]));let index;
  const collection={async createIndex(keys,options){index={keys,options};},async bulkWrite(ops,options){assert.equal(options.ordered,true);let upsertedCount=0;for(const {updateOne:op} of ops){
    if(op.upsert){assert.deepEqual(Object.keys(op.update),['$setOnInsert']);if(!rows.has(op.filter.id)){rows.set(op.filter.id,structuredClone(op.update.$setOnInsert));upsertedCount++;}}
-   else {assert.deepEqual(Object.keys(op.update),['$set']);assert.deepEqual(Object.keys(op.update.$set),['nutrition']);const doc=rows.get(op.filter.id),f=op.filter;if(doc&&doc.importSource===f.importSource&&JSON.stringify(doc.data?.items)===JSON.stringify(f['data.items'].$eq)&&JSON.stringify(doc.ingredients)===JSON.stringify(f.ingredients.$eq)&&doc.nutrition?.dataVersion!==f['nutrition.dataVersion'].$ne)doc.nutrition=structuredClone(op.update.$set.nutrition);}
+   else {assert.deepEqual(Object.keys(op.update),['$set']);assert.deepEqual(Object.keys(op.update.$set),['nutrition']);const doc=rows.get(op.filter.id),f=op.filter;if(doc&&doc.importSource===f.importSource&&JSON.stringify(doc.data?.items)===JSON.stringify(f['data.items'].$eq)&&JSON.stringify(doc.ingredients)===JSON.stringify(f.ingredients.$eq)&&JSON.stringify(doc.data?.steps)===JSON.stringify(f['data.steps'].$eq)&&doc.nutrition?.dataVersion!==f['nutrition.dataVersion'].$ne)doc.nutrition=structuredClone(op.update.$set.nutrition);}
   }return {upsertedCount};},async countDocuments(query){return query.id.$in.filter(id=>rows.has(id)).length;}};
  return {rows,index:()=>index,db:{collection:name=>{assert.equal(name,'recipes');return collection;}}};
 }
 test('Full recipe import keeps quantities, steps, existing records and photo/nutrition status',async()=>{
  const documents=catalogueDocuments();assert.equal(documents.length,420);
  await Promise.all(documents.map(doc=>access(new URL('../dist'+doc.photo.path,import.meta.url))));
- assert.equal(documents.filter(doc=>doc.nutrition.complete).length,404);
+ assert.equal(documents.filter(doc=>doc.nutrition.complete).length,403);
  assert.ok(documents.filter(doc=>!doc.nutrition.complete).every(doc=>doc.nutrition.totals===null));
  assert.equal(new Set(documents.map(d=>d.id)).size,420);
  assert.equal(documents.filter(doc=>doc.photo.status==='missing').length,0);
@@ -42,7 +42,11 @@ test('Refresh derived nutrition without touching recipe content, kitchen notes, 
  owned.nutrition={complete:false,totals:null};owned.privateNote='Preserve this';
  edited.data.items[0][1]+=1;edited.nutrition={custom:true};
  custom.ingredients[custom.data.items[0][0]].name='Custom ingredient';custom.nutrition={custom:true};
- const f=fixture([owned,edited,custom]);await seedRecipes(f.db);
+ const fried=structuredClone(docs.find(r=>r.id==='mealday-chicken-65-complete'));
+ fried.nutrition={complete:true,dataVersion:owned.nutrition?.dataVersion};
+ const f=fixture([owned,edited,custom,fried]);await seedRecipes(f.db);
+ assert.equal(f.rows.get(fried.id).nutrition.complete,false);
+ assert.equal(f.rows.get(fried.id).nutrition.totals,null);
  assert.deepEqual(f.rows.get(owned.id).nutrition,docs[0].nutrition);assert.equal(f.rows.get(owned.id).privateNote,'Preserve this');assert.deepEqual(f.rows.get(owned.id).data,owned.data);
  assert.deepEqual(f.rows.get(edited.id).nutrition,{custom:true});assert.deepEqual(f.rows.get(custom.id).nutrition,{custom:true});
 });

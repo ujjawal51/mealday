@@ -214,4 +214,10 @@ test('a meal edit must cover the full week and extra dinners with available pack
   await assert.rejects(quoteWeek(input,async()=>{throw Error('offline');}),{status:503});
   const underfilled={...input,lines:[{...input.lines[0],need:550,edit:{query:'carrots',id:product.id,count:1}}]};
   await assert.rejects(quoteWeek(underfilled,lookup),/quantities/);
+  const partial=await quoteWeek({...underfilled,purpose:undefined},lookup);
+  assert.equal(partial.rows[0].covered,false);
+  assert.equal(partial.quote.selected,0);
+  assert.equal(partial.quote.missing,1);
+  assert.equal(partial.quote.subtotal,product.cents);
+  assert.equal(partial.quote.canOpenDirect,false);
 });

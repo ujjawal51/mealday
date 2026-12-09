@@ -70,7 +70,7 @@ try{
  await report.getByRole('button',{name:'Confirm swap',exact:true}).click();
  await report.getByText('Swap updated',{exact:true}).waitFor();
  assert.match(await report.innerText(),/Paneer · 2 → 1 planned packs/);
- assert.match(await report.innerText(),/QualityFood subtotal/);
+ assert.match(await report.innerText(),/QualityFood product subtotal/);
  await report.getByRole('button',{name:'View updated grocery list',exact:true}).click();
  await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();
  await assertNoCarryoverCard();

@@ -74,8 +74,8 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
           try{kitchen=retailWeekInputs(input);}catch(error){return send(422,{error:error.message});}
           try{return send(200,await planRetailWeek(kitchen,input,qualityFood));}
           catch(error){
-            if(error.reason==='retailer_no_basket')return send(422,{error:error.message,reason:error.reason});
-            throw error;
+            if(!error.code||!error.status)throw error;
+            return send(error.status,{error:error.message,code:error.code});
           }
         }
         if(path==='/api/shop-week/quote'){

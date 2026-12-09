@@ -92,12 +92,12 @@ export function createStoreBasket(ingredients, profile, signature = basketSignat
 
 export function quoteAmount(cart) {
   if (cart.loading) return 'Checking prices…';
-  if (!cart.quote.total || cart.quote.selected) return dirhams(cart.quote.subtotal);
+  if (!cart.quote.total || cart.quote.items) return dirhams(cart.quote.subtotal);
   return cart.rows.some(row=>row.status==='error')?'Prices unavailable':'No priced items';
 }
 
 export function quoteContents(cart) {
-  const label=!cart.loading && cart.quote.selected && cart.quote.missing?'Selected packs':'QualityFood subtotal';
+  const label=!cart.loading && cart.quote.missing?'QualityFood · selected packs only':'QualityFood product subtotal';
   return '<span>'+label+'</span><div class="overview-cost"><strong>'+quoteAmount(cart)+'</strong></div>';
 }
 
@@ -120,7 +120,7 @@ export async function availableReplacements(candidates, profile, current=()=>tru
       const {rows}=await response.json();
       for(const row of rows){
         if(row.status!=='ready'){storeError=true;continue;}
-        for(const index of row.indices)checked.set(key(group[index]),row.count>0);
+        for(const index of row.indices)checked.set(key(group[index]),row.covered??row.count>0);
       }
     }
     for(const recipe of batch)if(recipe.needs.every(line=>checked.get(key(line))===true))results.push(recipe);
@@ -147,13 +147,25 @@ export function extraLines(extras) {
 export async function buildStoreWeek(request,profile,pantry,seed,signals,extras,availablePantry=pantry) {
   const fields=['people','budget','minutes','diet','cuisine','cuisines','city','shop','days','mealTypes','appliances','allergies','priorities','dislikedIngredients'];
   const kitchen=Object.fromEntries(fields.map(key=>[key,profile[key]]));
-  const response=await fetch('/api/shop-week/plan',{method:'POST',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({profile:kitchen,pantry:availablePantry,seed,signals,extras:extraLines(extras).map(({name,requiredLabel,need,unit})=>requiredLabel==null?{name,need,unit}:{name,requiredLabel})})})
-    .catch(()=>{throw Object.assign(Error('Store prices are unavailable.'),{storeUnavailable:true});});
+  const unavailable='QualityFood prices are temporarily unavailable for this plan.';
+  let response;
+  try {
+    response=await fetch('/api/shop-week/plan',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({profile:kitchen,pantry:availablePantry,seed,signals,extras:extraLines(extras).map(({name,requiredLabel,need,unit})=>requiredLabel==null?{name,need,unit}:{name,requiredLabel})}),
+      signal:AbortSignal.timeout(20000)});
+  } catch {
+    throw Object.assign(Error(unavailable),{code:'store-unavailable'});
+  }
   const data=await response.json().catch(()=>({}));
-  if (!response.ok) throw Object.assign(Error(data.error||'QualityFood prices could not be checked. Try again.'),{storeUnavailable:response.status>=500||(response.status===422&&data.reason==='retailer_no_basket')});
+  if (!response.ok) {
+    const code=response.status>=500?'store-unavailable':data.code;
+    throw Object.assign(Error(code==='store-unavailable'?unavailable:data.error||'Could not build your plan.'),{code});
+  }
+  if (!Array.isArray(data.plan)||!Number.isSafeInteger(data.subtotal)||data.subtotal<0) {
+    throw Object.assign(Error(unavailable),{code:'store-unavailable'});
+  }
   const result=await request('/api/quote',{profile,pantry,plan:data.plan});
-  return {...result,qualityFoodSubtotal:data.subtotal/100};
+  return {...result,pricingMode:'qualityfood',qualityFoodSubtotal:data.subtotal/100};
 }
 
 // New plans start with their verified pack choices. Edits survive ordinary list navigation.
@@ -169,9 +181,10 @@ export async function verifyPlanEdit(result,state,fetcher=fetch){
   const edits=readChoices(basketSignature(ingredients,state.profile));
   const lines=ingredients.map(({name,need,unit,requiredLabel},i)=>({name,need,unit,requiredLabel,edit:edits[i]}));
   const response=await fetcher('/api/shop-week/quote',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({purpose:'plan-edit',lines,budget,diet,allergies}),signal:AbortSignal.timeout(45000)});
+    body:JSON.stringify({purpose:'plan-edit',lines,budget,diet,allergies}),signal:AbortSignal.timeout(20000)});
   const data=await response.json();
   if(!response.ok || !Number.isSafeInteger(data.quote?.subtotal) || data.quote.missing || data.quote.over)throw Error(data.error||'QualityFood could not verify the new basket.');
+  result.pricingMode='qualityfood';
   result.qualityFoodSubtotal=data.quote.subtotal/100;
   result.swapImpact.retailSubtotal=result.qualityFoodSubtotal;
   return result;

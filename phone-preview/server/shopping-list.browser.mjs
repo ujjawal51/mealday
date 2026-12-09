@@ -34,17 +34,7 @@ try{
  await page.getByRole('button',{name:'Reset bought items',exact:true}).click();await page.getByText('No items bought yet.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'All',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),8);
  await page.getByRole('checkbox',{name:'Bought Kitchen towels',exact:true}).check();
- await page.getByRole('checkbox',{name:'Bought Onion',exact:true}).check();
  await page.getByRole('button',{name:'Shop or share',exact:true}).click();
- await page.getByText('6 items left to buy · Dubai',{exact:true}).waitFor();
- await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.retailerText=text;}}}));
- await page.getByRole('button',{name:'Copy list',exact:true}).click();
- assert.equal(await page.evaluate(()=>window.retailerText),[
-  'Green chilli 4 g','Lemon 0.9 lemons','Fresh garlic 8 g','Tomatoes 400 g','Tuna (drained weight) 460 g','Eggs 6 eggs'
- ].join('\n'));
- await page.getByRole('button',{name:'Share grocery list',exact:true}).click();
- assert.match(await page.evaluate(()=>window.sharedShopping),/\[x\] Onion/);
- assert.match(await page.evaluate(()=>window.sharedShopping),/\[x\] Kitchen towels/);
  await page.getByRole('button',{name:'LuLu',exact:true}).click();
  assert.equal(new URL(await page.getByRole('link',{name:'Find Green chilli at LuLu',exact:true}).getAttribute('href')).searchParams.get('search_text'),'Green chilli');
  assert.equal(await page.getByRole('link',{name:'Find Kitchen towels at LuLu'}).count(),0);

@@ -15,7 +15,7 @@ server.on('request',createApp({origin,store:{},qualityFood:async q=>{
     return {options:i>=22?[]:[{...carrot,id:String(100+i),name:'Product '+i,kind:'plant',packAmounts:{g:1},cents:i===0?price:2000}]};
   }
   if(q==='milk'&&first){first=false;throw Error('store busy');}
-  const options={carrots:[carrot],milk:[],miso:[],oat:[{...carrot,id:'120',name:'Oat milk 1 L'}],paste:[{...carrot,id:'908',name:'Miso paste 500 g'}]};
+  const options={carrots:[carrot],milk:[],miso:[],oat:[{...carrot,id:'120',name:'Whole milk 1 kg'}],paste:[{...carrot,id:'908',name:'Miso paste 500 g'}]};
   return {options:options[q]||[]};
 }}));
 const state={profile:{name:'Test',shop:'LuLu',city:'Dubai',days:[0],people:1},pantry:{},favorites:[],checked:['eggs'],extraGroceries:[{name:'Miso',quantity:'1 jar',id:'1'}],result:{total:20,meals:[],plan:[],items:['Carrots','Eggs','Milk'].map(name=>({name,key:name.toLowerCase(),packs:1,need:750,unit:'g',pack:1000,cost:10,category:'Groceries'}))}};
@@ -49,7 +49,7 @@ try{
   // Changes survive revisiting the list. A partial cart stays open for resolution.
   await page.route('https://www.qualityfood.ae/cart/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Retailer cart</h1>'}));
   await page.getByRole('button',{name:'Order matched items at QualityFood'}).click();
-  await page.getByRole('link',{name:'Continue with 1 of 3'}).waitFor();
+  await page.getByRole('link',{name:'Open partial QualityFood cart'}).waitFor();
   await page.locator('.sw-cart[href*="/cart/"]').waitFor();
   assert.match(await page.locator('.sw-cart').getAttribute('href'),/cart\/908:1/);
   await page.getByRole('region',{name:'Still needed'}).getByRole('button',{name:'Milk'}).click();
@@ -80,7 +80,7 @@ try{
   const footer=budgetPage.locator('.sw-total');
   await footer.getByText('AED 475.93',{exact:true}).waitFor();
   assert.equal(lookups,30);
-  assert.match(await footer.innerText(),/AED 50.93 over budget/);
+  assert.match(await footer.innerText(),/AED 50.93 over grocery budget/);
   await budgetPage.getByRole('button',{name:'One more pack of Ingredient 0',exact:true}).click();
   await footer.getByText('AED 531.86',{exact:true}).waitFor();
   assert.match(await budgetPage.locator('.sw-cart').getAttribute('href'),/100:2,/);

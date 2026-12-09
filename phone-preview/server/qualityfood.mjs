@@ -42,8 +42,9 @@ export function createQualityFood(fetcher = fetch) {
           headers: {Accept: 'application/json'},
           signal: AbortSignal.timeout(8000)
         });
-        if (!response.ok) throw Error('Store request failed');
-        const value = await response.json();
+        const retired = response.status===404 && path.startsWith('/products/');
+        if (!response.ok && !retired) throw Error('Store request failed');
+        const value = retired ? null : await response.json();
         if (cache.size >= 600) cache.delete(cache.keys().next().value);
         cache.set(path, {value, until: Date.now() + freshFor});
         return value;
@@ -76,7 +77,7 @@ export function createQualityFood(fetcher = fetch) {
     const products = await Promise.allSettled(handles.map(h => json('/products/' + h + '.js')));
     const options = [];
     for (const [index, result] of products.entries()) {
-      if (result.status !== 'fulfilled') continue;
+      if (result.status !== 'fulfilled' || !result.value) continue;
       const p = result.value;
       for (const v of p.variants || []) {
         if (!Number.isSafeInteger(v.id) || v.id <= 0 || !Number.isSafeInteger(v.price) || v.price < 0) continue;

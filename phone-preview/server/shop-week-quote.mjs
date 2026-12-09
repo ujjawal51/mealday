@@ -86,13 +86,13 @@ export async function quoteWeek(input, lookup) {
   const result=finishQuote(lines,rows,products,{diet,allergies},budget);
   if (input.purpose==='plan-edit') {
     if(rows.some(r=>r.status==='error')) throw Object.assign(Error('QualityFood prices could not be checked. Try again.'),{status:503});
-    if(result.quote.missing) throw Object.assign(Error('This meal change leaves groceries unavailable at QualityFood.'),{status:422});
     const short=rows.some(row=>{
       if (!row.indices.some(i=>lines[i].edit)) return false;
       const required=suggestedPacks(row,row.option);
       return required===null || row.count<required;
     });
     if(short) throw Object.assign(Error('The selected packs do not cover the new meal quantities.'),{status:422});
+    if(result.quote.missing) throw Object.assign(Error('This meal change leaves groceries unavailable at QualityFood.'),{status:422});
     if(result.quote.over) throw Object.assign(Error('This meal change exceeds your weekly budget at QualityFood.'),{status:422});
   }
   return result;
@@ -118,7 +118,11 @@ function finishQuote(lines, rows, products, profile, budget) {
   for (const row of rows) priceRow(row,products.get(row.query.toLowerCase()),profile);
   const budgetCents = Math.round(budget*100);
   const cart = basket(rows.flatMap(row=>row.mix || [row]));
-  const selected = rows.reduce((n,row)=>n+(row.count>0?row.indices.length:0),0);
+  for(const row of rows){
+    const minimum=row.option?suggestedPacks(row,row.option):null;
+    row.covered=Boolean(row.mix || (minimum!==null && row.count>=minimum));
+  }
+  const selected = rows.reduce((n,row)=>n+(row.covered?row.indices.length:0),0);
   const missing = lines.length-selected;
   const over = budgetCents ? Math.max(0,cart.subtotal-budgetCents) : 0;
   return {rows,quote:{...cart,selected,missing,total:lines.length,over,canOpenDirect:!!cart.url && !missing && !over}};
