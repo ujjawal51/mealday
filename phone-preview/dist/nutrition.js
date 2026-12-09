@@ -27,7 +27,15 @@ export function calculateNutrition(items, data=nutritionData){
 export const nutritionSource=nutritionData.source;
 
 export function nutritionForRecipe(r,stock,approvedStock){
- const result=calculateNutrition(r.items.map(([id,amount])=>({id,amount,name:stock[id].name,unit:stock[id].unit})));
+ const fryingOil=r.id==='mealday-chicken-65-complete'&&r.steps.some(step=>step.includes('oil is a purchasing allowance'))
+   ? 'kg-5c1aaaa8c917' : null;
+ const result=calculateNutrition(r.items.filter(([id])=>id!==fryingOil)
+   .map(([id,amount])=>({id,amount,name:stock[id].name,unit:stock[id].unit})));
+ if(fryingOil&&r.items.some(([id])=>id===fryingOil)){
+   result.missing.push({id:fryingOil,name:stock[fryingOil].name,reason:'The recipe lists oil for frying. Measure how much stays in the served food before calculating macros.'});
+   result.complete=false;
+   result.totals=null;
+ }
  // Existing source conversions are tied to a named ingredient identity and unit.
  const changed=r.items.filter(([id])=>{const approved=approvedStock[id];return approved&&(approved.name!==stock[id].name||approved.unit!==stock[id].unit||approved.kind!==stock[id].kind)});
  if(changed.length)return {...result,complete:false,totals:null,missing:[...result.missing,...changed.map(([id])=>({id,name:stock[id].name,reason:'Ingredient identity changed; nutrition references require review.'}))]};

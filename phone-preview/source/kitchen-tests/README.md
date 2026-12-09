@@ -21,3 +21,14 @@ The app explicitly displays kitchen testing pending and timing estimates. Person
 ## Limits
 
 Automated checks cover ingredient IDs, units, positive finite amounts, complete method structure and internally consistent time phases. They cannot determine seasoning, ingredient coverage in free-text methods, realistic heat settings, portion adequacy, actual duration or taste. Physical testing remains a launch blocker until genuine records are completed. Do not mark the P0 closed based on this audit alone.
+
+## UAE beta cooking queue
+
+Start with the dishes selected by the five-dinner guest tests for three people. Keep the device set to three servings and check that each served plate includes the sides listed in the planner.
+
+| Cuisine | Recipe IDs |
+| --- | --- |
+| South Asian | `quality-pithla`, `quality-moong-roti`, `quality-poha-chana`, `quality-dalia-moong`, `desi-khichdi` |
+| Emirati | `coverage-em-tomato-fava`, `coverage-em-protein-0`, `draft-spinach-chickpea-stew`, `draft-chickpea-machboos`, `uae-salona` |
+
+For `mealday-chicken-65-complete`, record how much frying oil ends up in the served portions. The grocery list uses the oil required for cooking. The recipe's macros stay incomplete until the retained amount has a documented basis.

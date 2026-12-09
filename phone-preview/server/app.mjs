@@ -72,7 +72,11 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
           if(snapshot.revision!==plannerRevision){installLiveCatalogue(snapshot);plannerRevision=snapshot.revision;}
           let kitchen;
           try{kitchen=retailWeekInputs(input);}catch(error){return send(422,{error:error.message});}
-          return send(200,await planRetailWeek(kitchen,input,qualityFood));
+          try{return send(200,await planRetailWeek(kitchen,input,qualityFood));}
+          catch(error){
+            if(!error.code||!error.status)throw error;
+            return send(error.status,{error:error.message,code:error.code});
+          }
         }
         if(path==='/api/shop-week/quote'){
           if(req.method!=='POST')return send(405,{error:'Method not allowed.'},{Allow:'POST'});

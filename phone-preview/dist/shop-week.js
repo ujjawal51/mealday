@@ -8,6 +8,7 @@ const picture = product => product?.image?'<img loading="lazy" alt="" src="'+esc
 const alternateTerms = new Map([
   ['basmati rice','rice'], ['plain yogurt','plain yogurt'], ['paneer','cottage cheese'],
   ['tuna (drained weight)','tuna in spring water'], ['pitted dates','dates'],
+  ['fresh boneless sardine fillets','sardine'], ['egg- and dairy-free whole-wheat bread','whole wheat bread'],
   ['tortilla wraps','wraps'], ['fresh milk','milk'], ['ready-made khameer bread','flatbread'],
   ['canned kidney beans (drained weight)','kidney beans'], ['canned white beans (drained weight)','white beans']
 ]);
@@ -25,6 +26,7 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
   }
   host.insertAdjacentHTML('beforeend','<p class="sw-progress" role="status"></p>' +
     (hasAllergies?'<p class="sw-notice">Check allergen labels before ordering.</p>':'')+
+    '<p class="sw-notice">Budget covers grocery packs. QualityFood confirms delivery fees, slots and stock for your address at checkout. <a href="https://www.qualityfood.ae/pages/shipping-policy" target="_blank" rel="noopener noreferrer">Delivery policy</a></p>'+
     '<section class="sw-summary" aria-label="Still needed" hidden></section>'+
     '<div class="sw-grid"></div><div class="sw-bar"><div class="sw-total"></div><a class="sw-cart" target="_blank" rel="noopener noreferrer"></a></div>'+
     '<dialog class="sw-dialog" aria-label="Choose a product"></dialog>');
@@ -42,6 +44,7 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
   function renderCard(row,i) {
     const selected=row.count>0, product=row.mix?.[0].option||row.option||row.options.find(x=>x.available&&related(row,x)&&maySelectProduct(row,x,profile));
     const unavailable=row.status==='ready'&&!product;
+    const specification=unavailable&&/boneless sardine fillets|egg- and dairy-free whole-wheat bread/i.test(row.name);
     const state=row.status==='loading'?'Finding products…':row.status==='error'?'Store unavailable':unavailable?'No available match':product?label(product):'';
     const quantity=row.requiredLabel||([row.need,row.unit].filter(Boolean).join(' '));
     const className=unavailable||row.status==='error'?'sw-card sw-missing':'sw-card';
@@ -50,6 +53,8 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
       (selected?'<button class="sw-check" data-op="remove" aria-label="Remove '+escape(row.name)+' from basket">✓</button>':'')+'</div>'+
       '<h2>'+escape(row.name)+'</h2>'+(quantity?'<p class="sw-need">Need '+escape(quantity)+'</p>':'')+
       '<p class="sw-product">'+escape(description)+'</p>'+
+      (specification?'<p class="sw-notice">This recipe requires the exact product specification. You can replace the affected meal below.</p>':'')+
+      (selected&&!row.covered?'<p class="sw-notice">Add enough packs to cover the recipe quantity.</p>':'')+
       (row.status==='ready'&&product?.available?'<p class="sw-price">'+(row.mix?money(row.mix.reduce((n,p)=>n+p.count*p.option.cents,0)):price(product))+'</p>':'')+
       '<div class="sw-tools">'+(selected&&!row.mix?'<div class="sw-step"><button data-op="minus" aria-label="One fewer pack of '+escape(row.name)+'">−</button><span>'+row.count+'</span><button data-op="plus" aria-label="One more pack of '+escape(row.name)+'" '+(row.count>=99?'disabled':'')+'>+</button></div>':'')+
       (row.status==='ready'?'<button class="sw-choice" data-op="choose">'+(selected?'Show alternatives':unavailable?'Search alternatives':'Choose product')+'</button>':row.status==='error'?'<button class="sw-choice" data-op="retry">Try again</button>':'')+
@@ -72,11 +77,11 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
     summary.hidden=!!loading||!review;
     if(!summary.hidden){
       summary.innerHTML='<h2>Still needed · '+review+'</h2><p>Choose a product for each ingredient to complete your cart.</p>'+
-        rows.map((r,j)=>r.count?'':'<button type="button" data-review="'+j+'">'+escape(r.name)+(r.status==='error'?' · Retry':'')+'</button>').join('');
+        rows.map((r,j)=>r.covered?'':'<button type="button" data-review="'+j+'">'+escape(r.name)+(r.status==='error'?' · Retry':'')+'</button>').join('');
     }
-    host.querySelector('.sw-total').innerHTML='<small>QualityFood subtotal</small><strong>'+quoteAmount(cart)+'</strong>'+
-      (over&&!loading?'<small>'+money(over)+' over budget</small>':'');
-    bar.textContent=loading?'Finding products…':items?(review?'Continue with '+selectedRows+' of '+total:'Open QualityFood cart · '+items):'Choose alternatives';
+    host.querySelector('.sw-total').innerHTML='<small>'+(review?'Selected packs subtotal':'QualityFood product subtotal')+'</small><strong>'+quoteAmount(cart)+'</strong>'+
+      (over&&!loading?'<small>'+money(over)+' over grocery budget</small>':'');
+    bar.textContent=loading?'Finding products…':items?(review?'Open partial QualityFood cart':'Open QualityFood cart · '+items):'Choose alternatives';
     if(url&&!loading){bar.href=url;bar.removeAttribute('aria-disabled');}
     else if(!loading){bar.href='#choose-products';bar.removeAttribute('aria-disabled');}
     else{bar.removeAttribute('href');bar.setAttribute('aria-disabled','true');}
@@ -87,13 +92,13 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
   }
   let editIndex=0, choices=[], choiceQuery='', searchId=0;
   function listOptions(options,query) {
-    options=options.filter(p=>maySelectProduct(rows[editIndex],p,profile));
+    options=options.filter(p=>maySelectProduct(rows[editIndex],p,profile)&&suggestedPacks(rows[editIndex],p));
     choices=options;
     choiceQuery=query;
     dialog.querySelector('.sw-options').innerHTML=options.length?options.map((p,j)=>
       '<div class="sw-option">'+picture(p)+'<div><strong>'+escape(label(p))+'</strong><p>'+price(p)+'</p>'+
       '<a href="'+escape(p.url)+'" target="_blank" rel="noopener noreferrer">Product details ↗</a></div>'+
-      '<button type="button" data-pick="'+j+'" '+(!p.available?'disabled':'')+'>'+(p.available?'Select':'Sold out')+'</button></div>') .join(''):'<p>No matching products found.</p>'+replacementButtons(rows[editIndex]);
+      '<button type="button" data-pick="'+j+'" '+(!p.available?'disabled':'')+'>'+(p.available?'Select':'Sold out')+'</button></div>') .join(''):'<p>No product with a compatible pack size and dietary match was found.</p>'+replacementButtons(rows[editIndex]);
   }
   function choose(i) {
     editIndex=i;searchId++;
@@ -143,7 +148,8 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
     const product=choices[Number(button.dataset.pick)];
     if(!product?.available)return;
     const row=rows[editIndex];
-    const count=(!row.mix && row.option?.id===product.id && row.count)||suggestedPacks(row,product)||1;
+    const count=Math.max(row.option?.id===product.id?row.count:0,suggestedPacks(row,product));
+    if(!count)return;
     dialog.close();
     focusRow=editIndex;focusOp='choose';
     cart.saveChoice(row,product,count,choiceQuery);

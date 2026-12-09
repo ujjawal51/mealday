@@ -63,5 +63,53 @@ try {
  const support=page.getByRole('dialog',{name:'Contact us'});
  assert.match(await support.innerText(),/privately/);assert.equal(await support.getByRole('link').count(),0);
  assert.equal(await support.getByRole('textbox',{name:'How can we help?'}).count(),1);
+ for(const cuisine of ['South Asian','Emirati']){
+  const fallback=await browser.newPage({viewport:{width:390,height:844}});
+  let storeAttempts=0;
+  await fallback.route('**/api/shop-week/plan',route=>{
+    storeAttempts++;
+    return route.fulfill({status:503,json:{code:'store-unavailable',error:'QualityFood temporarily unavailable'}});
+  });
+  await fallback.goto(origin);
+  await fallback.getByRole('button',{name:'Quick start',exact:true}).click();
+  await fallback.getByRole('spinbutton',{name:'People',exact:true}).fill('3');
+  await fallback.locator('[name=cuisine]').selectOption(cuisine);
+  await fallback.getByRole('button',{name:'Build my week'}).click();
+  await fallback.getByRole('button',{name:'Retry store prices'}).click();
+  await fallback.getByRole('button',{name:'Continue with estimated plan'}).waitFor();
+  assert.equal(storeAttempts,2);
+  assert.equal(await fallback.getByRole('button',{name:'Try 4 days'}).count(),0);
+  await fallback.getByRole('button',{name:'Continue with estimated plan'}).click();
+  await fallback.getByText('Weekly grocery estimate',{exact:true}).waitFor({timeout:30000});
+  const snapshot=()=>fallback.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));
+  const estimated=await snapshot();
+  assert.equal(estimated.result.pricingMode,'estimate');
+  assert.equal(estimated.result.qualityFoodSubtotal,undefined);
+  assert.equal(estimated.profile.people,3);
+  assert.equal(estimated.profile.budget,150);
+  assert.equal(estimated.result.meals.length,5);
+  assert(estimated.result.total<=150);
+  assert(estimated.result.meals.every(meal=>meal.cuisine===cuisine&&meal.mealComplete&&meal.minutes<=30));
+  let changedSlot=-1;
+  for(const [index,day] of ['Monday','Tuesday','Wednesday','Thursday','Friday'].entries()){
+    await fallback.getByRole('button',{name:'Swap '+day+' dinner',exact:true}).click();
+    const choice=fallback.locator('.swap-option button').first();
+    await choice.or(fallback.getByText('No other meal fits these settings.',{exact:false})).waitFor();
+    if(await choice.count()){
+      await choice.click();
+      await fallback.getByRole('button',{name:'Confirm swap',exact:true}).click();
+      changedSlot=index;
+      break;
+    }
+    await fallback.keyboard.press('Escape');
+  }
+  assert.notEqual(changedSlot,-1,'Expected at least one in-budget swap');
+  const changed=await snapshot();
+  assert.equal(changed.result.pricingMode,'estimate');
+  assert(changed.result.total<=150);
+  assert.notEqual(changed.result.meals[changedSlot].id,estimated.result.meals[changedSlot].id);
+  console.log(JSON.stringify({cuisine,estimatedTotal:estimated.result.total,afterSwap:changed.result.total}));
+  await fallback.close();
+ }
  console.log(JSON.stringify({message:'Guest planning and recovery passed',total:saved.result.total,meals:saved.result.meals.map(m=>m.name)}));
 } finally {await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

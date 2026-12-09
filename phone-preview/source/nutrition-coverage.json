@@ -1,6 +1,6 @@
 {
   "version": "2026-12-08-macros-v3",
-  "complete": 388,
+  "complete": 387,
   "total": 402,
   "mappedIngredients": 253,
   "totalIngredients": 266,
@@ -59,6 +59,15 @@
       "reason": "Salt/pepper proportions not specified.",
       "recipes": [
         "kaggle-722"
+      ]
+    },
+    {
+      "id": "kg-5c1aaaa8c917",
+      "name": "Sunflower Oil",
+      "unit": "ml",
+      "reason": "The recipe lists oil for frying. Measure how much stays in the served food before calculating macros.",
+      "recipes": [
+        "mealday-chicken-65-complete"
       ]
     },
     {
@@ -3873,15 +3882,14 @@
     {
       "id": "mealday-chicken-65-complete",
       "name": "Chicken 65 + Roti + Cucumber",
-      "missing": [],
-      "missingIds": [],
-      "complete": true,
-      "totals": {
-        "kcal": 1247.4823962233982,
-        "protein": 50.914159999999995,
-        "carbs": 63.24079999999999,
-        "fat": 88.60121339921037
-      },
+      "missing": [
+        "Sunflower Oil"
+      ],
+      "missingIds": [
+        "kg-5c1aaaa8c917"
+      ],
+      "complete": false,
+      "totals": null,
       "referenceAssumptions": []
     },
     {
