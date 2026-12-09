@@ -207,7 +207,7 @@ function render(){
   }
   if(heldPlanView()){
     screen.innerHTML='<section class="page-head"><h1>Your plan needs an update</h1><p role="alert">'+
-      esc(storeUnavailable?'Store prices are unavailable. Extras not included.':error||'Rebuild before cooking or shopping. A recipe is under review.')+'</p>'+
+      esc(storeUnavailable?'Store basket unverified. Estimate excludes extras.':error||'Rebuild before cooking or shopping. A recipe is under review.')+'</p>'+
       button(busy?'Planning…':'Rebuild plan','generate','green','refresh',busy?'disabled':'')+
       (storeUnavailable?estimateButton():'')+'</section>';
     return;
@@ -1688,7 +1688,7 @@ function quickStart(){
   const multi=(title,name,values,selected)=>'<fieldset class="quick-section"><legend>'+title+'</legend>'+chips(name,values,selected)+'</fieldset>';
   const cuisine='<label class="field">Cuisine<select name="cuisine" class="control">'+styles.map(([value,,label])=>'<option value="'+esc(value)+'" '+(value===p.cuisine?'selected':'')+'>'+esc(label||value)+'</option>').join('')+'</select></label>';
   const recovery=storeUnavailable&&!state.result&&!(state.extraGroceries||[]).length;
-  const hint=recovery?'<div class="notice" role="alert">Store prices are unavailable. Try again or use catalogue estimates.</div>':error?'<div class="notice" role="alert"><strong>Let’s adjust your plan</strong><p>'+esc(error.replace(/ after recent-history exclusions/,'').replace(/,? or allow recently suggested meals in Plan settings/,''))+'</p><p>Your budget, diet and exclusions stay as entered. Edit the time or days below.</p></div>':'';
+  const hint=recovery?'<div class="notice" role="alert">Could not verify a full basket. Retry or use an estimate.</div>':error?'<div class="notice" role="alert"><strong>Let’s adjust your plan</strong><p>'+esc(error.replace(/ after recent-history exclusions/,'').replace(/,? or allow recently suggested meals in Plan settings/,''))+'</p><p>Your budget, diet and exclusions stay as entered. Edit the time or days below.</p></div>':'';
   return '<section class="quick-start-page"><header>'+button('Back','quick-cancel','ghost small','back',busy?'disabled':'')+'<p class="section-caption">MEALDAY · QUICK START</p><h1>Plan your first week</h1><p>See your meals and grocery estimate without signing up.</p></header>'+
     hint+'<form id="quick-start-form" class="plan-form"><fieldset class="surface-card quick-start-fields" '+(busy?'disabled':'')+'><legend>Your dinner plan</legend>'+
     '<label class="field">People<input class="control" name="people" type="number" min="1" max="12" step="1" required value="'+esc(p.people)+'"></label>'+cuisine+

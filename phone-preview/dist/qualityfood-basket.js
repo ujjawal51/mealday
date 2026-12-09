@@ -146,11 +146,11 @@ export function extraLines(extras) {
 export async function buildStoreWeek(request,profile,pantry,seed,signals,extras) {
   const fields=['people','budget','minutes','diet','cuisine','cuisines','city','shop','days','mealTypes','appliances','allergies','priorities','dislikedIngredients'];
   const kitchen=Object.fromEntries(fields.map(key=>[key,profile[key]]));
-  const response=await fetch('/api/shop-week/plan',{method:'POST',headers:{'Content-Type':'application/json'},
+  const response=await fetch('/api/shop-week/plan',{method:'POST',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json'},
     body:JSON.stringify({profile:kitchen,pantry,seed,signals,extras:extraLines(extras).map(({name,requiredLabel})=>({name,requiredLabel}))})})
     .catch(()=>{throw Object.assign(Error('Store prices are unavailable.'),{storeUnavailable:true});});
   const data=await response.json().catch(()=>({}));
-  if (!response.ok) throw Object.assign(Error(data.error||'QualityFood prices could not be checked. Try again.'),{storeUnavailable:response.status>=500});
+  if (!response.ok) throw Object.assign(Error(data.error||'QualityFood prices could not be checked. Try again.'),{storeUnavailable:response.status>=500||(response.status===422&&data.reason==='retailer_no_basket')});
   const result=await request('/api/quote',{profile,pantry,plan:data.plan});
   return {...result,qualityFoodSubtotal:data.subtotal/100};
 }

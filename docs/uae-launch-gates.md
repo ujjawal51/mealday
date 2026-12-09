@@ -4,7 +4,7 @@ Scope: the guest mobile web experience for Dubai households. No native-store rel
 
 | Gate | What to verify before launch |
 | --- | --- |
-| First session | On a fresh Android Chrome and iPhone Safari, open the link from Instagram or Facebook, then build five Desi dinners for three people at AED 150. Record first usable screen and first list separately. If the retailer fails, confirm the guest can choose a clearly labelled catalogue estimate rather than silently seeing a retailer price. Check a warm refresh too. |
+| First session | On a fresh Android Chrome and iPhone Safari, open the link from Instagram or Facebook, then build five Desi dinners for three people at AED 150. Record welcome arrival, usable setup, Build tap and first usable list separately. If the retailer fails, confirm the guest can choose a clearly labelled catalogue estimate rather than silently seeing a retailer price. Test a slow retailer, a retailer with no complete basket, and an invalid preference. Check a warm refresh too. |
 | Grocery quantities | Swap a dinner, check one item as bought, reload, and compare identical outstanding rows on the list and the QualityFood review. Check price and coverage before handoff. No order is necessary. |
 | Budget | PR #66 merged with store-pack-aware planning. Verify the deployed build, and do not present the product subtotal as the delivered amount. An incomplete or unverified cart is not a complete quote. |
 | Pantry | Check the deployment of PR #67 before repeating its code changes. Test two dinners sharing stock, removing one, and reusing the same grocery pack. For remaining parser cases, try natural input with “do roti bachi hain” and a quantity without commas. |
