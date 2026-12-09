@@ -65,7 +65,7 @@ try{
  await page.getByRole('button',{name:'Add to my plan',exact:true}).click();
  await page.getByRole('button',{name:'Preview Monday dinner',exact:true}).click();
  await page.getByRole('heading',{name:'Review plan change',exact:true}).waitFor();
- assert.match(await page.getByRole('dialog').innerText(),/QualityFood subtotal/);
+ assert.match(await page.getByRole('dialog').innerText(),/QualityFood product subtotal/);
  assert.equal((await stored()).result.plan[0].recipeId,'starting');
  await page.getByRole('button',{name:'Confirm this meal',exact:true}).click();
  await page.getByRole('heading',{name:'Meal added to your plan',exact:true}).waitFor();
