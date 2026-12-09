@@ -120,6 +120,20 @@ try {
  assert.deepEqual(swapped.pantry,fallback.pantry);
  assert.equal(merchantQuotes,beforeSwapQuotes);
  await outage.close();
+ const verified=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await verified.addInitScript(snapshot=>{if(!localStorage.getItem('mealday.android.v1'))localStorage.setItem('mealday.android.v1',JSON.stringify(snapshot));},saved);
+ await verified.route('**/api/shop-week/quote',route=>route.fulfill({status:503,json:{error:'Store quote unavailable'}}));
+ await verified.goto(origin+'/#week');
+ await verified.getByRole('button',{name:'Swap Monday dinner',exact:true}).click();
+ const choice=verified.locator('dialog .swap-option button').first();
+ await choice.waitFor();
+ const quote=verified.waitForResponse(r=>r.url().endsWith('/api/shop-week/quote')&&r.request().method()==='POST');
+ await choice.click();
+ assert.equal((await quote).status(),503);
+ await verified.getByText('Store quote unavailable',{exact:true}).waitFor();
+ assert.equal(await verified.getByRole('button',{name:'Confirm swap',exact:true}).count(),0);
+ assert.deepEqual(await verified.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1'))),saved);
+ await verified.close();
  // Genuine server-side no-basket result, not a generic preference 422.
  inStock=false;
  const noBasket=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});

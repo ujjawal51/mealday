@@ -139,15 +139,16 @@ export async function storeSwapChoices(request, payload, cart, current) {
 export function extraLines(extras) {
   return (extras||[]).filter(row=>!row.checked).map(row=>{
     const match=/^(\d+(?:\.\d+)?)\s*(\w+)$/.exec(String(row.quantity||'').trim());
-    return {...row,requiredLabel:row.quantity||'',need:match?.[1],unit:match?.[2]};
+    if(row.pantryDinner && row.ingredientId && match)return {...row,need:Number(match[1]),unit:match[2]};
+    return {...row,requiredLabel:row.quantity||'',need:match?Number(match[1]):undefined,unit:match?.[2]};
   });
 }
 
-export async function buildStoreWeek(request,profile,pantry,seed,signals,extras) {
+export async function buildStoreWeek(request,profile,pantry,seed,signals,extras,availablePantry=pantry) {
   const fields=['people','budget','minutes','diet','cuisine','cuisines','city','shop','days','mealTypes','appliances','allergies','priorities','dislikedIngredients'];
   const kitchen=Object.fromEntries(fields.map(key=>[key,profile[key]]));
   const response=await fetch('/api/shop-week/plan',{method:'POST',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({profile:kitchen,pantry,seed,signals,extras:extraLines(extras).map(({name,requiredLabel})=>({name,requiredLabel}))})})
+    body:JSON.stringify({profile:kitchen,pantry:availablePantry,seed,signals,extras:extraLines(extras).map(({name,requiredLabel,need,unit})=>requiredLabel==null?{name,need,unit}:{name,requiredLabel})})})
     .catch(()=>{throw Object.assign(Error('Store prices are unavailable.'),{storeUnavailable:true});});
   const data=await response.json().catch(()=>({}));
   if (!response.ok) throw Object.assign(Error(data.error||'QualityFood prices could not be checked. Try again.'),{storeUnavailable:response.status>=500||(response.status===422&&data.reason==='retailer_no_basket')});
@@ -158,4 +159,20 @@ export async function buildStoreWeek(request,profile,pantry,seed,signals,extras)
 // New plans start with their verified pack choices. Edits survive ordinary list navigation.
 export function clearPriorCart() {
   try { sessionStorage.removeItem(draftKey); } catch {}
+}
+
+// Price every required pack before the change can be confirmed. A bought
+// checkmark removes a line from shopping, but does not make the week cheaper.
+export async function verifyPlanEdit(result,state,fetcher=fetch){
+  const ingredients=[...result.items.filter(row=>row.packs>0),...extraLines(state.extraGroceries)];
+  const {budget,diet,allergies}=state.profile;
+  const edits=readChoices(basketSignature(ingredients,state.profile));
+  const lines=ingredients.map(({name,need,unit,requiredLabel},i)=>({name,need,unit,requiredLabel,edit:edits[i]}));
+  const response=await fetcher('/api/shop-week/quote',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({purpose:'plan-edit',lines,budget,diet,allergies}),signal:AbortSignal.timeout(45000)});
+  const data=await response.json();
+  if(!response.ok || !Number.isSafeInteger(data.quote?.subtotal) || data.quote.missing || data.quote.over)throw Error(data.error||'QualityFood could not verify the new basket.');
+  result.qualityFoodSubtotal=data.quote.subtotal/100;
+  result.swapImpact.retailSubtotal=result.qualityFoodSubtotal;
+  return result;
 }

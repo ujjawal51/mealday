@@ -1,73 +1,10 @@
 {
-  "version": "2026-11-21-macros-v2",
-  "complete": 360,
+  "version": "2026-12-08-macros-v3",
+  "complete": 388,
   "total": 402,
-  "mappedIngredients": 244,
+  "mappedIngredients": 253,
   "totalIngredients": 266,
   "unresolved": [
-    {
-      "id": "kg-32804a71fdd4",
-      "name": "Kasuri Methi (Dried Fenugreek Leaves)",
-      "unit": "g",
-      "reason": "A reliable dried-leaf record is still needed. Rejected supplier sheets with fresh-leaf-like energy or values identical to fenugreek seeds.",
-      "recipes": [
-        "kaggle-1633-complete",
-        "kaggle-1846-complete",
-        "kaggle-2689-complete",
-        "kaggle-7856-complete",
-        "kaggle-8930-complete",
-        "mealday-butter-chicken"
-      ]
-    },
-    {
-      "id": "kg-883fdd0e54ac",
-      "name": "Ginger Garlic Paste",
-      "unit": "g",
-      "reason": "Ginger/garlic ratio and a complete per-weight product label needed. Nilon’s website lists macros but does not state their reference serving weight.",
-      "recipes": [
-        "kaggle-3273",
-        "kaggle-111-complete",
-        "kaggle-1756-complete",
-        "kaggle-2897-complete",
-        "kaggle-2934-complete",
-        "kaggle-8780-complete"
-      ]
-    },
-    {
-      "id": "kg-f01638fe8489",
-      "name": "Amchur (Dry Mango Powder)",
-      "unit": "g",
-      "reason": "Verified dried mango-powder record needed.",
-      "recipes": [
-        "kaggle-2209-complete",
-        "kaggle-2592-complete",
-        "kaggle-2689-complete",
-        "kaggle-5192-complete",
-        "kaggle-7562-complete"
-      ]
-    },
-    {
-      "id": "emiratiDibs",
-      "name": "Pure date syrup (dibs)",
-      "unit": "g",
-      "reason": "Pure date-syrup product label needed.",
-      "recipes": [
-        "emirati-muhammar-fish",
-        "target-em-pumpkin-khanfaroush",
-        "target-em-date-aubergine"
-      ]
-    },
-    {
-      "id": "target-blackeye",
-      "name": "Canned black-eyed beans (drained weight)",
-      "unit": "g",
-      "reason": "Verified drained canned black-eyed bean record needed.",
-      "recipes": [
-        "target-em-cabbage-rolls",
-        "target-em-corn-orange-salad",
-        "target-ar-lubia-blackeye"
-      ]
-    },
     {
       "id": "full-beef-sausage",
       "name": "Halal-labelled raw beef sausages",
@@ -79,16 +16,6 @@
       ]
     },
     {
-      "id": "kg-46218774822f",
-      "name": "tamarind paste",
-      "unit": "g",
-      "reason": "Tamarind paste concentration not specified.",
-      "recipes": [
-        "kaggle-2404-complete",
-        "target-desi-prawn-patia"
-      ]
-    },
-    {
       "id": "target-ar-plainbase",
       "name": "Egg- and dairy-free ready-baked plain flatbread base",
       "unit": "g",
@@ -96,26 +23,6 @@
       "recipes": [
         "target-ar-zaatar-chickpea-manakish",
         "target-ar-sfiha-flatbread"
-      ]
-    },
-    {
-      "id": "target-ar-pomegranate",
-      "name": "Pure pomegranate molasses",
-      "unit": "ml",
-      "reason": "A pure pomegranate-molasses label with all four macros AND the mass of a measured ml serving is needed; no assumed syrup density.",
-      "recipes": [
-        "target-ar-muhammara-bean",
-        "target-ar-sfiha-flatbread"
-      ]
-    },
-    {
-      "id": "target-ar-sumac",
-      "name": "Ground sumac",
-      "unit": "g",
-      "reason": "Verified sumac record needed.",
-      "recipes": [
-        "target-ar-spinach-bean-fatayer",
-        "target-ar-musakhan-rolls"
       ]
     },
     {
@@ -134,15 +41,6 @@
       "reason": "Verified jameed product label needed.",
       "recipes": [
         "mealday-lamb-mansaf"
-      ]
-    },
-    {
-      "id": "full-qishta",
-      "name": "Plain qishta cream",
-      "unit": "g",
-      "reason": "Qishta product label needed.",
-      "recipes": [
-        "mealday-qishta-honey-toast"
       ]
     },
     {
@@ -1115,15 +1013,21 @@
     {
       "id": "emirati-muhammar-fish",
       "name": "Muhammar rice with pan-cooked fish + Cucumber side",
-      "missing": [
-        "Pure date syrup (dibs)"
-      ],
-      "missingIds": [
-        "emiratiDibs"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 532.9869237539035,
+        "protein": 36.03954000000001,
+        "carbs": 71.02252,
+        "fat": 10.410769451799045
+      },
+      "referenceAssumptions": [
+        {
+          "id": "emiratiDibs",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "emirati-fish-salona",
@@ -1357,15 +1261,21 @@
     {
       "id": "kaggle-3273",
       "name": "Andhra Style Sarva Pindi/Gine Pindi Recipe (Rice Flour and Chana Dal Flatbread Recipe)",
-      "missing": [
-        "Ginger Garlic Paste"
-      ],
-      "missingIds": [
-        "kg-883fdd0e54ac"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 208.17517208413005,
+        "protein": 4.538657500000001,
+        "carbs": 42.82765500000001,
+        "fat": 2.17862
+      },
+      "referenceAssumptions": [
+        {
+          "id": "kg-883fdd0e54ac",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "kaggle-3334",
@@ -1520,17 +1430,22 @@
     {
       "id": "kaggle-111-complete",
       "name": "North Indian Style Mushroom Matar Masala + Red Lentil Dal + Roti + Cucumber",
-      "missing": [
-        "Ginger Garlic Paste"
-      ],
-      "missingIds": [
-        "kg-883fdd0e54ac"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 708.5643503454432,
+        "protein": 30.348699999999997,
+        "carbs": 108.65764999999999,
+        "fat": 19.719375152199447
+      },
       "referenceAssumptions": [
         {
           "id": "kg-dca6261b9e0c",
+          "type": "product-reference"
+        },
+        {
+          "id": "kg-883fdd0e54ac",
           "type": "product-reference"
         },
         {
@@ -1715,15 +1630,20 @@
     {
       "id": "kaggle-1633-complete",
       "name": "Red Lentil Curry Without Coconut + Roti + Cucumber",
-      "missing": [
-        "Kasuri Methi (Dried Fenugreek Leaves)"
-      ],
-      "missingIds": [
-        "kg-32804a71fdd4"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 446.1108291987216,
+        "protein": 17.18462,
+        "carbs": 70.8547,
+        "fat": 11.632824252470387
+      },
       "referenceAssumptions": [
+        {
+          "id": "kg-32804a71fdd4",
+          "type": "product-reference"
+        },
         {
           "id": "kg-f9f4b33e519d",
           "type": "product-reference"
@@ -1733,17 +1653,22 @@
     {
       "id": "kaggle-1756-complete",
       "name": "Spicy Haryana Style Egg Curry + Roti + Cucumber",
-      "missing": [
-        "Ginger Garlic Paste"
-      ],
-      "missingIds": [
-        "kg-883fdd0e54ac"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 553.40875,
+        "protein": 26.54655,
+        "carbs": 56.049875,
+        "fat": 25.5079375
+      },
       "referenceAssumptions": [
         {
           "id": "kg-5a86174cdbcd",
+          "type": "product-reference"
+        },
+        {
+          "id": "kg-883fdd0e54ac",
           "type": "product-reference"
         },
         {
@@ -1755,30 +1680,41 @@
     {
       "id": "kaggle-1846-complete",
       "name": "Kadai Egg Masala + Roti + Cucumber",
-      "missing": [
-        "Kasuri Methi (Dried Fenugreek Leaves)"
-      ],
-      "missingIds": [
-        "kg-32804a71fdd4"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 419.42489383513606,
+        "protein": 15.326875,
+        "carbs": 52.237475,
+        "fat": 17.427078543725322
+      },
+      "referenceAssumptions": [
+        {
+          "id": "kg-32804a71fdd4",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "kaggle-2209-complete",
       "name": "Mooli Bhurji + Red Lentil Dal + Roti + Cucumber",
-      "missing": [
-        "Amchur (Dry Mango Powder)"
-      ],
-      "missingIds": [
-        "kg-f01638fe8489"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 637.0851705135187,
+        "protein": 25.382556249999997,
+        "carbs": 90.14261875,
+        "fat": 21.58376908213583
+      },
       "referenceAssumptions": [
         {
           "id": "kg-dca6261b9e0c",
+          "type": "product-reference"
+        },
+        {
+          "id": "kg-f01638fe8489",
           "type": "product-reference"
         }
       ]
@@ -1805,18 +1741,23 @@
     {
       "id": "kaggle-2404-complete",
       "name": "Radish & Radish-Leaf Sabzi + Red Lentil Dal + Roti + Cucumber",
-      "missing": [
-        "tamarind paste"
-      ],
-      "missingIds": [
-        "kg-46218774822f"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 594.0366416638082,
+        "protein": 24.1503002,
+        "carbs": 89.17454330000001,
+        "fat": 17.448854867123202
+      },
       "referenceAssumptions": [
         {
           "id": "kg-28954b38e3ba",
           "type": "generic-assumption"
+        },
+        {
+          "id": "kg-46218774822f",
+          "type": "product-reference"
         }
       ]
     },
@@ -1842,15 +1783,21 @@
     {
       "id": "kaggle-2592-complete",
       "name": "Oats, Peas & Tofu Stuffed Paratha + Red Lentil Dal + Cucumber",
-      "missing": [
-        "Amchur (Dry Mango Powder)"
-      ],
-      "missingIds": [
-        "kg-f01638fe8489"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 527.8949400189113,
+        "protein": 26.34015,
+        "carbs": 86.02049999999998,
+        "fat": 11.772496608474126
+      },
+      "referenceAssumptions": [
+        {
+          "id": "kg-f01638fe8489",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "kaggle-2628-complete",
@@ -1874,17 +1821,24 @@
     {
       "id": "kaggle-2689-complete",
       "name": "Dubki Wale Aloo Recipe - Potatoes In A Spicy North Indian Gravy + Red Lentil Dal + Roti + Cucumber",
-      "missing": [
-        "Amchur (Dry Mango Powder)",
-        "Kasuri Methi (Dried Fenugreek Leaves)"
-      ],
-      "missingIds": [
-        "kg-f01638fe8489",
-        "kg-32804a71fdd4"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 678.4153491981156,
+        "protein": 26.90648216,
+        "carbs": 115.16642053,
+        "fat": 14.471709194748803
+      },
       "referenceAssumptions": [
+        {
+          "id": "kg-f01638fe8489",
+          "type": "product-reference"
+        },
+        {
+          "id": "kg-32804a71fdd4",
+          "type": "product-reference"
+        },
         {
           "id": "kg-dca6261b9e0c",
           "type": "product-reference"
@@ -1927,15 +1881,20 @@
     {
       "id": "kaggle-2897-complete",
       "name": "Semiya Biryani + Red Lentil Dal + Cucumber",
-      "missing": [
-        "Ginger Garlic Paste"
-      ],
-      "missingIds": [
-        "kg-883fdd0e54ac"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 591.6249400189113,
+        "protein": 26.45883,
+        "carbs": 103.42804999999997,
+        "fat": 9.349671608474125
+      },
       "referenceAssumptions": [
+        {
+          "id": "kg-883fdd0e54ac",
+          "type": "product-reference"
+        },
         {
           "id": "kg-f9f4b33e519d",
           "type": "product-reference"
@@ -1945,15 +1904,21 @@
     {
       "id": "kaggle-2934-complete",
       "name": "Kerala Style Tomato Fry + Red Lentil Dal + Roti + Cucumber",
-      "missing": [
-        "Ginger Garlic Paste"
-      ],
-      "missingIds": [
-        "kg-883fdd0e54ac"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 628.0108482407086,
+        "protein": 25.6442875,
+        "carbs": 97.2778,
+        "fat": 17.389184108474126
+      },
+      "referenceAssumptions": [
+        {
+          "id": "kg-883fdd0e54ac",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "kaggle-3050-complete",
@@ -2174,15 +2139,21 @@
     {
       "id": "kaggle-5192-complete",
       "name": "Sesame Peanut Potato Mix + Red Lentil Dal + Roti + Cucumber",
-      "missing": [
-        "Amchur (Dry Mango Powder)"
-      ],
-      "missingIds": [
-        "kg-f01638fe8489"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 717.8967564625059,
+        "protein": 27.892725000000002,
+        "carbs": 109.6364,
+        "fat": 21.18114660847413
+      },
+      "referenceAssumptions": [
+        {
+          "id": "kg-f01638fe8489",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "kaggle-5297-complete",
@@ -2336,17 +2307,22 @@
     {
       "id": "kaggle-7562-complete",
       "name": "Spicy & Masaledar Aloo Gobi & Beans Tawa Sabzi + Red Lentil Dal + Roti + Cucumber",
-      "missing": [
-        "Amchur (Dry Mango Powder)"
-      ],
-      "missingIds": [
-        "kg-f01638fe8489"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 684.4249400189112,
+        "protein": 28.457649999999997,
+        "carbs": 110.93461249999999,
+        "fat": 17.19651535847413
+      },
       "referenceAssumptions": [
         {
           "id": "kg-f9f4b33e519d",
+          "type": "product-reference"
+        },
+        {
+          "id": "kg-f01638fe8489",
           "type": "product-reference"
         }
       ]
@@ -2354,14 +2330,15 @@
     {
       "id": "kaggle-7856-complete",
       "name": "Kasuri Methi Paneer Sabzi + Roti + Cucumber",
-      "missing": [
-        "Kasuri Methi (Dried Fenugreek Leaves)"
-      ],
-      "missingIds": [
-        "kg-32804a71fdd4"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 444.4271863781571,
+        "protein": 16.20095,
+        "carbs": 56.631249999999994,
+        "fat": 18.64235354372532
+      },
       "referenceAssumptions": [
         {
           "id": "kg-5a86174cdbcd",
@@ -2369,6 +2346,10 @@
         },
         {
           "id": "kg-f9f4b33e519d",
+          "type": "product-reference"
+        },
+        {
+          "id": "kg-32804a71fdd4",
           "type": "product-reference"
         }
       ]
@@ -2450,30 +2431,41 @@
     {
       "id": "kaggle-8780-complete",
       "name": "Mooli Jowar Ki Roti Recipe - Mullangi Kambu Chapathi + Red Lentil Dal + Cucumber",
-      "missing": [
-        "Ginger Garlic Paste"
-      ],
-      "missingIds": [
-        "kg-883fdd0e54ac"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 466.4724400189113,
+        "protein": 20.0535,
+        "carbs": 79.49725,
+        "fat": 9.529121608474126
+      },
+      "referenceAssumptions": [
+        {
+          "id": "kg-883fdd0e54ac",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "kaggle-8930-complete",
       "name": "Cauliflower And Red Bell Pepper Stir Fry + Red Lentil Dal + Roti + Cucumber",
-      "missing": [
-        "Kasuri Methi (Dried Fenugreek Leaves)"
-      ],
-      "missingIds": [
-        "kg-32804a71fdd4"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 580.3165485275156,
+        "protein": 24.084299999999995,
+        "carbs": 88.497875,
+        "fat": 16.390184108474127
+      },
       "referenceAssumptions": [
         {
           "id": "kg-f9f4b33e519d",
+          "type": "product-reference"
+        },
+        {
+          "id": "kg-32804a71fdd4",
           "type": "product-reference"
         }
       ]
@@ -3617,15 +3609,21 @@
     {
       "id": "mealday-qishta-honey-toast",
       "name": "Qishta Honey & Almond Toast",
-      "missing": [
-        "Plain qishta cream"
-      ],
-      "missingIds": [
-        "full-qishta"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 367.0799999999999,
+        "protein": 11.286000000000001,
+        "carbs": 39.72800000000001,
+        "fat": 18.73
+      },
+      "referenceAssumptions": [
+        {
+          "id": "full-qishta",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "mealday-whole-wheat-pancakes",
@@ -3710,17 +3708,22 @@
     {
       "id": "mealday-butter-chicken",
       "name": "Butter Chicken Rice",
-      "missing": [
-        "Kasuri Methi (Dried Fenugreek Leaves)"
-      ],
-      "missingIds": [
-        "kg-32804a71fdd4"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 650.1222472071815,
+        "protein": 47.377371303980915,
+        "carbs": 65.30319492316558,
+        "fat": 21.477258752039013
+      },
       "referenceAssumptions": [
         {
           "id": "garam",
+          "type": "product-reference"
+        },
+        {
+          "id": "kg-32804a71fdd4",
           "type": "product-reference"
         }
       ]
@@ -5635,17 +5638,22 @@
     {
       "id": "target-em-pumpkin-khanfaroush",
       "name": "Baked Pumpkin Khanfaroush-Inspired Cakes",
-      "missing": [
-        "Pure date syrup (dibs)"
-      ],
-      "missingIds": [
-        "emiratiDibs"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 402.0376546923795,
+        "protein": 10.912700000000001,
+        "carbs": 70.991,
+        "fat": 8.322693064748803
+      },
       "referenceAssumptions": [
         {
           "id": "target-oatmilk",
+          "type": "product-reference"
+        },
+        {
+          "id": "emiratiDibs",
           "type": "product-reference"
         }
       ]
@@ -5831,15 +5839,20 @@
     {
       "id": "target-em-cabbage-rolls",
       "name": "Black-Eyed Bean & Rice Cabbage Rolls",
-      "missing": [
-        "Canned black-eyed beans (drained weight)"
-      ],
-      "missingIds": [
-        "target-blackeye"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 437.32545931506587,
+        "protein": 15.773797263157892,
+        "carbs": 84.16464842105262,
+        "fat": 7.3798203092775125
+      },
       "referenceAssumptions": [
+        {
+          "id": "target-blackeye",
+          "type": "product-reference"
+        },
         {
           "id": "loomi",
           "type": "product-reference"
@@ -5895,15 +5908,20 @@
     {
       "id": "target-em-corn-orange-salad",
       "name": "Charred Corn & Black-Eyed Bean Orange Salad + Regag bread",
-      "missing": [
-        "Canned black-eyed beans (drained weight)"
-      ],
-      "missingIds": [
-        "target-blackeye"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 471.97865469237945,
+        "protein": 17.7746,
+        "carbs": 91.96339999999998,
+        "fat": 8.348993064748806
+      },
       "referenceAssumptions": [
+        {
+          "id": "target-blackeye",
+          "type": "product-reference"
+        },
         {
           "id": "regag",
           "type": "recipe-reference"
@@ -5917,15 +5935,20 @@
     {
       "id": "target-em-date-aubergine",
       "name": "Date-Glazed Aubergine with White Bean Rice",
-      "missing": [
-        "Pure date syrup (dibs)"
-      ],
-      "missingIds": [
-        "emiratiDibs"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 567.1494593150659,
+        "protein": 17.865797263157898,
+        "carbs": 97.62864842105262,
+        "fat": 13.236620309277512
+      },
       "referenceAssumptions": [
+        {
+          "id": "emiratiDibs",
+          "type": "product-reference"
+        },
         {
           "id": "bzar",
           "type": "recipe-reference"
@@ -6399,15 +6422,21 @@
     {
       "id": "target-ar-muhammara-bean",
       "name": "Muhammara and White-Bean Pita Plate",
-      "missing": [
-        "Pure pomegranate molasses"
-      ],
-      "missingIds": [
-        "target-ar-pomegranate"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 554.6986546923795,
+        "protein": 19.593799999999998,
+        "carbs": 79.82466666666667,
+        "fat": 19.100393064748808
+      },
+      "referenceAssumptions": [
+        {
+          "id": "target-ar-pomegranate",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "target-ar-hindbeh-bean-wrap",
@@ -6426,15 +6455,21 @@
     {
       "id": "target-ar-spinach-bean-fatayer",
       "name": "Spinach and White-Bean Filo Fatayer",
-      "missing": [
-        "Ground sumac"
-      ],
-      "missingIds": [
-        "target-ar-sumac"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 392.2471165693312,
+        "protein": 14.836599999999999,
+        "carbs": 60.9434,
+        "fat": 10.894890290648325
+      },
+      "referenceAssumptions": [
+        {
+          "id": "target-ar-sumac",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "target-ar-zaatar-chickpea-manakish",
@@ -6518,15 +6553,21 @@
     {
       "id": "target-ar-lubia-blackeye",
       "name": "Black-Eyed Bean Tomato Rice",
-      "missing": [
-        "Canned black-eyed beans (drained weight)"
-      ],
-      "missingIds": [
-        "target-blackeye"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 518.2851165693311,
+        "protein": 18.676000000000002,
+        "carbs": 97.49239999999999,
+        "fat": 8.893050290648327
+      },
+      "referenceAssumptions": [
+        {
+          "id": "target-blackeye",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "target-ar-vegan-harira",
@@ -6546,29 +6587,38 @@
       "id": "target-ar-sfiha-flatbread",
       "name": "Open Beef Sfiha Flatbread",
       "missing": [
-        "Egg- and dairy-free ready-baked plain flatbread base",
-        "Pure pomegranate molasses"
+        "Egg- and dairy-free ready-baked plain flatbread base"
       ],
       "missingIds": [
-        "target-ar-plainbase",
-        "target-ar-pomegranate"
+        "target-ar-plainbase"
       ],
       "complete": false,
       "totals": null,
-      "referenceAssumptions": []
+      "referenceAssumptions": [
+        {
+          "id": "target-ar-pomegranate",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "target-ar-musakhan-rolls",
       "name": "Sumac Chicken Musakhan Rolls",
-      "missing": [
-        "Ground sumac"
-      ],
-      "missingIds": [
-        "target-ar-sumac"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 559.1288475078072,
+        "protein": 50.00419999999999,
+        "carbs": 39.690000000000005,
+        "fat": 21.860608903598084
+      },
+      "referenceAssumptions": [
+        {
+          "id": "target-ar-sumac",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "target-ar-sujuk-eggs",
@@ -6862,15 +6912,21 @@
     {
       "id": "target-desi-prawn-patia",
       "name": "Prawn Patia with Roti + Cucumber side",
-      "missing": [
-        "tamarind paste"
-      ],
-      "missingIds": [
-        "kg-46218774822f"
-      ],
-      "complete": false,
-      "totals": null,
-      "referenceAssumptions": []
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 534.1723856308553,
+        "protein": 40.06572,
+        "carbs": 62.631600000000006,
+        "fat": 15.036871677698564
+      },
+      "referenceAssumptions": [
+        {
+          "id": "kg-46218774822f",
+          "type": "product-reference"
+        }
+      ]
     },
     {
       "id": "target-em-mushroom-harees",

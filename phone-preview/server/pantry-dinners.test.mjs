@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import {catalogueDocuments} from './recipe-catalogue.mjs';
 import {liveCatalogue} from './live-catalogue.mjs';
 import {findPantryDinners} from './pantry-dinners.mjs';
-import {missingGroceries,updateDinnerGroceries} from '../dist/pantry-dinners.js';
+import {dinnerBasket,reviseDinners,removeDinner,recountStock} from '../dist/pantry-allocation.js';
+
+function missingGroceries(items,amounts){
+  const state={pantry:{}};
+  const ledger=reviseDinners(state,{id:'dinner',items},amounts);
+  return dinnerBasket(state,state.pantry,ledger).extras.map(row=>({...row,id:row.ingredientId}));
+}
 
 const catalogue=await liveCatalogue({publishedRecipes:async()=>catalogueDocuments()});
 const profile={people:2,diet:'Vegetarian',allergies:[],appliances:['Hob'],minutes:30,cuisines:['UAE mix'],dislikedIngredients:[]};
@@ -38,12 +44,24 @@ test('saved stock, explicit quantities and exclusions respect aliases and prefer
   assert.deepEqual(find('xyzzy').results,[]);
   assert.throws(()=>find('paneer',{profile:{...profile,people:-1}}));
 });
-test('adding the same dinner twice keeps other groceries and bought marks',()=>{
-  const other={id:'custom',name:'Coffee',checked:true};
-  const missing=[{id:'quality-roti',name:'Ready-to-eat roti',need:2,unit:'pieces'}];
-  const first=updateDinnerGroceries([other],'dinner-one',missing);
-  first[1].checked=true;
-  assert.deepEqual(updateDinnerGroceries(first,'dinner-one',missing),first);
-  assert.equal(updateDinnerGroceries(first,'dinner-one',[{...missing[0],need:3}])[1].checked,false);
-  assert.deepEqual(updateDinnerGroceries(first,'dinner-one',[]),[other]);
+test('two dinners share confirmed stock and only persistent shortages go shopping',()=>{
+  const coffee={id:'custom',name:'Coffee',checked:true};
+  let state={pantry:{},extraGroceries:[coffee]};
+  const meal=id=>({id,name:id,items:[{id:'roti',name:'Roti',unit:'pieces',required:2,home:2,reported:true,sources:[['roti',1],['pairs',2]]}]});
+  function commit(ledger){
+    const result=dinnerBasket(state,state.pantry,ledger);
+    state=JSON.parse(JSON.stringify({...state,pantryDinners:ledger,extraGroceries:result.extras}));
+    return result;
+  }
+  const add=id=>commit(reviseDinners(state,meal(id),new Map()));
+  assert.deepEqual(add('first').extras,[coffee]);
+  assert.equal(add('second').extras[1].need,2);
+  state.extraGroceries[1].checked=true;
+  assert.equal(add('second').extras[1].checked,true);
+  assert.deepEqual(commit(removeDinner(state.pantryDinners,'first')).extras,[coffee]);
+  state.pantry={pairs:2};
+  assert.deepEqual(commit(recountStock(state.pantryDinners,'pairs',state.pantry)).pantry,{roti:2});
+  state.pantry={};
+  assert.equal(commit(recountStock(state.pantryDinners,'pairs',state.pantry)).extras[1].need,2);
+  assert.deepEqual(commit(removeDinner(state.pantryDinners,'second')).extras,[coffee]);
 });
