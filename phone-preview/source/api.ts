@@ -207,7 +207,8 @@ export async function api(request:Request,url:URL) {
       const oldRecipe=catalog.get(plan[body.index].recipeId)!;
       const keepFreeFrom=storeSwap && oldRecipe.items.some(([id])=>/egg- and dairy-free/i.test(stock[id].name));
       const swapProfile=keepFreeFrom?{...p,allergies:[...new Set([...p.allergies,'Egg','Milk'])]}:p;
-      const choices=mealSwapChoices(plan,body.index,swapProfile,kitchen).filter(x=>catalog.has(x.recipe.id)&&x.allowed);
+      const priceSource=body.priceSource==='retailer'?'retailer':'catalogue';
+      const choices=mealSwapChoices(plan,body.index,swapProfile,kitchen,[],priceSource).filter(x=>catalog.has(x.recipe.id)&&x.allowed);
       if(storeSwap){
         const blocked=selected(body.unavailable,Object.keys(pantryCatalog),'unavailable ingredients',false);
         const unavailable=new Set(blocked);

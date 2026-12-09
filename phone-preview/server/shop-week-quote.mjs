@@ -1,5 +1,5 @@
 import {ingredientAlias} from './qualityfood.mjs';
-import {autoPick, basket, maySelectProduct, measure, packAmount, searchTerm} from '../dist/shop-week-model.js';
+import {autoPick, basket, maySelectProduct, measure, packAmount, searchTerm, suggestedPacks} from '../dist/shop-week-model.js';
 
 function invalid() {
   throw Object.assign(Error('Invalid shopping list.'), {status:400});
@@ -83,7 +83,19 @@ export async function quoteWeek(input, lookup) {
     }
   }
   await Promise.all(Array.from({length:Math.min(4,queries.length)},worker));
-  return finishQuote(lines,rows,products,{diet,allergies},budget);
+  const result=finishQuote(lines,rows,products,{diet,allergies},budget);
+  if (input.purpose==='plan-edit') {
+    if(rows.some(r=>r.status==='error')) throw Object.assign(Error('QualityFood prices could not be checked. Try again.'),{status:503});
+    if(result.quote.missing) throw Object.assign(Error('This meal change leaves groceries unavailable at QualityFood.'),{status:422});
+    const short=rows.some(row=>{
+      if (!row.indices.some(i=>lines[i].edit)) return false;
+      const required=suggestedPacks(row,row.option);
+      return required===null || row.count<required;
+    });
+    if(short) throw Object.assign(Error('The selected packs do not cover the new meal quantities.'),{status:422});
+    if(result.quote.over) throw Object.assign(Error('This meal change exceeds your weekly budget at QualityFood.'),{status:422});
+  }
+  return result;
 }
 
 // Score search candidates and build checkout links with exactly the same pack selection.

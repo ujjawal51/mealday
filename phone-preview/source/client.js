@@ -8,7 +8,7 @@ import {carryoverRows,confirmLeftovers} from './meal-carryover.js';
 import {mountGoogleSignIn} from './google-signin.js';
 import {createOnboardingMotion} from './onboarding-motion.js';
 import {savingsComparison} from './savings.js';
-import {weeklyCalendar,kitchenBackup} from './settings-tools.js';
+const settingsToolsUrl='/settings-tools.js';
 import {createPreviewSlideshow} from './preview-slideshow.js';
 import {createCloudBackup} from './cloud-backup.js';
 import {createCookingTimer,timerText} from './cooking-timer.js';
@@ -110,7 +110,14 @@ function rememberPlan(result){
   return [...(state.planHistory||[]),{at:new Date().toISOString(),ids:result.meals.map(r=>r.id)}].slice(-8);
 }
 let lastCatalogueMode='live';
-async function request(path,body,offline=false) {
+const allocationUrl='/pantry-allocation.js';
+async function allocated(raw,ledger=state.pantryDinners){
+  if(!ledger)return {pantry:raw,extras:state.extraGroceries};
+  return (await import(allocationUrl)).dinnerBasket(state,raw,ledger);
+}
+async function request(path,body,offline=false,ledger=state.pantryDinners) {
+  if(body?.pantry && ledger)body={...body,pantry:(await allocated(body.pantry,ledger)).pantry};
+  if(body&&['/api/swaps','/api/store-swaps','/api/swap'].includes(path))body={...body,priceSource:'retailer'};
   if(body&&['/api/plan','/api/swaps','/api/swap'].includes(path))body={...body,signals:recommendationSignals()};
   const url=new URL(path,location.origin);
   const init=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
@@ -123,6 +130,8 @@ async function request(path,body,offline=false) {
   }
   const data=await res.json();
   if(!res.ok)throw Error(data.error||'Mealday could not finish this action. Please try again.');
+  if(path==='/api/swap'){await loadStorePricing();await storePricing.verifyPlanEdit(data,state);}
+
   return data;
 }
 function button(label,action,style='ghost',symbol='',extra=''){
@@ -302,7 +311,7 @@ function reviewLeftovers(){
 }
 function showSwapImpact(impact){
   const changed=swapChangeRows(impact);
-  openDialog('Swap updated','Estimated change for the whole grocery list.',
+  openDialog('Swap updated','',
    '<div class="carryover-card">'+swapEstimate(impact)+changed+'</div>'+button('View updated grocery list','placement-groceries','green wide','shopping')+button('Undo swap','undo-swap','ghost wide'));
 }
 function swapChangeRows(impact){
@@ -310,6 +319,7 @@ function swapChangeRows(impact){
   return changed?'<h3>Pack and leftover changes</h3><ul class="swap-impact-list">'+changed+'</ul>':'<p>The planned grocery packs and ingredient amounts stay the same.</p>';
 }
 function swapEstimate(impact){
+ if(Number.isFinite(impact.retailSubtotal))return '<strong>QualityFood subtotal · AED '+priceMoney(impact.retailSubtotal)+'</strong>';
  return '<strong>'+esc(swapCostText(impact.savedCents))+'</strong><p>Estimated weekly groceries: AED '+priceMoney(impact.beforeCents/100)+' → AED '+priceMoney(impact.afterCents/100)+'. Based on catalogue packs. Delivery and amounts already paid are excluded.</p>';
 }
 function boughtSwapNote(previous,result){
@@ -345,7 +355,8 @@ async function generate(profile=state.profile,rollover=null){
     const onboarding=['quick-start','setup','account'].includes(view);
     if(onboarding)await new Promise(resolve=>setTimeout(resolve,40));
     await loadStorePricing();
-    const result=await storePricing.buildStoreWeek(request,profile,rollover?.pantry??state.pantry,seed,recommendationSignals(),state.extraGroceries);
+    const raw=rollover?.pantry??state.pantry, allocation=await allocated(raw);
+    const result=await storePricing.buildStoreWeek(request,profile,raw,seed,recommendationSignals(),allocation.extras,allocation.pantry);
     if(attempt!==requestId||state!==previous)return;
     if(rollover&&state.result!==rollover.plan)throw Error('Your plan changed. Reopen the pantry update to try again.');
     if(onboarding&&['setup','account'].includes(view)){
@@ -355,7 +366,7 @@ async function generate(profile=state.profile,rollover=null){
     if(attempt!==requestId||state!==previous)return;
     storePricing.clearPriorCart();activeStoreBasket?.dispose();activeStoreBasket=null;
     swapUndo=null;
-    state={...state,planLocked:false,...(rollover?{pantry:rollover.pantry,carryoverCandidates:[]}:{}),profile,result,seed,checked:[],suggestionsReset:false,planHistory:rememberPlan(result)};
+    state={...state,extraGroceries:allocation.extras,planLocked:false,...(rollover?{pantry:rollover.pantry,carryoverCandidates:[]}:{}),profile,result,seed,checked:[],suggestionsReset:false,planHistory:rememberPlan(result)};
     day=profile.days[0];persist();
     if(onboarding)clearPendingSetup();
     if(dialog.open)dialog.close();
@@ -672,10 +683,12 @@ async function changePantry(id,amount){
   busy=true;
   try{
     const previous=state;
-    const result=previous.result?await request('/api/quote',{profile:previous.profile,pantry:next,plan:previous.result.plan}):null;
+    const ledger=previous.pantryDinners && (await import(allocationUrl)).recountStock(previous.pantryDinners,id,next);
+    const allocation=await allocated(next,ledger);
+    const result=previous.result?await request('/api/quote',{profile:previous.profile,pantry:next,plan:previous.result.plan},false,ledger):null;
     if(state!==previous)throw Error('Your kitchen changed. Open the ingredient and try again.');
     if(result)confirmRecipeVersions(previous.result,result);
-    state={...state,checked:result?keepChecked(state.result,result,state.checked):[],pantry:next,pantryMarked:marks,result};
+    state={...state,pantryDinners:ledger,extraGroceries:allocation.extras,checked:result?keepChecked(state.result,result,state.checked):[],pantry:next,pantryMarked:marks,result};
     persist();notify(amount?'Pantry saved.':'Ingredient removed.');return true;
   }catch(err){notify(err.message);return false;}
   finally{busy=false;kitchenRenderFocus(id);}
@@ -1017,17 +1030,17 @@ document.addEventListener('click',async event=>{
   if(action==='pantry-dinners'){
     const moduleUrl='/pantry-dinners.js';
     try{
-      const {openPantryDinners,updateDinnerGroceries}=await import(moduleUrl);
+      const {openKitchenDinners}=await import(moduleUrl);
       if(view!=='pantry'||dialog.open)return;
-      openPantryDinners({dialog,openDialog,esc,context:()=>{
-        const p=state.profile;
-        return {pantry:state.pantry,marked:markedPantry(),profile:{people:p.people,diet:p.diet,allergies:p.allergies||[],minutes:p.minutes,
-          appliances:p.appliances||[],cuisines:p.cuisines?.length?p.cuisines:[p.cuisine||'UAE mix'],dislikedIngredients:dislikedPantry()}};
-      },add:(recipeId,missing)=>{
-        state.extraGroceries=updateDinnerGroceries(state.extraGroceries||[],recipeId,missing);
+      openKitchenDinners({dialog,openDialog,esc,state:()=>state,marked:markedPantry,disliked:dislikedPantry,save:async(previous,ledger,showList)=>{
+        const {extras}=await allocated(previous.pantry,ledger);
+        const result=previous.result?await request('/api/quote',{profile:previous.profile,pantry:previous.pantry,plan:previous.result.plan},false,ledger):null;
+        if(state!==previous||!dialog.open||view!=='pantry')return;
+        if(result)confirmRecipeVersions(previous.result,result);
+        state={...previous,pantryDinners:ledger,extraGroceries:extras,result,checked:result?keepChecked(previous.result,result,previous.checked):previous.checked};
         persist();dialog.close();
-        if(missing.length){shoppingFilter='all';setView('shopping');notify('Shopping list updated.');}
-        else notify('You have everything for this dinner.');
+        if(showList){shoppingFilter='all';setView('shopping');notify('Shopping list updated.');}
+        else notify('Dinner saved.');
       }});
     }catch{notify('Dinner search could not open. Try again.');}
     return;
@@ -1250,7 +1263,7 @@ document.addEventListener('submit',async event=>{
   }
   if(form.id==='reminder-form'){
     event.preventDefault();const data=new FormData(form),day=Number(data.get('day')),time=String(data.get('time'));
-    try{const calendar=weeklyCalendar((day+1)%7,time);downloadFile('mealday-weekly-reminder.ics',calendar,'text/calendar;charset=utf-8');state.reminder={day,time};persist();dialog.close();render();notify('Calendar file downloaded. Open it in your calendar to enable reminders.');}catch(e){notify(e.message);}return;
+    try{const {weeklyCalendar}=await import(settingsToolsUrl);const calendar=weeklyCalendar((day+1)%7,time);downloadFile('mealday-weekly-reminder.ics',calendar,'text/calendar;charset=utf-8');state.reminder={day,time};persist();dialog.close();render();notify('Calendar file downloaded. Open it in your calendar to enable reminders.');}catch(e){notify(e.message);}return;
   }
   if(form.id==='extra-grocery-form'){event.preventDefault();if(view!=='add-grocery'||!form.isConnected)return;const data=new FormData(form),name=String(data.get('item')||'').trim().slice(0,80),quantity=String(data.get('quantity')||'').trim().slice(0,80);if(!name)return;state.extraGroceries=[...(state.extraGroceries||[]),{id:crypto.randomUUID(),name,quantity,checked:false}];shoppingFilter='all';persist();setView('shopping');return;}
   if(form.id==='name-form'){
@@ -1825,7 +1838,7 @@ async function submitFeedback(form){
 function downloadFile(name,content,type){
  const url=URL.createObjectURL(new Blob([content],{type})),link=document.createElement('a');link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-function downloadKitchen(){downloadFile('mealday-kitchen-backup.json',kitchenBackup(state,cookingHistory),'application/json');notify('Kitchen backup downloaded. Keep the file somewhere safe.');}
+async function downloadKitchen(){try{const {kitchenBackup}=await import(settingsToolsUrl);downloadFile('mealday-kitchen-backup.json',kitchenBackup(state,cookingHistory),'application/json');notify('Kitchen backup downloaded. Keep the file somewhere safe.');}catch{notify('Could not download your backup. Try again.');}}
 function openReminder(){
  const reminder=state.reminder||{day:6,time:'10:00'};
  openDialog('Weekly plan reminder','Choose a time in your local calendar.',

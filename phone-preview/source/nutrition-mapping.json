@@ -6,7 +6,7 @@
     "retrieved": "2026-11-21",
     "basis": "Calculated per-serving estimates from raw/cooked ingredient references, named product labels and explicitly disclosed reference recipes. All oil and whole dried lime are counted; cooking losses and retention are not modelled. Brand and piece-size assumptions are shown for each ingredient.",
     "sha256": "0fe8ae486a2c8eb42cb96413f058deb51863a46c8fb8eeb4b1fb45006dd338ef",
-    "version": "2026-11-21-macros-v2",
+    "version": "2026-12-08-macros-v3",
     "legacyUSDA": {
       "name": "USDA FoodData Central SR Legacy (April 2018)",
       "url": "https://fdc.nal.usda.gov/download-datasets/",
@@ -399,8 +399,12 @@
       "note": ""
     },
     "emiratiDibs": {
-      "status": "unavailable",
-      "reason": "Pure date-syrup product label needed."
+      "status": "mapped",
+      "referenceId": "label:al-barakah-dibs",
+      "unit": "g",
+      "unitsPerInput": 1,
+      "note": "Pure dark date syrup from UAE dates. Uses the manufacturer’s carbohydrate-by-calculation value.",
+      "matchType": "product-reference"
     },
     "emiratiGhee": {
       "status": "mapped",
@@ -821,8 +825,12 @@
       "note": ""
     },
     "kg-883fdd0e54ac": {
-      "status": "unavailable",
-      "reason": "Ginger/garlic ratio and a complete per-weight product label needed. Nilon’s website lists macros but does not state their reference serving weight."
+      "status": "mapped",
+      "referenceId": "label:shan-paste",
+      "unit": "g",
+      "unitsPerInput": 1,
+      "note": "Prepared ginger and garlic paste. Uses the values on the 30 g serving label.",
+      "matchType": "product-reference"
     },
     "kg-1e635f218191": {
       "status": "mapped",
@@ -1001,8 +1009,12 @@
       "note": ""
     },
     "kg-32804a71fdd4": {
-      "status": "unavailable",
-      "reason": "A reliable dried-leaf record is still needed. Rejected supplier sheets with fresh-leaf-like energy or values identical to fenugreek seeds."
+      "status": "mapped",
+      "referenceId": "label:mdh-kasoori",
+      "unit": "g",
+      "unitsPerInput": 1,
+      "note": "Dried leaves. Energy is 1360 kJ / 4.184. Total carbohydrate includes 40 g available carbohydrate and 24.6 g fibre per 100 g.",
+      "matchType": "product-reference"
     },
     "kg-8e31b0d7f585": {
       "status": "mapped",
@@ -1034,8 +1046,12 @@
       "matchType": "generic"
     },
     "kg-f01638fe8489": {
-      "status": "unavailable",
-      "reason": "Verified dried mango-powder record needed."
+      "status": "mapped",
+      "referenceId": "label:mdh-amchur",
+      "unit": "g",
+      "unitsPerInput": 1,
+      "note": "Dried mango powder. Total carbohydrate includes 64 g available carbohydrate and 13.6 g fibre per 100 g.",
+      "matchType": "product-reference"
     },
     "kg-a7c82b3d8729": {
       "status": "mapped",
@@ -1096,8 +1112,12 @@
       "matchType": "generic"
     },
     "kg-46218774822f": {
-      "status": "unavailable",
-      "reason": "Tamarind paste concentration not specified."
+      "status": "mapped",
+      "referenceId": "label:tesco-tamarind",
+      "unit": "g",
+      "unitsPerInput": 1,
+      "note": "Reference is prepared paste with 33% tamarind, water, sugar and salt. Other concentrations vary. Carbs include 0.7 g fibre.",
+      "matchType": "product-reference"
     },
     "kg-59af6dc97637": {
       "status": "mapped",
@@ -1543,8 +1563,12 @@
       "note": ""
     },
     "full-qishta": {
-      "status": "unavailable",
-      "reason": "Qishta product label needed."
+      "status": "mapped",
+      "referenceId": "label:puck-qishta",
+      "unit": "g",
+      "unitsPerInput": 1,
+      "note": "Named plain canned cream made with skimmed milk and palm oil. Rich dairy cream has a different composition.",
+      "matchType": "product-reference"
     },
     "full-honey": {
       "status": "mapped",
@@ -1694,8 +1718,12 @@
       "note": "Canned grape leaves; drain level can vary."
     },
     "target-blackeye": {
-      "status": "unavailable",
-      "reason": "Verified drained canned black-eyed bean record needed."
+      "status": "mapped",
+      "referenceId": "label:dunns-blackeye",
+      "unit": "g",
+      "unitsPerInput": 1,
+      "note": "Values are per 100 g drained. Total carbohydrate includes 14 g available carbohydrate and 6.7 g fibre.",
+      "matchType": "product-reference"
     },
     "target-corn": {
       "status": "mapped",
@@ -1741,8 +1769,12 @@
       "note": ""
     },
     "target-ar-pomegranate": {
-      "status": "unavailable",
-      "reason": "A pure pomegranate-molasses label with all four macros AND the mass of a measured ml serving is needed; no assumed syrup density."
+      "status": "mapped",
+      "referenceId": "label:alwadi-pomegranate",
+      "unit": "ml",
+      "unitsPerInput": 1,
+      "note": "Pure pomegranate molasses. The US label gives nutrients per tablespoon (15 ml, 18 g).",
+      "matchType": "product-reference"
     },
     "target-ar-pastry": {
       "status": "mapped",
@@ -1752,8 +1784,12 @@
       "note": "Generic phyllo dough nutrition; does not certify ingredient exclusions."
     },
     "target-ar-sumac": {
-      "status": "unavailable",
-      "reason": "Verified sumac record needed."
+      "status": "mapped",
+      "referenceId": "label:tesco-sumac",
+      "unit": "g",
+      "unitsPerInput": 1,
+      "note": "Salted ground sumac reference. Carbs include 17.6 g available carbohydrate and 44.6 g fibre.",
+      "matchType": "product-reference"
     },
     "target-ar-plainbase": {
       "status": "unavailable",
@@ -1850,6 +1886,168 @@
     }
   },
   "foods": {
+    "label:puck-qishta": {
+      "description": "Puck plain cream (qishta)",
+      "basis": {
+        "amount": 100,
+        "unit": "g"
+      },
+      "nutrients": {
+        "kcal": 235,
+        "protein": 2.4,
+        "carbs": 4,
+        "fat": 23
+      },
+      "source": {
+        "name": "Puck Arabia",
+        "url": "https://www.puckarabia.com/en/products/cream/",
+        "retrieved": "2026-12-08"
+      }
+    },
+    "label:alwadi-pomegranate": {
+      "description": "Al Wadi Natural pomegranate molasses",
+      "basis": {
+        "amount": 15,
+        "unit": "ml"
+      },
+      "nutrients": {
+        "kcal": 60,
+        "protein": 0,
+        "carbs": 14,
+        "fat": 0
+      },
+      "source": {
+        "name": "OliveNation, Al Wadi Natural product specification",
+        "url": "https://www.olivenation.com/content/files/Pomegranate_Molasses_by_Al_Wadi_12_34_oz.pdf#page=2",
+        "retrieved": "2026-12-08"
+      }
+    },
+    "label:tesco-sumac": {
+      "description": "Tesco ground sumac with salt",
+      "basis": {
+        "amount": 100,
+        "unit": "g"
+      },
+      "nutrients": {
+        "kcal": 324,
+        "protein": 3.8,
+        "carbs": 62.2,
+        "fat": 16.6
+      },
+      "source": {
+        "name": "Tesco",
+        "url": "https://www.tesco.com/shop/en-GB/products/278434544",
+        "retrieved": "2026-12-08"
+      }
+    },
+    "label:tesco-tamarind": {
+      "description": "Tesco Tamarind Paste",
+      "basis": {
+        "amount": 100,
+        "unit": "g"
+      },
+      "nutrients": {
+        "kcal": 125,
+        "protein": 0.8,
+        "carbs": 30.6,
+        "fat": 0.1
+      },
+      "source": {
+        "name": "Tesco",
+        "url": "https://www.tesco.com/shop/en-GB/products/268617586",
+        "retrieved": "2026-12-08"
+      }
+    },
+    "label:dunns-blackeye": {
+      "description": "Dunn’s River canned blackeye beans in water, drained",
+      "basis": {
+        "amount": 100,
+        "unit": "g"
+      },
+      "nutrients": {
+        "kcal": 103,
+        "protein": 6.6,
+        "carbs": 20.7,
+        "fat": 0.8
+      },
+      "source": {
+        "name": "Tesco, Dunn’s River product label",
+        "url": "https://www.tesco.com/shop/en-GB/products/258519585",
+        "retrieved": "2026-12-08"
+      }
+    },
+    "label:al-barakah-dibs": {
+      "description": "Al Barakah dark date syrup",
+      "basis": {
+        "amount": 100,
+        "unit": "g"
+      },
+      "nutrients": {
+        "kcal": 318.2,
+        "protein": 1.2,
+        "carbs": 77.5,
+        "fat": 0.4
+      },
+      "source": {
+        "name": "Al Barakah Dates Factory, product specification",
+        "url": "https://albarakahdatesfactory.com/wp-content/uploads/2025/07/2411-ABD-Brochure_compressed.pdf#page=17",
+        "retrieved": "2026-12-08"
+      }
+    },
+    "label:mdh-amchur": {
+      "description": "MDH Amchoor mango powder",
+      "basis": {
+        "amount": 100,
+        "unit": "g"
+      },
+      "nutrients": {
+        "kcal": 340,
+        "protein": 2.8,
+        "carbs": 77.6,
+        "fat": 8
+      },
+      "source": {
+        "name": "Sujash UK, MDH product label",
+        "url": "https://www.sujash.co.uk/products/mdh-mango-amchur-powder-100g-online-uk",
+        "retrieved": "2026-12-08"
+      }
+    },
+    "label:shan-paste": {
+      "description": "Shan Ginger Garlic Paste",
+      "basis": {
+        "amount": 30,
+        "unit": "g"
+      },
+      "nutrients": {
+        "kcal": 20,
+        "protein": 1,
+        "carbs": 3,
+        "fat": 0
+      },
+      "source": {
+        "name": "Shan Foods",
+        "url": "https://www.shanfoods.com/fareast/product/paste-fareast/ginger-garlic-paste/",
+        "retrieved": "2026-12-08"
+      }
+    },
+    "label:mdh-kasoori": {
+      "description": "MDH dried fenugreek leaves",
+      "basis": {
+        "amount": 100,
+        "unit": "g"
+      },
+      "nutrients": {
+        "kcal": 325.0478011472275,
+        "protein": 29,
+        "carbs": 64.6,
+        "fat": 6
+      },
+      "source": {
+        "name": "Woolworths Australia, MDH Kasoori Methi label",
+        "url": "https://www.woolworths.com.au/shop/productdetails/576397",
+        "retrieved": "2026-12-08"
+      }
+    },
     "171726": {
       "description": "Dates, deglet noor",
       "per100g": {

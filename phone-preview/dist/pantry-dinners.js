@@ -1,29 +1,17 @@
-const round = n => Math.round(n*1e6)/1e6;
-
-export function missingGroceries(items,amounts){
-  return items.map(item=>{
-    const have=item.home===null?Number(amounts.get(item.id)):item.home;
-    const need=round(Math.max(0,item.required-have));
-    return {id:item.id,name:item.name,need,unit:item.unit};
-  }).filter(item=>item.need>0);
-}
-
-// Replace only the lines this dinner contributed. Keep other groceries and checkmarks.
-export function updateDinnerGroceries(extras,recipeId,missing){
-  const previous=new Map(extras.filter(row=>row.pantryDinner===recipeId).map(row=>[row.ingredientId,row]));
-  return [...extras.filter(row=>row.pantryDinner!==recipeId),...missing.map(item=>{
-    const old=previous.get(item.id),quantity=item.need+' '+item.unit;
-    return {id:old?.id||crypto.randomUUID(),ingredientId:item.id,pantryDinner:recipeId,name:item.name,quantity,checked:old?.quantity===quantity&&old.checked===true};
-  })];
-}
-
-export function openPantryDinners({dialog,openDialog,esc,context,add}){
+import {dinnerBasket,reviseDinners,removeDinner} from './pantry-allocation.js';
+export function openPantryDinners({dialog,openDialog,esc,context,state,save}){
   openDialog('Dinner from your pantry','',
     '<form id="pantry-dinner-search"><label class="field">What do you have?<textarea class="control" name="query" rows="2" maxlength="600" placeholder="Ghar mein paneer, shimla mirch aur do roti hain."></textarea></label><button class="button green wide">Find dinners</button></form><div class="pantry-dinner-results" aria-live="polite"></div>');
   const form=dialog.querySelector('form'),output=dialog.querySelector('.pantry-dinner-results');
   let response,activeMeal,requestNumber=0,searchContext;
+  const kitchen=state();
   const current=()=>dialog.open&&form.isConnected;
   const availableContext=()=>JSON.stringify(context());
+  function preview(){
+    const ledger=reviseDinners(kitchen,activeMeal,amounts());
+    const missing=dinnerBasket(kitchen,kitchen.pantry,ledger).extras.filter(row=>row.pantryDinner===activeMeal.id);
+    return {ledger,missing};
+  }
   function cards(){
     activeMeal=null;
     const {results,unknown,servings}=response;
@@ -34,7 +22,7 @@ export function openPantryDinners({dialog,openDialog,esc,context,add}){
   }
   function amounts(){return new Map([...output.querySelectorAll('[data-home]')].map(el=>[el.dataset.home,el.value]));}
   function showMissing(){
-    const missing=missingGroceries(activeMeal.items,amounts());
+    const {missing}=preview();
     output.querySelector('[data-missing]').innerHTML=missing.length?'<h4>To buy</h4><ul>'+missing.map(i=>'<li>'+esc(i.name)+' · '+i.need+' '+esc(i.unit)+'</li>').join('')+'</ul>':'<p>Everything is in your pantry.</p>';
     output.querySelector('[type="submit"]').textContent=missing.length?'Add missing groceries':'Done';
   }
@@ -44,10 +32,24 @@ export function openPantryDinners({dialog,openDialog,esc,context,add}){
     output.innerHTML='<button class="button ghost small" type="button" data-back>← Dinners</button><h3>'+esc(meal.name)+'</h3><p>'+response.servings+' servings · '+meal.minutes+' min</p>'+
       '<details><summary>Cooking steps</summary><ol>'+meal.steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol></details>'+
       '<form class="pantry-dinner-review">'+(unknown.length?'<h4>Confirm amounts at home</h4>'+unknown.map(i=>
-        '<label class="field">'+esc(i.name)+' · need '+i.required+' '+esc(i.unit)+'<span class="pantry-dinner-amount"><input aria-label="'+esc(i.name+' at home in '+i.unit)+'" class="control" type="number" step="any" min="0" max="1000000" inputmode="decimal" placeholder="'+esc(i.unit)+'" data-home="'+esc(i.id)+'" required><button class="button ghost small" type="button" data-enough="'+esc(i.id)+'">Have enough</button></span></label>').join(''):'')+
+        '<label class="field">'+esc(i.name)+' · need '+i.required+' '+esc(i.unit)+'<span class="pantry-dinner-amount"><input aria-label="'+esc(i.name+' at home in '+i.unit)+'" class="control" type="number" step="any" min="0" max="100000" inputmode="decimal" placeholder="'+esc(i.unit)+'" data-home="'+esc(i.id)+'" required><button class="button ghost small" type="button" data-enough="'+esc(i.id)+'">Have enough</button></span></label>').join(''):'')+
       '<div data-missing></div><button class="button green wide" type="submit"></button></form>';
     showMissing();
     output.querySelector('h3').scrollIntoView({block:'nearest'});
+  }
+  for (const meal of kitchen.pantryDinners?.meals || []) {
+    const remove=document.createElement('button');
+    remove.type='button';remove.className='button ghost small';remove.textContent='Remove '+meal.name;
+    remove.onclick=()=>commit(removeDinner(kitchen.pantryDinners,meal.id),true);
+    form.after(remove);
+  }
+  let saving=false;
+  async function commit(ledger,showList){
+    if(saving || state()!==kitchen || (searchContext && searchContext!==availableContext()))return;
+    saving=true;
+    try{await save(kitchen,ledger,showList);}
+    catch(error){if(current())output.textContent=error.message;}
+    finally{saving=false;}
   }
   form.elements.query.addEventListener('input',()=>{++requestNumber;response=null;activeMeal=null;output.replaceChildren();form.querySelector('button').disabled=false;});
   form.onsubmit=async event=>{
@@ -82,8 +84,16 @@ export function openPantryDinners({dialog,openDialog,esc,context,add}){
     event.preventDefault();
     if(!current()||!activeMeal)return;
     if(searchContext!==availableContext()){output.textContent='Your kitchen changed. Find dinners again.';activeMeal=null;return;}
-    const missing=missingGroceries(activeMeal.items,amounts());
-    add(activeMeal.id,missing);
+    const {ledger,missing}=preview();
+    void commit(ledger,missing.length>0);
   };
   form.elements.query.focus();
+}
+
+export function openKitchenDinners({dialog,openDialog,esc,state,marked,disliked,save}) {
+  openPantryDinners({dialog,openDialog,esc,state,save,context:()=>{
+    const {profile:p,pantry}=state();
+    return {pantry,marked:marked(),profile:{people:p.people,diet:p.diet,allergies:p.allergies||[],minutes:p.minutes,
+      appliances:p.appliances||[],cuisines:p.cuisines?.length?p.cuisines:[p.cuisine||'UAE mix'],dislikedIngredients:disliked()}};
+  }});
 }

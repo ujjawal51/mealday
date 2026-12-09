@@ -1,3 +1,4 @@
+import {fixturePacks} from './retail-browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -15,13 +16,21 @@ const docs=[['starting','Chickpea rice plate','chickpeas','vegan',100],['replace
 });
 const profile={name:'Test family',city:'Dubai',shop:'LuLu',people:1,budget:150,minutes:30,cuisine:'South Asian',cuisines:['South Asian'],diet:'Vegetarian',days:[0],mealTypes:['dinner'],allergies:['Milk'],appliances:['Hob'],priorities:[]};
 const pantry={};
+// The catalogue assumes expensive rice. The merchant sells it cheaply until
+// a price change; planning must use the actual packs in either direction.
+for(const doc of docs)doc.ingredients.rice={...doc.ingredients.rice,price:190};
+let packPrice=199;
+const merchant=async name=>{
+ const {options}=await fixturePacks(name);
+ return {options:options.map(p=>({...p,cents:packPrice}))};
+};
 installLiveCatalogue(await liveCatalogue({publishedRecipes:async()=>docs}));
 const url=new URL('http://mealday.test/api/quote');
 const quote=await api(new Request(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({profile,pantry,plan:[{day:0,meal:'dinner',recipeId:'starting'}]})}),url);
 assert.equal(quote.status,200);
 const initial={profile,pantry,result:await quote.json(),checked:[],favorites:[],seed:0};
 const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
-server.on('request',createApp({origin,store:{publishedRecipes:async()=>docs,storePriceRecords:async()=>[]}}));
+server.on('request',createApp({origin,qualityFood:merchant,store:{publishedRecipes:async()=>docs,storePriceRecords:async()=>[]}}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 try{
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
@@ -47,8 +56,16 @@ try{
  await page.getByRole('alert').filter({hasText:/does not match your preferences/}).waitFor();assert.equal((await stored()).result.plan[0].recipeId,'starting');
  await page.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('button',{name:'Back from recipe',exact:true}).click();
  await page.getByRole('button',{name:'Use my preferences',exact:true}).click();
- await choose('Chana cucumber rice bowl');await page.getByRole('heading',{name:'Review plan change',exact:true}).waitFor();
- assert.match(await page.getByRole('dialog').innerText(),/Estimated weekly groceries/);
+ packPrice=20000;
+ await choose('Chana cucumber rice bowl');
+ await page.getByRole('alert').filter({hasText:/exceeds your weekly budget/}).waitFor();
+ assert.equal((await stored()).result.plan[0].recipeId,'starting');
+ await page.getByRole('button',{name:'Close',exact:true}).click();
+ packPrice=199;
+ await page.getByRole('button',{name:'Add to my plan',exact:true}).click();
+ await page.getByRole('button',{name:'Preview Monday dinner',exact:true}).click();
+ await page.getByRole('heading',{name:'Review plan change',exact:true}).waitFor();
+ assert.match(await page.getByRole('dialog').innerText(),/QualityFood subtotal/);
  assert.equal((await stored()).result.plan[0].recipeId,'starting');
  await page.getByRole('button',{name:'Confirm this meal',exact:true}).click();
  await page.getByRole('heading',{name:'Meal added to your plan',exact:true}).waitFor();
@@ -75,5 +92,26 @@ try{
  assert.equal(await page.getByRole('button',{name:'Send feedback',exact:true}).count(),1);
  await page.getByRole('button',{name:'Close',exact:true}).click();
  for(const width of [320,768]){await page.setViewportSize({width,height:844});await page.getByRole('button',{name:'Settings',exact:true}).click();await page.getByRole('button',{name:/^Recipe library/}).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No horizontal overflow at '+width);}
+ const openDinners=async()=>{
+   await page.getByRole('button',{name:'Kitchen',exact:true}).click();
+   await page.getByRole('button',{name:'Find a dinner',exact:true}).click();
+ };
+ const addDinner=async name=>{
+   await openDinners();
+   await page.getByRole('textbox',{name:'What do you have?'}).fill('100 g chickpeas');
+   await page.getByRole('button',{name:'Find dinners',exact:true}).click();
+   await page.locator('.pantry-dinner-choice').filter({hasText:name}).click();
+   await page.getByRole('button',{name:'Add missing groceries'}).click();
+   await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();
+ };
+ await addDinner('Chickpea rice plate');
+ await addDinner('Chana cucumber rice bowl');
+ await page.reload();
+ const shortages=()=>stored().then(s=>s.extraGroceries.filter(row=>row.pantryDinner&&row.ingredientId==='chickpeas'));
+ assert.deepEqual((await shortages()).map(row=>row.need),[160]);
+ await openDinners();
+ await page.getByRole('button',{name:/^Remove Chickpea rice plate/}).click();
+ await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();
+ assert.deepEqual((await shortages()).map(row=>row.need),[60]);
  console.log('Recipe to plan: original cuisine tiles, milk restriction, explicit weekly quote confirmation, persisted replacement and updated grocery quantities at phone widths.');
 }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
