@@ -28,10 +28,12 @@ test('Shipped home entry stays below 200 KB and HTML does not eagerly load the c
  const code=await readFile(new URL(entry,dist),'utf8');assert.ok(!code.includes('Every slot and dish must be distinct.'),'Catalogue records must stay out of the initial script');
 });
 
-test('Deferred classic engine still serves the full recipe catalogue',async()=>{
+test('Deferred classic engine serves the reviewed subset of the offline catalogue',async()=>{
  const url=await readFile(new URL('engine-url.js',dist),'utf8');const name=url.match(/engine-[a-f0-9]+\.js/)[0];
  const context=vm.createContext({window:{},console,URL,URLSearchParams,Request,Response,TextEncoder,TextDecoder,structuredClone,AbortController,setTimeout,clearTimeout,fetch:async()=>{throw Error("offline");}});
  vm.runInContext(await readFile(new URL(name,dist),'utf8'),context);
  const address=new URL('https://mealday.test/api/health');const response=await context.window.MealdayRecipeEngine(new Request(address),address);
- const health=await response.json();assert.equal(health.recipes,438);assert.equal(health.ok,true);
+ const health=await response.json();assert.equal(health.recipes,430);assert.equal(health.ok,true);
+ const paused=new URL('/api/recipe/kaggle-299',address);
+ assert.equal((await context.window.MealdayRecipeEngine(new Request(paused),paused,true)).status,404);
 });

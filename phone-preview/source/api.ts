@@ -1,3 +1,4 @@
+import {withoutHeldRecipes} from '../dist/recipe-hold.js';
 import backup from './catalogue-backup.json';
 import {matchedMealStyles} from './meal-styles.mjs';
 import {swapBasketImpact} from '../dist/meal-carryover.js';
@@ -16,15 +17,19 @@ const diets = ['Any','Vegetarian','Eggless vegetarian','Vegan','Pescatarian','No
 const cuisines = ['UAE mix','Emirati','Arab','South Asian','Turkish'];
 const meals = ['breakfast','lunch','dinner'];
 const appliances = ['Hob','Oven','Microwave','Air fryer'];
-const allergies = ['Gluten','Milk','Egg','Peanuts','Tree nuts','Fish','Shellfish','Sesame','Soy'];
+const allergies = ['Gluten','Milk','Egg','Peanuts','Tree nuts','Fish','Shellfish','Sesame','Soy','Mustard'];
 const cities = ['Dubai','Abu Dhabi','Sharjah','Ajman','Ras Al Khaimah','Fujairah','Umm Al Quwain'];
 const shops = ['LuLu','Carrefour','Spinneys','Waitrose','Union Coop','Nesto','Choithrams','Any supermarket'];
 replaceCatalogue(backup.ingredients as any,prepareCompleteMeals(backup.recipes as Recipe[],backup.ingredients as any));
 const catalog = new Map(recipes.filter(r => r.reviewStatus !== 'draft' && r.mealTypes?.length && Number.isFinite(recipeTotalMinutes(r))).map(r => [r.id,r]));
+// Preserve the source catalogue for editorial and import tools; never plan with held records.
+const sourceCatalogue = new Map(catalog);
+replaceCatalogue(backup.ingredients as any,withoutHeldRecipes(recipes));
+catalog.clear();for(const r of recipes)if(sourceCatalogue.has(r.id))catalog.set(r.id,r);
 let pantryCatalog = canonicalIngredients();
 let styleCache = new Map<string,string[]>();
 export function installLiveCatalogue(snapshot:any){
- replaceCatalogue(snapshot.ingredients,prepareCompleteMeals(snapshot.recipes,snapshot.ingredients));
+ replaceCatalogue(snapshot.ingredients,prepareCompleteMeals(withoutHeldRecipes(snapshot.recipes),snapshot.ingredients));
  styleCache.clear();
  catalog.clear();for(const r of recipes)catalog.set(r.id,r);
  pantryCatalog=canonicalIngredients();
@@ -239,5 +244,5 @@ export async function api(request:Request,url:URL) {
 }
 
 // Server catalogue import uses the same filtered recipes and ingredient stock.
-export const recipeCatalogue = catalog;
+export const recipeCatalogue = sourceCatalogue;
 export {stock as recipeIngredients};

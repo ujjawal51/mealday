@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {calculateNutrition} from '../dist/nutrition.js';
 import {nutritionData} from '../dist/nutrition-data.js';
-import {api} from '../dist/api.js';
+import {api,recipeCatalogue} from '../dist/api.js';
+import {withoutHeldRecipes} from '../dist/recipe-hold.js';
 const egg=calculateNutrition([{id:'egg',name:'Egg',unit:'eggs',amount:1}]);
 assert.equal(egg.complete,true);assert.equal(egg.totals.kcal,71.5);assert.equal(egg.totals.protein,6.3);
 const doubleEgg=calculateNutrition([{id:'egg',name:'Egg',unit:'eggs',amount:2}]);
@@ -22,10 +23,10 @@ assert.equal(mixed.totals,null,'An incomplete subtotal must never be presented a
 assert.equal(mixed.references.length,1);
 async function get(path){const url=new URL(path,'https://mealday.test');return (await api(new Request(url),url)).json();}
 let recipes=[];for(let offset=0;;offset+=18){const page=await get('/api/recipes?offset='+offset);const rows=page.recipes||page.items||[];recipes.push(...rows);if(rows.length<18)break;}
-assert.equal(recipes.length,402);
+assert.deepEqual(recipes.map(r=>r.id).sort(),withoutHeldRecipes([...recipeCatalogue.values()]).map(r=>r.id).sort());
 let complete=0;const totals=[];
 for(const recipe of recipes){const detail=await get('/api/recipe/'+recipe.id);const n=detail.nutrition;assert.equal(n.references.length+n.missing.length,detail.items.length);if(n.complete){complete++;assert(Object.values(n.totals).every(x=>Number.isFinite(x)&&x>=0));totals.push([recipe.name,n.totals.kcal]);}}
-assert.equal(complete,387);console.log('Nutrition checks passed; '+complete+'/'+recipes.length+' complete recipe estimates.');
+assert.equal(complete,379);console.log('Nutrition checks passed; '+complete+'/'+recipes.length+' complete recipe estimates.');
 console.log('Calorie range:',Math.min(...totals.map(x=>x[1])).toFixed(0),Math.max(...totals.map(x=>x[1])).toFixed(0));
 
 const fried=await get('/api/recipe/mealday-chicken-65-complete');

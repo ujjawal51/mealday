@@ -1,3 +1,4 @@
+import {recipeOnHold,planHasHeldRecipe} from './recipe-hold.js';
 import {loadCalorieTracker} from './lazy-calories.js';
 import {ingredientPicture} from './ingredient-pictures.js';
 import {publicImage} from './catalogue-schema.js';
@@ -198,7 +199,7 @@ function renderShopWeek(){
   const moduleUrl='/shop-week.js';
   Promise.all([import(moduleUrl),loadStorePricing()]).then(([module])=>{
     if(!host.isConnected)return;
-    const direct=directShopRequest;directShopRequest=false;
+    const direct=directShopRequest&&!state.profile.allergies?.some(a=>a!=='None');directShopRequest=false;
     leaveShopWeek=module.mount(host,{cart:getStoreBasket(),profile:state.profile,direct,back:()=>setView('shopping'),plan:state.result,replaceMeal:swaps});
   }).catch(()=>{
     if(host.isConnected)host.innerHTML='<p>Store products could not open.</p>'+button('Grocery list','go-shopping','ghost');
@@ -218,6 +219,12 @@ function render(){
   if(view==='setup'){
     if(busy)screen.innerHTML=renderGeneration();
     else renderWizard();
+  }
+  if(heldPlanView()){
+    screen.innerHTML='<section class="page-head"><h1>Your plan needs an update</h1><p role="alert">'+
+      esc(error||'Rebuild before cooking or shopping. A recipe is under review.')+'</p>'+
+      button(busy?'Planning…':'Rebuild plan','generate','green','refresh',busy?'disabled':'')+planRecovery()+'</section>';
+    return;
   }
   if(view==='week')screen.innerHTML=week();
   if(view==='day')screen.innerHTML=dayPlan();
@@ -347,6 +354,7 @@ function keepChecked(previous,next,checked){
   const before=new Map((previous?.items||[]).map(item=>[item.key,item]));
   return checked.filter(id=>next.items.some(item=>item.key===id&&item.packs===before.get(id)?.packs&&item.pack===before.get(id)?.pack));
 }
+const heldPlanView=()=>['week','day','shopping','shop-week','shop-share'].includes(view)&&planHasHeldRecipe(state.result);
 let planRetry;
 function planRecovery(){
   if(!planRetry || planRetry.state!==state || planRetry.view!==view || busy)return '';
@@ -357,7 +365,7 @@ function planRecovery(){
 async function generate(profile=state.profile,rollover=null,estimate=false){
 
   if(busy)return;
-  if(isPlanLocked()&&!rollover){
+  if(isPlanLocked()&&!rollover&&!planHasHeldRecipe(state.result)){
     error='Your plan is locked. Unlock it from My week before rebuilding.';
     notify(error);if(!dialog.open)render();return;
   }
@@ -384,7 +392,7 @@ async function generate(profile=state.profile,rollover=null,estimate=false){
     if(attempt!==requestId||state!==previous)return;
     storePricing.clearPriorCart();activeStoreBasket?.dispose();activeStoreBasket=null;
     swapUndo=null;
-    state={...state,extraGroceries:allocation.extras,planLocked:false,...(rollover?{pantry:rollover.pantry,carryoverCandidates:[]}:{}),profile,result,seed,checked:[],suggestionsReset:false,planHistory:rememberPlan(result)};
+    state={...state,extraGroceries:allocation.extras,planLocked:false,...(rollover?{pantry:rollover.pantry,carryoverCandidates:[]}:{}),profile,result,seed,checked:planHasHeldRecipe(previous.result)?keepChecked(previous.result,result,previous.checked):[],suggestionsReset:false,planHistory:rememberPlan(result)};
     day=profile.days[0];persist();
     if(onboarding)clearPendingSetup();
     if(dialog.open)dialog.close();
@@ -405,7 +413,7 @@ async function generate(profile=state.profile,rollover=null,estimate=false){
         message.insertAdjacentHTML('afterend',planRecovery());
       }else notify(error);
     }
-  }finally{busy=false;if(['week','quick-start','setup','plan'].includes(view))render();}
+  }finally{busy=false;if(heldPlanView()||['week','quick-start','setup','plan'].includes(view))render();}
 }
 function dropdown(name,values,value){
   return '<select class="control" name="'+name+'">'+values.map(v=>'<option '+(String(v)===String(value)?'selected':'')+' value="'+esc(v)+'">'+esc((name==='minutes'||name==='wizard-minutes')?(v===1440?'Plan ahead':v+' minutes'):v)+'</option>').join('')+'</select>';
@@ -419,22 +427,6 @@ function openDialog(title,description,body){
   dialog.classList.toggle('swap-sheet',false);
   dialog.innerHTML='<div class="dialog-head"><div><h2 id="dialog-title">'+esc(title)+'</h2>'+(description?'<p>'+esc(description)+'</p>':'')+'</div>'+button('','close','ghost icon-only','close','aria-label="Close"')+'</div><div class="dialog-body">'+body+'</div>';
   dialog.setAttribute('aria-labelledby','dialog-title');
-}
-async function preferences(){
-  try{options??=await request('/api/options');}catch(err){notify(err.message);return;}
-  const p=state.profile;
-  const inputs=[
-    ['City','city',options.cities],['Supermarket','shop',options.shops],
-    ['Diet','diet',options.diets],['Cuisine','cuisine',options.cuisines],
-    ['Max cooking time','minutes',[15,20,30,45,60,90,120,240,1440]],
-  ].map(([label,name,opts])=>'<label class="field">'+label+dropdown(name,opts,p[name])+'</label>').join('');
-  const sets=[['Planning days','days',DAYS.map((d,i)=>[i,d.slice(0,3)])],['Meals','mealTypes',options.meals.map(x=>[x,cap(x)])],['Appliances','appliances',options.appliances.map(x=>[x,x])],['Ingredients to avoid','allergies',options.allergies.map(x=>[x,x])]];
-  openDialog('Plan your meals','Choose your kitchen and cooking routine.',
-    '<form id="preferences" class="pref-form"><div class="pref-grid">'+inputs+
-    '<label class="field">People<input class="control" type="number" name="people" min="1" max="12" required value="'+esc(p.people)+'"></label>'+
-    '<label class="field">Grocery budget (AED)<input class="control" type="number" name="budget" min="20" max="5000" step=".01" required value="'+esc(p.budget)+'"></label></div>'+
-    sets.map(([label,name,values])=>'<fieldset><legend>'+label+'</legend>'+chips(name,values,p[name])+'</fieldset>').join('')+
-    '<p class="subtle">Check packaged ingredients if you have an allergy.</p><p class="notice" hidden id="form-error" role="alert"></p><div class="bottom">'+button('Cancel','close')+'<button class="button primary">Generate plan</button></div></form>');
 }
 const cuisineCollections=[
   ['Emirati','Emirati','Local comfort food','uae-salona'],
@@ -760,10 +752,12 @@ async function showRecipe(id,initialVisual){
   recipeVisual=initialVisual||'dish';
   setView('recipe',false);
   try{
+    if(recipeOnHold(id,saved?.baseRecipeId))throw Error('This recipe is paused for ingredient review.');
     const poster=recipePoster?Promise.resolve(recipePoster):import(recipePosterUrl).catch(()=>null);
     const [{recipe,live},module]=await Promise.all([saved?{recipe:saved,live:false}:readRecipe(id),poster]);
     if(module&&!recipePoster){recipePoster=module;recipePoster.registerIngredientPoster();}
     if(active!==recipeSequenceId||view!=='recipe')return;
+    if(recipeOnHold(recipe.id,recipe.baseRecipeId))throw Error('This recipe is paused for ingredient review.');
     if(live)lastCatalogueMode='live';
     detail=recipe;
     state.recentRecipeIds=[id,...(state.recentRecipeIds||[]).filter(x=>x!==id)].slice(0,10);persist();
@@ -961,7 +955,7 @@ function placeRecipe(){
   openDialog('No matching meal slot','This recipe is not listed for any meal type in your current plan.',button('Open plan preferences','placement-preferences','green wide'));return;
  }
  openDialog('Add to my plan',recipeLabel(detail.id,detail.name),
-  '<p>Choose a meal to replace. Your cooking preferences, allergies and budget still apply.</p><div class="placement-days">'+
+  '<p>Choose a meal to replace. Your cooking preferences, ingredient exclusions and budget still apply.</p><div class="placement-days">'+
   slots.map(({slot,i})=>'<div><span><strong>'+esc(DAYS[slot.day]+' · '+cap(slot.meal))+'</strong><small>'+esc(recipeLabel(state.result.meals[i]?.id,state.result.meals[i]?.name||'Planned meal'))+'</small></span>'+button('Preview','preview-placement','ghost small','','data-index="'+i+'" aria-label="'+esc('Preview '+DAYS[slot.day]+' '+slot.meal)+'"')+'</div>').join('')+
   '</div><p id="placement-error" class="notice" role="alert" hidden></p>');
 }
@@ -1169,7 +1163,6 @@ document.addEventListener('click',async event=>{
   else if(action==='open-reminder-calendar'){dialog.close();window.MealdayAndroid.weeklyReminder();}
   else if(action==='settings-reset')resetDialog();
   else if(action==='confirm-reset'){dialog.close();resetKitchen();}
-  else if(action==='preferences')await preferences();
   else if(action==='day'){day=Number(b.dataset.day);render();$('.day-btn.active')?.focus();}
   else if(action==='generate')await generate();
   else if(action==='go-shopping')setView('shopping');
@@ -1316,33 +1309,22 @@ document.addEventListener('submit',async event=>{
     state.profile={...state.profile,name};
     persist();dialog.close();render();return;
   }
-  if(!['preferences','plan-form'].includes(form.id))return;
+  if(form.id!=='plan-form')return;
   event.preventDefault();
   if(busy)return;
   const data=new FormData(form),submit=form.querySelector('button:not([type])');
   if(submit)submit.disabled=true;
   try{
-    if(form.id==='preferences'){
-      const fields=['city','shop','diet','cuisine'];
-      const profile={...state.profile,...Object.fromEntries(fields.map(key=>[key,data.get(key)]))};
-      profile.cuisines=[profile.cuisine];
-      for(const key of ['budget','people','minutes'])profile[key]=Number(data.get(key));
-      for(const key of ['appliances','mealTypes','allergies'])profile[key]=data.getAll(key);
-      profile.days=data.getAll('days').map(Number);
-      if(!profile.days.length||!profile.mealTypes.length){const el=$('#form-error');el.hidden=false;el.textContent='Select at least one day and one meal.';return;}
-      await generate(profile);
-    } else if(form.id==='plan-form'){
-      const profile={...state.profile};
-      for(const field of ['name','shop','city','diet'])profile[field]=String(data.get(field)||'').trim();
-      for(const field of ['people','budget','minutes'])profile[field]=Number(data.get(field));
-      for(const field of ['mealTypes','allergies','appliances','cuisines','priorities'])profile[field]=data.getAll(field);
-      profile.days=data.getAll('days').map(Number);
-      if(!profile.days.length||!profile.mealTypes.length||!profile.appliances.length||!profile.cuisines.length){notify('Choose at least one day, meal, appliance and cuisine.');return;}
-      if(profile.priorities.length>3){notify('Choose up to 3 meal styles.');return;}
-      if(profile.cuisines.includes('UAE mix')&&profile.cuisines.length>1)profile.cuisines=profile.cuisines.filter(x=>x!=='UAE mix');
-      profile.cuisine=profile.cuisines[0];
-      await generate(profile,null,event.submitter?.dataset.estimate==='true');
-    }
+    const profile={...state.profile};
+    for(const field of ['name','shop','city','diet'])profile[field]=String(data.get(field)||'').trim();
+    for(const field of ['people','budget','minutes'])profile[field]=Number(data.get(field));
+    for(const field of ['mealTypes','allergies','appliances','cuisines','priorities'])profile[field]=data.getAll(field);
+    profile.days=data.getAll('days').map(Number);
+    if(!profile.days.length||!profile.mealTypes.length||!profile.appliances.length||!profile.cuisines.length){notify('Choose at least one day, meal, appliance and cuisine.');return;}
+    if(profile.priorities.length>3){notify('Choose up to 3 meal styles.');return;}
+    if(profile.cuisines.includes('UAE mix')&&profile.cuisines.length>1)profile.cuisines=profile.cuisines.filter(x=>x!=='UAE mix');
+    profile.cuisine=profile.cuisines[0];
+    await generate(profile,null,event.submitter?.dataset.estimate==='true');
   } finally {if(submit)submit.disabled=false;}
 });
 document.addEventListener('change',async event=>{
@@ -1408,7 +1390,7 @@ const places=['Dubai','Abu Dhabi','Sharjah','Ajman','Ras Al Khaimah','Fujairah',
 const supermarkets=['LuLu','Carrefour','Spinneys','Waitrose','Union Coop','Nesto','Choithrams','Any supermarket'];
 const priorities=[['Quick','⚡','Speedy meals'],['Fresh','⚖️','Fresh and light'],['Family','👨‍👩‍👧‍👦','Family favs'],['Comfort','🥦','Healthy comfort'],['Everyday','🥡','Everyday favourites'],['None','✨','Surprise me'],['Protein','💪','Protein packed']];
 const foodTypes=[['Any','🍴','Any'],['Vegetarian','🥕','Vegetarian (with eggs)'],['Vegan','🌱'],['Pescatarian','🐟'],['Eggless vegetarian','🥦'],['Non-vegetarian','🍗']];
-const allergyOptions=[['None','🚫','None'],['Gluten','🌾','Gluten free'],['Milk','🥛','Dairy free'],['Egg','🥚','Egg free'],['Peanuts','🥜','Peanut free'],['Tree nuts','🌰','Tree nut free'],['Fish','🐟','Fish free'],['Shellfish','🦐','Shellfish free'],['Sesame','🌰','Sesame free'],['Soy','🫘','Soy free']];
+const allergyOptions=[['None','🚫','None'],['Gluten','🌾','Gluten'],['Milk','🥛','Milk'],['Egg','🥚','Egg'],['Peanuts','🥜','Peanuts'],['Tree nuts','🌰','Tree nuts'],['Fish','🐟','Fish'],['Shellfish','🦐','Shellfish'],['Sesame','🌰','Sesame'],['Soy','🫘','Soy'],['Mustard','🌿','Mustard']];
 const appliances=[['Microwave','microwave'],['Hob','hob'],['Air fryer','fryer'],['Oven','oven']];
 const styles=[['UAE mix','','UAE favourites'],['Emirati'],['Arab','','Arab / Middle Eastern'],['South Asian','','South Asian / Desi'],['Turkish']];
 let wizardDraft=null,step=0,editing=false,previewSlide=2;
@@ -1648,7 +1630,7 @@ function renderWizard(preserveScroll=true){
   if(!p)return;
   let body='';
   if(current.type==='food'){
-    body='<label class="field">Diet'+dropdown('wizard-diet',foodTypes.map(x=>x[0]),p.diet).replace('name="wizard-diet"','data-wizard-field="diet"')+'</label>'+wizardSection('Ingredients to avoid',wizardChoices('allergies',allergyOptions))+'<p class="allergy-note">Select None if no exclusions apply. Always check packaged food labels.</p>';
+    body='<label class="field">Diet'+dropdown('wizard-diet',foodTypes.map(x=>x[0]),p.diet).replace('name="wizard-diet"','data-wizard-field="diet"')+'</label>'+wizardSection('Ingredients to avoid',wizardChoices('allergies',allergyOptions))+'<p class="allergy-note">Select None if no exclusions apply. Filters are not an allergy safety check. Review recipes, product labels and cross-contact risks.</p>';
   }else if(current.type==='identity'){
     body='<label class="identity-name">Your first name<input id="wizard-name" class="control wizard-name" aria-label="Your name" autocomplete="given-name" maxlength="40" placeholder="Your first name" value="'+esc(p.name)+'"></label><div class="wizard-choices rows">'+ageGroups.map(([value,symbol,label])=>'<button type="button" class="wizard-choice '+(p.ageGroup===value?'selected':'')+'" data-action="pick-one" data-field="ageGroup" data-id="'+value+'" aria-pressed="'+(p.ageGroup===value)+'">'+label+'</button>').join('')+'</div>';
   }else if(current.type==='name'){
@@ -1758,7 +1740,7 @@ function quickStart(){
     '<p class="quick-help">Default: 5 weekday dinners · 30 minutes · hob. Change any of these below.</p>'+
     '<details class="optional-preferences" '+(quickAdvanced||error?'open':'')+'><summary>Diet, allergies &amp; cooking preferences</summary><div class="optional-fields">'+
     '<div class="quick-start-grid">'+field('City','city',places,p.city)+field('Preferred supermarket (price references)','shop',supermarkets,p.shop)+field('Maximum cooking time','minutes',[15,20,30,45,60,90,120,240,1440],p.minutes)+field('Diet','diet',foodTypes.map(x=>x[0]),p.diet)+'</div>'+
-    multi('Ingredients to avoid','allergies',allergyOptions.filter(x=>x[0]!=='None').map(x=>[x[0],x[0]]),p.allergies)+'<p class="quick-help">Always check ingredient labels.</p>'+
+    multi('Ingredients to avoid','allergies',allergyOptions.filter(x=>x[0]!=='None').map(x=>[x[0],x[0]]),p.allergies)+'<p class="quick-help">Filters are not an allergy safety check. Review recipes and labels.</p>'+
     multi('Appliances','appliances',appliances.map(x=>[x[0],x[0]]),p.appliances)+multi('Cooking days','days',DAYS.map((name,i)=>[i,name]),p.days)+
     multi('Meals to plan','mealTypes',[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner']],p.mealTypes)+'</div></details>'+
     '<button type="submit" class="button green wide">'+(busy?'Building your plan…':'Build my week')+'</button>'+
@@ -1787,7 +1769,7 @@ function planSettings(){
     '<div class="surface-card plan-section"><label class="field">Household servings<input class="control" name="people" type="number" min="1" max="12" required value="'+esc(p.people)+'"></label><label class="field">Weekly budget (AED)<input class="control" name="budget" type="number" min="20" max="5000" step=".01" required value="'+esc(p.budget)+'"></label><label class="field">Maximum cooking time'+dropdown('minutes',[15,20,30,45,60,90,120,240,1440],p.minutes)+'</label></div>'+
     group('Meals to plan','mealTypes',[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner']],p.mealTypes)+
     preferenceCards('Dietary needs','Choose one','diet',foodTypes,p.diet,true)+
-    preferenceCards('Allergens','Choose ingredients to avoid. Always check packaged food labels.','allergies',allergyOptions,p.allergies)+
+    preferenceCards('Allergens','Check recipes, product labels and cross-contact risks.','allergies',allergyOptions,p.allergies)+
     preferenceCards('Kitchen appliances','Select at least one to plan with','appliances',appliances.map(([name,glyph])=>[name,icon(glyph),name,true]),p.appliances)+
     '<details class="surface-card plan-section optional-preferences"><summary>Personalise further</summary><div class="optional-fields"><label class="field">Your name (optional)<input class="control" name="name" autocomplete="given-name" maxlength="40" value="'+esc(p.name)+'"></label><label class="field">City'+dropdown('city',places,p.city)+'</label><label class="field">Preferred supermarket (price references)'+dropdown('shop',supermarkets,p.shop)+'</label>'+group('Cuisines','cuisines',styles.map(x=>[x[0],x[2]||x[0]]),p.cuisines||[p.cuisine])+group('Meal styles · up to 3','priorities',priorities.filter(x=>x[0]!=='None').map(x=>[x[0],x[2]]),p.priorities)+'<details class="meal-style-rules"><summary>How meal styles match</summary><p>Recipes match any chosen style, plus every other filter. Speedy: 30 min or less. Everyday: 60 min or less, up to 15 ingredients. Family: a rice, pasta, potato, bread or wrap dish in 45 min or less. Comfort: a warm staple or pulse dish. Fresh: at least 150 g vegetables and up to 600 estimated kcal per serving. Protein: at least 25 g estimated protein per serving. Fresh and Protein require complete nutrition data.</p></details>'+'</div></details>'+
     '<div class="setting-list">'+settingRow('Kitchen pantry','go-pantry','Manage ingredients you already have')+'</div><button class="button green wide" '+(busy?'disabled':'')+'>'+icon('refresh')+(busy?'Building your plan…':'Apply & rebuild plan')+'</button></form>';
