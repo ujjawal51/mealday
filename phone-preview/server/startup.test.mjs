@@ -114,3 +114,33 @@ test('The shipped support form waits for a receipt and retries with the same ref
  assert.match(dialog.innerHTML,/Message sent/);
  assert.ok(dialog.innerHTML.includes(requests[1].submissionId));
 });
+
+test('Startup retry is armed with the shell, before the deferred app runs',async()=>{
+ const html=await readFile(new URL('index.html',dist),'utf8');
+ assert.match(html, /id="screen"[\s\S]*<script src="\/startup\.js\?v=\d+"><\/script>\s*<script defer src="\/client-[a-f0-9]+\.js"><\/script>/);
+ const timers=[], events={};
+ const retry={};
+ const screen={innerHTML:'Loading your kitchen…',setAttribute(name,value){this[name]=value;}};
+ let reloads=0;
+ const context=vm.createContext({
+  document:{getElementById:id=>id==='screen'?screen:screen.innerHTML.includes('id="startup-retry"')?retry:null},
+  setTimeout(fn,ms){timers.push({fn,ms});},
+  location:{reload(){reloads++;}}
+ });
+ vm.runInContext('window=this;',context);
+ context.addEventListener=(name,fn)=>{events[name]=fn;};
+ vm.runInContext(await readFile(new URL('startup.js',dist),'utf8'),context);
+ assert.equal(timers.length,1);
+ assert.equal(timers[0].ms,15000);
+ assert.equal(events.DOMContentLoaded,undefined);
+ timers[0].fn();
+ assert.match(screen.innerHTML,/Try again/);
+ assert.equal(screen['aria-busy'],'false');
+ retry.onclick();
+ assert.equal(reloads,1);
+ context.mealdayStarted=true;
+ screen.innerHTML='My kitchen is ready';
+ timers[0].fn();
+ events.error({target:{tagName:'SCRIPT'}});
+ assert.equal(screen.innerHTML,'My kitchen is ready');
+});
