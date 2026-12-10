@@ -31,6 +31,6 @@ let html=await readFile(new URL('index.html',dist),'utf8');
 html=html.replace(/  <script[^>]+src="\/(?:app|client-[a-f0-9]+)\.js"[^>]*><\/script>/g,'');
 html=html.replace(/  <script[^>]+src="\/startup\.js[^\"]*"[^>]*><\/script>/g,'');
 html=html.replace(/\n{3,}/g,'\n\n');
-html=html.replace('</head>','  <script defer src="/startup.js?v=2"></script>\n  <script defer src="/'+name+'"></script>\n</head>');
+html=html.replace('</body>','  <script src="/startup.js?v=3"></script>\n  <script defer src="/'+name+'"></script>\n</body>');
 await writeFile(new URL('index.html',dist),html);
 console.log(name);
