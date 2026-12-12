@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 export const MAX_PRICE_AGE_MS=24*60*60*1000;
-const shops=['LuLu','Carrefour','Spinneys','Waitrose','Union Coop','Nesto','Choithrams'];
+const shops=['LuLu','Carrefour','Spinneys','Waitrose','Union Coop','Nesto','Choithrams','QualityFood'];
 const cities=['Dubai','Abu Dhabi','Sharjah','Ajman','Ras Al Khaimah','Fujairah','Umm Al Quwain'];
 const safeText=(s,n=200)=>typeof s==='string'&&s.trim().length>0&&s.length<=n;
 const instant=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)?Date.parse(value):NaN;

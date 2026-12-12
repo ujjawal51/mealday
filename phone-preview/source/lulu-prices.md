@@ -2,7 +2,7 @@
 
 Render → mealday → Environment: set private REEF_API_KEY. No key is bundled, stored in the browser, logged, or returned by the API. REEF_DAILY_CREDITS optionally sets a whole-service UTC daily request-credit cap (default 20, maximum 1000, 0 disables paid calls). MongoDB price_api_usage persists reservations across restarts and atomically limits concurrent requests. A reservation is conservative and is not refunded on failure. It is not a billing balance or a provider-enforced spending limit; this integration never buys credits or tops up the account.
 
-In Groceries, select LuLu. Each ingredient gets Find LuLu price. Signed-in users explicitly search, inspect candidates and select an exact product. Searching costs up to 2 provider credits and rechecking the chosen product up to 1; equivalent requests share a five-minute cache and preserve the original provider timestamp. No background catalogue crawling or automatic paid search runs on page load.
+In Groceries, select LuLu and open Shop at LuLu. Each remaining recipe ingredient has its needed quantity, product search, and a link to LuLu. Selected products and alternatives share the same picker as price details on the grocery list. Extra groceries can be searched on LuLu. To confirm delivery and complete checkout, open LuLu, set a delivery address, and add the products there. Signed-in users explicitly search, inspect candidates and select an exact product. Searching costs up to 2 provider credits and rechecking the chosen product up to 1; equivalent requests share a five-minute cache and preserve the original provider timestamp. No background catalogue crawling or automatic paid search runs on page load.
 
 API:
 - GET /api/lulu/status: configuration metadata only, never tests whether the key works.

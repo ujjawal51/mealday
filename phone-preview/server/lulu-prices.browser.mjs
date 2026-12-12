@@ -5,13 +5,13 @@ import {once} from 'node:events';
 import {chromium} from 'playwright';
 import {createApp} from './app.mjs';
 import {createLuluPrices} from './lulu-prices.mjs';
-let calls=0,fail=false;const state={profile:{name:'Test chef',shop:'LuLu',city:'Dubai',people:1,days:[0],mealTypes:['dinner'],budget:100},favorites:[],pantry:{},checked:[],result:{total:16,meals:[],plan:[],items:[{key:'tomato',name:'Tomatoes',unit:'g',required:750,need:600,have:150,packs:2,pack:500,cost:10,category:'Vegetables'},{key:'peas',name:'Frozen peas',unit:'g',need:210,have:0,packs:1,pack:400,cost:6,category:'Vegetables'}]}};
+let calls=0,fail=false,userId='fixture';const state={profile:{name:'Test chef',shop:'LuLu',city:'Dubai',people:1,days:[0],mealTypes:['dinner'],budget:100},favorites:[],pantry:{},checked:[],result:{total:16,meals:[],plan:[],items:[{key:'tomato',name:'Tomatoes',unit:'g',required:750,need:600,have:150,packs:2,pack:500,cost:10,category:'Vegetables'},{key:'peas',name:'Frozen peas',unit:'g',need:210,have:0,packs:1,pack:400,cost:6,category:'Vegetables'}]}};
 const product={product_id:'test-tomato',sku:'123',name:'Tomato Jordan 500 g',pack_size:'500 g',price:3.48,currency:'AED',url:'https://gcc.luluhypermarket.com/en-ae/tomato/p/123/',in_stock:true,stock:10};
 const luluPrices=createLuluPrices({key:'PRIVATE_FIXTURE_KEY',reserve:async()=>true,fetchImpl:async(url,init)=>{
  calls++;if(fail)throw Error('PRIVATE_FIXTURE_KEY');const large={...product,product_id:'large',name:'Tomato 1.5 kg',pack_size:'1.5 kg',price:11.95};const data={country:'ae',currency:'AED',...(url.endsWith('/search')?{results:[product,large]}:{product:JSON.parse(init.body).product_id==='large'?large:product})};
  return Response.json({ok:true,meta:{mode:'live',fetched_at:new Date().toISOString()},data});
 }});
-const store={session:async()=>({userId:'fixture',email:'fixture@example.com',csrf:'test-csrf'}),userByEmail:async()=>({_id:'fixture'}),kitchen:async()=>({revision:1,data:{state,history:{version:1,events:[]}}}),storePriceRecords:async()=>[]};
+const store={session:async()=>({userId,email:'fixture@example.com',csrf:'test-csrf'}),userByEmail:async()=>({_id:userId}),kitchen:async()=>({revision:1,data:{state,history:{version:1,events:[]}}}),storePriceRecords:async()=>[]};
 const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;server.on('request',createApp({store,origin,luluPrices,qualityFood:async()=>({options:[]})}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 try{
@@ -65,5 +65,40 @@ try{
  assert.equal(await page.locator('.shopping-head .section-caption').textContent(),'Planning catalogue estimate');
  assert.equal(await page.locator('.basket-price-kind').innerText(),'Catalogue estimate');
  assert(!await page.content().then(s=>s.includes('PRIVATE_FIXTURE_KEY')));
- await context.close();console.log('LuLu phone browser passed: main-row selected prices, mixed and complete totals, pack changes, expiry and failure restoration, responsive layout, no secret exposure.');
+ // The preferred-store action stays with LuLu and uses the same exact-product picker.
+ fail=false;
+ await context.close();
+ userId='fixture-review';
+ const reviewContext=await browser.newContext({viewport:{width:390,height:844}});
+ await reviewContext.addCookies([{name:'mealday_session',value:'b'.repeat(43),url:origin}]);
+ const reviewPage=await reviewContext.newPage();
+ await reviewPage.goto(origin);
+ await reviewPage.waitForSelector('body[data-view="week"]');
+ await reviewPage.locator('[data-action="go-shopping"]').click();
+ const storePicker=reviewPage.getByLabel('Supermarket',{exact:true});
+ assert.equal(await storePicker.inputValue(),'LuLu');
+ await reviewPage.getByRole('button',{name:'Shop at LuLu',exact:true}).click();
+ await reviewPage.getByRole('heading',{name:'Shop ingredients',exact:true}).waitFor();
+ const review=reviewPage.locator('.sw-retailer-row').filter({has:reviewPage.getByRole('heading',{name:'Tomatoes',exact:true})});
+ assert.match(await review.innerText(),/Need 600 g/);
+ assert.equal(await reviewPage.locator('.sw-cart').getAttribute('href'),'https://gcc.luluhypermarket.com/en-ae/grocery/');
+ await review.getByRole('button',{name:'Find LuLu products'}).click();
+ await reviewPage.getByRole('button',{name:'Search',exact:true}).click();
+ await reviewPage.getByRole('button',{name:'Use this product',exact:true}).first().click();
+ await review.getByText('2 × 500 g · AED 6.96').waitFor();
+ await review.getByRole('button',{name:'Show alternatives'}).click();
+ await reviewPage.getByRole('button',{name:'Search',exact:true}).click();
+ await reviewPage.getByRole('button',{name:'Use this product',exact:true}).last().click();
+ await review.getByText('1 × 1.5 kg · AED 11.95').waitFor();
+ assert.match(await reviewPage.locator('.sw-total').innerText(),/AED 11.95.*1\/1 items priced/);
+ assert.equal(await reviewPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await reviewPage.getByRole('button',{name:'Back to grocery list'}).click();
+ await storePicker.selectOption('Carrefour');
+ await reviewPage.getByRole('button',{name:'Shop at Carrefour',exact:true}).click();
+ assert.match(await reviewPage.getByRole('link',{name:'Open Carrefour'}).getAttribute('href'),/carrefouruae\.com/);
+ assert.equal(await reviewPage.getByRole('button',{name:'Find LuLu products'}).count(),0);
+ await reviewPage.getByRole('button',{name:'Back to grocery list'}).click();
+ await reviewPage.getByRole('button',{name:'Order matched items at QualityFood'}).click();
+ await reviewPage.getByText('QualityFood UAE',{exact:true}).waitFor();
+ await reviewContext.close();console.log('LuLu phone browser passed: main-row selected prices, mixed and complete totals, pack changes, expiry and failure restoration, preferred-store routing, alternatives, explicit QualityFood cart, responsive layout, no secret exposure.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
