@@ -15,4 +15,4 @@ export function loadRecipeEngine(){
   });
   return pending;
 }
-export async function personalizedApi(request,url,offline=false){return (await loadRecipeEngine())(request,url,offline);}
+export async function personalizedApi(request,url,offline=false,useStorePrices=false){return (await loadRecipeEngine())(request,url,offline,useStorePrices);}

@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
-import {ingredientSignature,validateOffer,quoteStorePrices,priceRequest} from './store-prices.mjs';
+import {ingredientSignature,validateOffer,quoteStorePrices,priceRequest,planningStorePacks} from './store-prices.mjs';
 import {catalogueDocuments} from './recipe-catalogue.mjs';
 import {createApp} from './app.mjs';
+import {createIngredientIndex} from './ingredient-index.mjs';
+import {api} from '../dist/api.js';
 const now=Date.parse('2026-11-22T08:00:00Z');
 const ingredients={rice:{name:'Basmati rice',unit:'g',kind:'plant'},yogurt:{name:'Plain yogurt',unit:'g',kind:'dairy',allergen:'Milk'}};
 const body={shop:'Carrefour',city:'Dubai',items:[{key:'rice',need:750,unit:'g'},{key:'yogurt',need:300,unit:'g'}]};
@@ -44,4 +46,41 @@ test('Price endpoint is read-only, does not require a session and preserves cros
   assert.equal((await fetch(origin+'/api/store-prices',{method:'POST',headers:{origin,'Content-Type':'application/json','Sec-Fetch-Site':'cross-site'},body:JSON.stringify(body)})).status,403);
   assert.equal((await fetch(origin+'/api/store-prices',{method:'GET'})).status,405);
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
+});
+
+test('weekly references use a single reviewed shop and location and reject expired and unavailable products',()=>{
+ const stock={rice:{...ingredients.rice,pack:1000,price:14,category:'Pantry'},
+   yogurt:{...ingredients.yogurt,pack:500,price:7,category:'Chilled'}};
+ const index=createIngredientIndex(stock);
+ const offers=[record('rice'),record('yogurt'),record('rice',{shop:'LuLu',price:1}),
+   record('rice',{locationId:'other-zone',price:1}),record('yogurt',{productId:'stale',price:1,validUntil:new Date(now-1000).toISOString()}),
+   record('rice',{productId:'unavailable',price:1,availability:'out-of-stock'})];
+ const result=planningStorePacks(body,offers,stock,index,now);
+ assert.equal(result.locationName,'Fixture branch');
+ assert.equal(result.packs[index.byId.rice.key].price,7.5);
+ assert.equal(result.packs[index.byId.yogurt.key].price,3.25);
+ assert.deepEqual(planningStorePacks({...body,shop:'Spinneys'},offers,stock,index,now).packs,{});
+});
+test('weekly plan and quote use reviewed packs and keep missing items as catalogue estimates',async()=>{
+ const profile={people:2,budget:180,minutes:90,diet:'Any',cuisine:'South Asian',city:'Dubai',shop:'Carrefour',
+   days:[0,1],mealTypes:['dinner'],appliances:['Hob','Oven','Microwave','Air fryer'],allergies:[]};
+ const call=async(path,payload,pricing)=>{
+   const url=new URL('https://mealday.test/api/'+path);
+   const response=await api(new Request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),url,pricing);
+   const result=await response.json();
+   assert.ok(response.ok,result.error);return result;
+ };
+ const original=await call('plan',{profile,pantry:{},seed:3});
+ const line=original.items.find(item=>item.packs>0);
+ const reference={pack:line.need/2,price:1,unit:line.unit,checkedAt:record('rice').checkedAt,validUntil:record('rice').validUntil};
+ const pricing={packs:{[line.key]:reference},locationName:'Fixture branch'};
+ const priced=await call('quote',{profile,pantry:{},plan:original.plan},pricing);
+ assert.equal(priced.pricingMode,'store-estimate');
+ assert.equal(priced.storeBudget.shop,'Carrefour');
+ assert.equal(priced.storeBudget.reviewed,1);
+ assert.equal(priced.items.find(item=>item.key===line.key).cost,2);
+ assert.equal(priced.total,Math.round((original.total-line.cost+2)*100)/100);
+ const rebuilt=await call('plan',{profile:{...profile,budget:Math.max(20,Math.ceil(priced.total))},pantry:{},seed:3},pricing);
+ assert.ok(rebuilt.total<=Math.max(20,Math.ceil(priced.total)));
+ assert.equal(rebuilt.storeBudget.locationName,'Fixture branch');
 });

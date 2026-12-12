@@ -1,10 +1,11 @@
+import {createIngredientIndex} from './ingredient-index.mjs';
 import {findPantryDinners} from './pantry-dinners.mjs';
 import {planRetailWeek} from './retail-week.mjs';
 // Isolate the planning snapshot from the bundled catalogue used for imports.
 import {installLiveCatalogue,retailWeekInputs} from '../dist/api.js?retail-planner';
 import {quoteWeek} from './shop-week-quote.mjs';
 import {createQualityFood} from './qualityfood.mjs';
-import {priceRequest,quoteStorePrices} from './store-prices.mjs';
+import {priceRequest,quoteStorePrices,shops,planningStorePacks} from './store-prices.mjs';
 import {liveCatalogue,catalogueSummary,liveRecipeDetail,matchesCatalogueTag} from './live-catalogue.mjs';
 import {isIP} from 'node:net';
 import {gzip} from 'node:zlib';
@@ -19,7 +20,7 @@ import {validateFeedback} from './feedback.mjs';
 const DAY=86400000;
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.ico':'image/x-icon','.woff2':'font/woff2'};
 let plannerRevision;
-export function createApp({store,origin,production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
+export function createApp({store,origin,production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
   const limits=new Map();let dummy,wireCache;
   const googleCookieName=production?'__Host-mealday_google':'mealday_google';
   const googleCookie=(value,maxAge)=>`${googleCookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${production?'; Secure':''}`;
@@ -89,6 +90,27 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
           try{return send(200,await qualityFood(query.toLowerCase()),{'Cache-Control':'public, max-age=60'});}
           catch{return send(503,{error:'QualityFood products could not load. Try again.'});}
         }
+        if(path==='/api/supermarkets/planning-prices'){
+          if(req.method!=='POST')return send(405,{error:'Send a grocery price request.'},{Allow:'POST'});
+          const input=priceRequest({...await body(4096,'Planning price request is too large.'),items:[]});
+          const now=Date.now();
+          if(!store.storePriceRecords||!shops.includes(input.shop)||input.shop==='QualityFood')return send(200,{packs:{},locationName:null});
+          const snapshot=await liveCatalogue(store);
+          const records=await store.storePriceRecords(input.shop,input.city,Object.keys(snapshot.ingredients));
+          return send(200,planningStorePacks(input,records,snapshot.ingredients,createIngredientIndex(snapshot.ingredients),now));
+        }
+        if(path==='/api/supermarkets/records'){
+          if(req.method!=='POST')return send(405,{error:'Send a grocery price request.'},{Allow:'POST'});
+          const {city,item}=await body(4096,'Price comparison request is too large.')??{};
+          const targets=shops.filter(shop=>shop!=='QualityFood');
+          const requests=targets.map(shop=>priceRequest({shop,city,items:[item]}));
+          const records=await Promise.all(requests.map(input=>store.storePriceRecords?.(input.shop,city,[item.key])??[]));
+          const catalogue=records.some(list=>list.length)?await liveCatalogue(store):{ingredients:{}};
+          return send(200,{city,stores:requests.map((input,index)=>{
+            const quote=quoteStorePrices(input,records[index],catalogue.ingredients);
+            return {shop:input.shop,locationName:quote.locationName,item:quote.items[0]};
+          })});
+        }
         if(path==='/api/store-prices'){
           if(req.method!=='POST')return send(405,{error:'Send a grocery price request.'},{Allow:'POST'});
           let raw='',size=0;
@@ -127,6 +149,7 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
           return send(200,{recipes:matches.slice(offset,offset+18).map(catalogueSummary),count:matches.length,next:offset+18<matches.length?offset+18:null,revision:snapshot.revision});
         }
         if(path==='/api/lulu/status'&&req.method==='GET')return send(200,luluPrices?luluPrices.status():{configured:false});
+        if(path==='/api/supermarkets/status'&&req.method==='GET')return send(200,comparison?.status()??{configured:false,retailers:[]});
         const rawCookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1);
         let session=rawCookie&&/^[\w-]{43}$/.test(rawCookie)?await store.session(digest(rawCookie)):null;
         let accountUser=session?await store.userByEmail(session.email):null;
@@ -199,15 +222,16 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
         }
         if(!session)return send(401,{error:'Sign in to access your backup.'});
         if(req.method!=='GET'&&req.headers['x-csrf-token']!==session.csrf)return send(403,{error:'Session verification failed. Refresh and try again.'});
-        if(['/api/lulu/search','/api/lulu/product'].includes(path)){
+        if(['/api/lulu/search','/api/lulu/product','/api/supermarkets/compare'].includes(path)){
+          const comparing=path==='/api/supermarkets/compare';
           if(req.method!=='POST')return send(405,{error:'Use POST for a price lookup.'},{Allow:'POST'});
-          if(!luluPrices)return send(503,{error:'LuLu price lookup is not configured.'});
-          const stamp=Date.now(),rateKey='lulu:'+session.userId;let rate=limits.get(rateKey);
+          if(comparing?!comparison:!luluPrices)return send(503,{error:'Supermarket price lookup is unavailable.'});
+          const stamp=Date.now(),rateKey=(comparing?'compare:':'lulu:')+session.userId;let rate=limits.get(rateKey);
           if(!rate||rate.until<stamp){if(limits.size>=10000)limits.clear();rate={count:0,until:stamp+60000};limits.set(rateKey,rate);}
           if(++rate.count>10)return send(429,{error:'Please wait a minute before another price lookup.'});
           let raw='',size=0;for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413,{error:'Price lookup request is too large.'});raw+=chunk.toString();}
           let input;try{input=JSON.parse(raw);}catch{return send(400,{error:'Invalid price request.'});}
-          return send(200,await luluPrices[path.endsWith('/search')?'search':'product'](input));
+          return send(200,comparing?await comparison.compare(input):await luluPrices[path.endsWith('/search')?'search':'product'](input));
         }
         if(path==='/api/account'&&req.method==='DELETE'){
           const key='delete:'+session.userId,stamp=Date.now();let rate=limits.get(key);

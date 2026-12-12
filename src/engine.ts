@@ -36,7 +36,8 @@ r('potato-salad','Lemon potato & chickpea salad',25,['Hob'],'vegan',[['potato',1
 r('cheese-wrap','Crispy cheese & spinach wraps',15,['Hob'],'vegetarian',[['wraps',2],['cheese',40],['spinach',70],['tomato',60]],['Wash the spinach and tomato. Dice the tomato and grate the cheese.','Wilt the spinach in a pan with a splash of water. Drain excess water.','Place spinach, tomato and cheese inside each wrap and fold over.','Warm each folded wrap in a dry frying pan, turning once, until crisp and the cheese has melted.'],['Quick','Comfort'],1),
 r('simple-rice','Chickpea & spinach rice',25,['Hob'],'vegan',[['rice',60],['chickpeas',120],['spinach',60],['onion',30],['oil',5]],['Rinse rice, spinach and drained chickpeas. Dice the onion.','Soften onion in the oil. Add rice and cook with water according to the rice packet.','When rice is almost ready, fold in the chickpeas and spinach. Cover and heat through.','Check that the rice is tender. Rest for a few minutes, fluff and serve.'],['Family','Comfort'],0)
 ];
-export type Profile={name:string;people:number;days:number[];budget:number;diet:string;allergies:string[];minutes:number;appliances:string[];city:string;mood:string;source:string;shop:string;availableIngredients?:string[];dislikedIngredients?:string[];preferredStyles?:string[];mealStyleRecipeIds?:string[];completeMealRecipeIds?:string[];fullDay?:boolean;mealTypes?:string[];mealDefaults?:Record<string,string>;packedLunch?:boolean;lowCook?:boolean;cuisine?:string;cuisines?:string[];enabledDraftIds?:string[];repeatDays?:number;allowRepeats?:boolean;ingredientSchemaVersion?:number};
+export type GroceryPackReference={pack:number;price:number;unit:string;checkedAt:string;validUntil:string};
+export type Profile={name:string;people:number;days:number[];budget:number;diet:string;allergies:string[];minutes:number;appliances:string[];city:string;mood:string;source:string;shop:string;availableIngredients?:string[];dislikedIngredients?:string[];preferredStyles?:string[];mealStyleRecipeIds?:string[];completeMealRecipeIds?:string[];fullDay?:boolean;mealTypes?:string[];mealDefaults?:Record<string,string>;packedLunch?:boolean;lowCook?:boolean;cuisine?:string;cuisines?:string[];enabledDraftIds?:string[];repeatDays?:number;allowRepeats?:boolean;ingredientSchemaVersion?:number; groceryPacks?:Record<string,GroceryPackReference>; groceryLocation?:string|null};
 export type Slot={day:number;recipeId:string;cooked?:boolean;meal?:string;mode?:string};
 export const initialProfile:Profile={name:'',people:2,days:[0,1,2,3,4],budget:150,diet:'Any',allergies:[],minutes:30,appliances:['Hob'],city:'Dubai',mood:'Everyday',source:'',shop:'',cuisine:'UAE mix',fullDay:true,mealTypes:['dinner'],ingredientSchemaVersion:1};
 const ingredientKinds:Record<string,'plant'|'dairy'|'egg'|'meat'|'fish'>={salt:'plant',blackpepper:'plant',garlic:'plant',butter:'dairy',water:'plant',rice:'plant',pasta:'plant',chickpeas:'plant',lentils:'plant',bread:'plant',wraps:'plant',tomato:'plant',cucumber:'plant',onion:'plant',pepper:'plant',spinach:'plant',potato:'plant',carrot:'plant',yogurt:'dairy',cheese:'dairy',egg:'egg',chicken:'meat',tuna:'fish',oil:'plant',lemon:'plant',oats:'plant'};
@@ -58,6 +59,10 @@ export const canonicalIngredientId=(key:string)=>identities().byId[key]?.key||ke
 export const canonicalIngredients=()=>identities().canonical;
 export function normalizePantry(pantry:Record<string,number>){const result:Record<string,number>={};for(const [id,amount]of Object.entries(pantry)){const n=Number(amount);if(!Number.isFinite(n)||n<=0)continue;if(!stock[id]){result[id]=n;continue;}const item=identities().byId[id];if(item)result[item.key]=Math.round(((result[item.key]||0)+n*item.factor)*1e9)/1e9;}return result;}
 export function setPantryAmount(pantry:Record<string,number>,key:string,amount:number){const result=normalizePantry(pantry);const id=canonicalIngredientId(key);result[id]=Number.isFinite(amount)?Math.max(0,amount):0;return result;}
+function groceryPack(key:string,item:Ingredient,p:Profile){
+ const reference=p.groceryPacks?.[key];
+ return reference?.unit===item.unit?reference:undefined;
+}
 export function basket(plan:Slot[],p:Profile,pantry:Record<string,number>={}){
  if(!Number.isFinite(p.people)||p.people<=0)throw Error('Choose a valid household size.');
  const quantities:Record<string,number>={},sourceKeys:Record<string,Set<string>>={},haveById=normalizePantry(pantry);
@@ -67,10 +72,12 @@ export function basket(plan:Slot[],p:Profile,pantry:Record<string,number>={}){
   const item=identities().canonical[key];if(!Number.isFinite(item.pack)||item.pack<=0||!Number.isFinite(item.price)||item.price<0)throw Error('A pack size or price is missing for '+item.name+'.');
   // Integer micro-units avoid floating-point boundary overbuying without rounding
   // tiny positive requirements down to zero. All recipe source units are retained.
-  const requiredMicro=Math.max(1,Math.round(amount*1e6)),haveMicro=Math.floor((haveById[key]||0)*1e6+1e-7),packMicro=Math.floor(item.pack*1e6+1e-7);
+  const requiredMicro=Math.max(1,Math.round(amount*1e6)),haveMicro=Math.floor((haveById[key]||0)*1e6+1e-7);
+  const reference=groceryPack(key,item,p),pack=reference?.pack??item.pack,price=reference?.price??item.price;
+  const packMicro=Math.floor(pack*1e6+1e-7);
   if(packMicro<1)throw Error('Invalid pack size for '+item.name+'.');
-  const needMicro=Math.max(0,requiredMicro-haveMicro),packs=Math.ceil(needMicro/packMicro),priceCents=Math.round(item.price*100);
-  return {...item,key,sourceKeys:[...sourceKeys[key]],required:requiredMicro/1e6,have:haveMicro/1e6,need:needMicro/1e6,packs,cost:packs*priceCents/100,leftover:(packs*packMicro-needMicro)/1e6};
+  const needMicro=Math.max(0,requiredMicro-haveMicro),packs=Math.ceil(needMicro/packMicro),priceCents=Math.round(price*100);
+  return {...item,pack,price,storeReference:reference?.checkedAt,key,sourceKeys:[...sourceKeys[key]],required:requiredMicro/1e6,have:haveMicro/1e6,need:needMicro/1e6,packs,cost:packs*priceCents/100,leftover:(packs*packMicro-needMicro)/1e6};
  });
 }
 export function total(plan:Slot[],p:Profile,pantry:Record<string,number>={}){return basket(plan,p,pantry).reduce((n,item)=>n+Math.round(item.cost*100),0)/100;}
@@ -218,7 +225,9 @@ export function generateDayPlan(p:Profile,pantry:Record<string,number>={},seed=0
  const have=normalizePantry(pantry),seen=new Set(recentMeals(memory.history||[]).map(h=>h.recipeId));
  const vectorCache=new Map<string,Record<string,number>>();
  const vector=(r:Recipe)=>{let v=vectorCache.get(r.id);if(!v){v=Object.fromEntries(basket([{day:0,recipeId:r.id}],p).map(i=>[i.key,Math.round(i.required*1e6)]));vectorCache.set(r.id,v)}return v};
- const packCost=(key:string,micro:number)=>{const item=canonicalIngredients()[key],pack=Math.round(item.pack*1e6),need=Math.max(0,micro-Math.round((have[key]||0)*1e6));return Math.ceil(need/pack)*Math.round(item.price*100)};
+ const packCost=(key:string,micro:number)=>{const item=canonicalIngredients()[key],reference=groceryPack(key,item,p);
+  const pack=Math.floor((reference?.pack??item.pack)*1e6+1e-7),need=Math.max(0,micro-Math.floor((have[key]||0)*1e6+1e-7));
+  return Math.ceil(need/pack)*Math.round((reference?.price??item.price)*100)};
  type State={plan:Slot[];q:Record<string,number>;cost:number;used:Set<string>;penalty:number;score:number};
  let beam:State[]=[{plan:[],q:{},cost:0,used:new Set(),penalty:0,score:0}];
  const order=slots.map((_,i)=>i).sort((a,b)=>families[a].length-families[b].length);

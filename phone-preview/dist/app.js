@@ -63,7 +63,7 @@ const esc = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<
 const money = amount => new Intl.NumberFormat('en-AE',{minimumFractionDigits:0,maximumFractionDigits:2}).format(amount);
 const quantity = n => new Intl.NumberFormat('en-AE',{maximumFractionDigits:2}).format(n);
 const cap = word => word.charAt(0).toUpperCase()+word.slice(1);
-const defaults = {name:'',city:'Dubai',shop:'LuLu',people:2,budget:150,minutes:30,cuisine:'UAE mix',diet:'Any',days:[0,1,2,3,4],mealTypes:['dinner'],allergies:[],appliances:['Hob'],cuisines:['UAE mix'],priorities:['Everyday']};
+const defaults = {name:'',city:'Dubai',shop:'Any supermarket',people:2,budget:150,minutes:30,cuisine:'UAE mix',diet:'Any',days:[0,1,2,3,4],mealTypes:['dinner'],allergies:[],appliances:['Hob'],cuisines:['UAE mix'],priorities:['Everyday']};
 const key = 'mealday.android.v1';
 function read() {
   try { const value=JSON.parse(localStorage.getItem(key)||'null'); return value&&value.profile&&value.pantry?value:null; }
@@ -114,15 +114,14 @@ async function allocated(raw,ledger=state.pantryDinners){
   if(!ledger)return {pantry:raw,extras:state.extraGroceries};
   return (await import(allocationUrl)).dinnerBasket(state,raw,ledger);
 }
-async function request(path,body,offline=false,ledger=state.pantryDinners) {
+async function request(path,body,offline=false,ledger=state.pantryDinners,useStorePrices=state.result?.pricingMode==='store-estimate') {
   if(body?.pantry && ledger)body={...body,pantry:(await allocated(body.pantry,ledger)).pantry};
-  const estimated=state.result?.pricingMode==='estimate';
-  const retailerSwap=!estimated;
+  const retailerSwap=!useStorePrices&&state.result?.pricingMode!=='estimate'&&state.result?.pricingMode!=='store-estimate';
   if(body&&retailerSwap&&['/api/swaps','/api/store-swaps','/api/swap'].includes(path))body={...body,priceSource:'retailer'};
   if(body&&['/api/plan','/api/swaps','/api/swap'].includes(path))body={...body,signals:recommendationSignals()};
   const url=new URL(path,location.origin);
   const init=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
-  const res=await api(new Request(url,init),url,offline);
+  const res=await api(new Request(url,init),url,offline,useStorePrices&&/^(?:\/api\/(?:plan|quote|swap|swaps))$/.test(path));
   const mode=res.headers.get('X-Mealday-Catalogue');
   if(mode&&mode!==lastCatalogueMode){
     if(mode==='cached-offline')notify('Recipe service unavailable. Using your last synced catalogue; recent edits may be missing.');
@@ -133,7 +132,7 @@ async function request(path,body,offline=false,ledger=state.pantryDinners) {
   if(!res.ok)throw Error(data.error||'Mealday could not finish this action. Please try again.');
   if(path==='/api/swap'){
     if(retailerSwap){await loadStorePricing();await storePricing.verifyPlanEdit(data,state);}
-    else data.pricingMode='estimate';
+    else data.pricingMode ||= 'estimate';
   }
 
   return data;
@@ -158,6 +157,7 @@ function initNavigation(){
 }
 const qualityFoodName='QualityFood';
 let leaveShopWeek, directShopRequest=false, reviewStoreOverride=null;
+const hasStoreEstimate=shop=>supermarkets.includes(shop)&&shop!==qualityFoodName&&shop!=='Any supermarket';
 function selectedReviewStore(){
   const preferred=state.profile.shop;
   return reviewStoreOverride||(retailers.has(preferred)?preferred:qualityFoodName);
@@ -181,7 +181,17 @@ function getStoreBasket(){
   }else activeStoreBasket.refreshIfStale();
   return activeStoreBasket;
 }
+function storeEstimateNote(budget){
+  if(!budget?.reviewed)return 'Catalogue estimates · No reviewed packs available for this plan';
+  return budget.reviewed+' of '+budget.items+' items use reviewed '+budget.shop+' packs'+(budget.locationName?' · '+budget.locationName:'');
+}
 function quoteCard(){
+  const budget=state.result?.storeBudget;
+  if(budget){
+    return '<div class="overview-card"><span>'+esc(budget.reviewed?budget.shop+' weekly grocery estimate':'Weekly grocery estimate')+
+      '</span><div class="overview-cost"><strong>AED '+priceMoney(state.result.total)+'</strong></div><small>'+esc(storeEstimateNote(budget))+'</small>'+
+      (state.result.total>Number(state.profile.budget)?'<small>Above your AED '+priceMoney(state.profile.budget)+' grocery budget</small>':'')+'</div>';
+  }
   if(state.result?.pricingMode==='estimate'){
     return '<div class="overview-card"><span>Weekly grocery estimate</span><div class="overview-cost"><strong>AED '+priceMoney(state.result.total)+'</strong></div><small>Catalogue pack prices · groceries for planned meals</small></div>';
   }
@@ -275,7 +285,7 @@ function week(){
   const items=result?.items.filter(item=>item.packs>0)||[];
   const extras=state.extraGroceries||[],total=items.length+extras.length;
   const bought=items.filter(item=>state.checked.includes(item.key)).length+extras.filter(i=>i.checked).length;
-  return '<header class="plan-greeting"><p class="plan-salutation">Good '+(new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening')+'</p><h1>'+(p.name?'Chef '+esc(p.name)+'!':'My week')+'</h1>'+button(result?.pricingMode==='estimate'?'Estimated plan':result?'Priced with QualityFood':'Plan preferences','go-plan','shop-pill','shopping')+'</header>'+
+  return '<header class="plan-greeting"><p class="plan-salutation">Good '+(new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening')+'</p><h1>'+(p.name?'Chef '+esc(p.name)+'!':'My week')+'</h1>'+button(result?.storeBudget?esc(result.storeBudget.shop)+' plan':result?.pricingMode==='estimate'?'Estimated plan':result?'Priced with QualityFood':'Plan preferences','go-plan','shop-pill','shopping')+'</header>'+
     '<section class="plan-overview" aria-label="Weekly budget and groceries">'+quoteCard()+
     '<button class="overview-card grocery-link" type="button" data-action="go-shopping"><span>Tap to view</span><strong>Grocery list</strong><small>'+bought+'/'+total+' items bought</small><progress max="'+Math.max(total,1)+'" value="'+bought+'" aria-label="Grocery shopping progress"></progress></button></section>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>'+planRecovery():'')+
@@ -387,9 +397,11 @@ async function generate(profile=state.profile,rollover=null,estimate=false){
     if(onboarding)await new Promise(resolve=>setTimeout(resolve,40));
     await loadStorePricing();
     const raw=rollover?.pantry??state.pantry, allocation=await allocated(raw);
-    const result=estimate
-      ? {...await request('/api/plan',{profile,pantry:raw,seed}), pricingMode:'estimate'}
-      : await storePricing.buildStoreWeek(request,profile,raw,seed,recommendationSignals(),allocation.extras,allocation.pantry);
+    const useStorePrices=!estimate&&hasStoreEstimate(profile.shop);
+    const result=estimate||useStorePrices
+      ? await request('/api/plan',{profile,pantry:raw,seed},false,state.pantryDinners,useStorePrices)
+      : await storePricing.buildStoreWeek((path,body)=>request(path,body,false,state.pantryDinners,false),profile,raw,seed,recommendationSignals(),allocation.extras,allocation.pantry);
+    result.pricingMode ||= 'estimate';
     if(attempt!==requestId||state!==previous)return;
     if(rollover&&state.result!==rollover.plan)throw Error('Your plan changed. Reopen the pantry update to try again.');
     if(onboarding&&['setup','account'].includes(view)){
@@ -585,7 +597,7 @@ function shopping(){
    const record=currentStorePrices()?.data?.items.find(r=>r.key===i.key),recorded=record?.status==='recorded-price',checked=state.checked.includes(i.key);
    const packs=recorded?record.packs:i.packs,pack=recorded?record.packLabel:quantity(i.pack)+' '+i.unit;
    const have=Number(i.have)||0,remaining=i.need,totalNeeded=i.required??remaining+have;
-   return '<div class="priced-grocery-item"><label class="basket-row '+(checked?'checked':'')+'"><input aria-label="Bought '+esc(i.name)+'" type="checkbox" data-grocery="'+esc(i.key)+'" '+(checked?'checked':'')+'><img class="ingredient-image" src="'+ingredientPicture(i.name)+'" alt="" width="42" height="42" loading="lazy" decoding="async"><span class="basket-copy"><strong>'+esc(i.name)+'</strong><span class="basket-pack">'+packs+' × '+esc(pack)+'</span><small class="basket-needed">('+quantity(remaining)+' '+esc(i.unit)+' needed)</small><small class="basket-quantities">Recipe '+quantity(totalNeeded)+' · At home '+quantity(have)+' · Needed '+quantity(remaining)+' '+esc(i.unit)+'</small><small class="basket-price-kind">'+(recorded?'Recorded product price':'Catalogue estimate')+'</small></span><span class="basket-buy-quantity">'+(packs>1?packs+' × ':'')+esc(pack)+'</span><span class="price">'+'AED '+priceMoney(recorded?record.subtotal:i.cost)+'</span></label>'+storePriceRow(i)+'</div>';
+   return '<div class="priced-grocery-item"><label class="basket-row '+(checked?'checked':'')+'"><input aria-label="Bought '+esc(i.name)+'" type="checkbox" data-grocery="'+esc(i.key)+'" '+(checked?'checked':'')+'><img class="ingredient-image" src="'+ingredientPicture(i.name)+'" alt="" width="42" height="42" loading="lazy" decoding="async"><span class="basket-copy"><strong>'+esc(i.name)+'</strong><span class="basket-pack">'+packs+' × '+esc(pack)+'</span><small class="basket-needed">('+quantity(remaining)+' '+esc(i.unit)+' needed)</small><small class="basket-quantities">Recipe '+quantity(totalNeeded)+' · At home '+quantity(have)+' · Needed '+quantity(remaining)+' '+esc(i.unit)+'</small><small class="basket-price-kind">'+(recorded?'Recorded product price':i.storeReference?'Reviewed pack used in plan estimate':'Catalogue estimate')+'</small></span><span class="basket-buy-quantity">'+(packs>1?packs+' × ':'')+esc(pack)+'</span><span class="price">'+'AED '+priceMoney(recorded?record.subtotal:i.cost)+'</span></label>'+storePriceRow(i)+'</div>';
   }).join('')+'</div></section>';
  }).join('');
  const extraRows=extraGroceryList(shown===0?listActions:'');shown+=extras.filter(i=>shoppingVisible(i.checked)).length;
@@ -606,7 +618,7 @@ function shopping(){
   (bought<total?button('Order matched items at QualityFood','order-week','ghost wide','shopping'):'')+
   button('Shop or share','shop-share','ghost wide grocery-handoff','share')+(state.result?button('Compare receipt','compare-checkout','ghost wide'):'')+'</section>'+
   planProtection()+pantryUsedSummary(state.result)+
- (state.result?'<section class="shopping-price-area" aria-label="Grocery pricing"><div class="surface-card shopping-head"><div><p class="section-caption">Planning catalogue estimate</p><strong>AED '+priceMoney(state.result.total)+'</strong><p class="subtle">'+esc(state.profile.shop)+' · '+esc(state.profile.city||'Dubai')+'<br>Delivery and checkout fees not included</p></div></div>'+storePricePanel()+button('Compare with my checkout','compare-checkout','ghost wide')+'<details class="surface-card price-explanation"><summary>Estimate &amp; pack details</summary><p>Catalogue estimates use assumed pack prices. Selected retailer products are shown separately with source and retrieval time. Delivery fees and checkout availability are not confirmed.</p></details></section>':'')+'<div class="setting-list pantry-shortcut">'+settingRow('Already have something?','go-pantry','Update your pantry to adjust the grocery list')+'</div></div>';
+ (state.result?'<section class="shopping-price-area" aria-label="Grocery pricing"><div class="surface-card shopping-head"><div><p class="section-caption">'+(state.result.storeBudget?.reviewed?'Weekly grocery estimate':'Planning catalogue estimate')+'</p><strong>AED '+priceMoney(state.result.total)+'</strong><p class="subtle">'+esc(state.profile.shop)+' · '+esc(state.profile.city||'Dubai')+'<br>Delivery and checkout fees not included</p></div></div>'+storePricePanel()+button('Compare with my checkout','compare-checkout','ghost wide')+'<details class="surface-card price-explanation"><summary>Estimate &amp; pack details</summary><p>Catalogue estimates use assumed pack prices. Selected retailer products are shown separately with source and retrieval time. Delivery fees and checkout availability are not confirmed.</p></details></section>':'')+'<div class="setting-list pantry-shortcut">'+settingRow('Already have something?','go-pantry','Update your pantry to adjust the grocery list')+'</div></div>';
 
 }
 const retailers=new Map([
@@ -739,7 +751,7 @@ async function changePantry(id,amount){
     const allocation=await allocated(next,ledger);
     const result=previous.result?await request('/api/quote',{profile:previous.profile,pantry:next,plan:previous.result.plan},false,ledger):null;
     if(state!==previous)throw Error('Your kitchen changed. Open the ingredient and try again.');
-    if(result){confirmRecipeVersions(previous.result,result);result.pricingMode='estimate';}
+    if(result){confirmRecipeVersions(previous.result,result);result.pricingMode ||= 'estimate';}
     state={...state,pantryDinners:ledger,extraGroceries:allocation.extras,checked:result?keepChecked(state.result,result,state.checked):[],pantry:next,pantryMarked:marks,result};
     persist();notify(amount?'Pantry saved.':'Ingredient removed.');return true;
   }catch(err){notify(err.message);return false;}
@@ -1091,7 +1103,7 @@ document.addEventListener('click',async event=>{
         const {extras}=await allocated(previous.pantry,ledger);
         const result=previous.result?await request('/api/quote',{profile:previous.profile,pantry:previous.pantry,plan:previous.result.plan},false,ledger):null;
         if(state!==previous||!dialog.open||view!=='pantry')return;
-        if(result){confirmRecipeVersions(previous.result,result);result.pricingMode='estimate';}
+        if(result){confirmRecipeVersions(previous.result,result);result.pricingMode ||= 'estimate';}
         state={...previous,pantryDinners:ledger,extraGroceries:extras,result,checked:result?keepChecked(previous.result,result,previous.checked):previous.checked};
         persist();dialog.close();
         if(showList){shoppingFilter='all';setView('shopping');notify('Shopping list updated.');}
@@ -1399,6 +1411,18 @@ document.addEventListener('change',async event=>{
     state={...state,profile:{...state.profile,shop:el.value}};
     shoppingRetailer=null;
     persist();
+    screen.innerHTML=shopping();
+    const previous=state;
+    if(previous.result?.plan?.length){
+      try{
+        const result=await request('/api/quote',{profile:previous.profile,pantry:previous.pantry,plan:previous.result.plan},
+          false,previous.pantryDinners,hasStoreEstimate(previous.profile.shop));
+        if(state===previous){
+          result.pricingMode ||= 'estimate';
+          state={...previous,result};persist();
+        }
+      }catch{if(state===previous)notify('Could not update the plan estimate. Try rebuilding with this supermarket.');}
+    }
     if(state.result)await refreshStorePrices(true);
     else screen.innerHTML=shopping();
     if(view==='shopping')screen.querySelector('[name="shopping-store"]')?.focus({preventScroll:true});
@@ -1788,7 +1812,7 @@ function quickStart(){
   const hint=error?'<div class="notice" role="alert"><strong>'+(storeError?'QualityFood pricing':'Let’s adjust your plan')+'</strong><p>'+esc(error.replace(/ after recent-history exclusions/,'').replace(/,? or allow recently suggested meals in Plan settings/,''))+'</p>'+
     (storeError?'<p>You can use catalogue pack estimates with the same budget and preferences.</p>':'<p>Your budget, diet and exclusions stay as entered. Edit the time or days below.</p>')+'</div>'+planRecovery():'';
   return '<section class="quick-start-page"><header>'+button('Back','quick-cancel','ghost small','back',busy?'disabled':'')+'<p class="section-caption">MEALDAY · QUICK START</p><h1>Plan your first week</h1><p>See your meals and grocery estimate without signing up.</p></header>'+
-    '<p class="quick-help">Weekly pack pricing by QualityFood UAE. Delivery fees are shown at retailer checkout.</p>'+hint+'<form id="quick-start-form" class="plan-form"><fieldset class="surface-card quick-start-fields" '+(busy?'disabled':'')+'><legend>Your dinner plan</legend>'+
+    '<p class="quick-help">Your selected supermarket guides the weekly pack estimate. Delivery fees are shown at retailer checkout.</p>'+hint+'<form id="quick-start-form" class="plan-form"><fieldset class="surface-card quick-start-fields" '+(busy?'disabled':'')+'><legend>Your dinner plan</legend>'+
     '<label class="field">People<input class="control" name="people" type="number" min="1" max="12" step="1" required value="'+esc(p.people)+'"></label>'+cuisine+
     '<label class="field">Weekly budget (AED)<input class="control" name="budget" type="number" min="20" max="5000" step="0.01" required value="'+esc(p.budget)+'"></label>'+
     '<p class="quick-help">Default: 5 weekday dinners · 30 minutes · hob. Change any of these below.</p>'+

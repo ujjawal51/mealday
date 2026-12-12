@@ -1,3 +1,4 @@
+import {mountComparison} from './supermarket-comparison.js';
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = value => 'AED '+Number(value).toFixed(2);
 const checkedTime = new Intl.DateTimeFormat('en-AE',{timeZone:'Asia/Dubai',dateStyle:'medium',timeStyle:'short'});
@@ -26,11 +27,13 @@ export function mount(host,{retailer,url,rows,extras,profile,back}){
       return '<article class="sw-retailer-row"><h2>'+escape(row.name)+'</h2>'+
         (required?'<p class="sw-need">Need '+escape(required)+'</p>':'')+
         (isLulu&&index<rows.length?'<div class="sw-lulu-selection"></div><button type="button" class="sw-choice" data-lulu-row="'+index+'">Find LuLu products</button>':'')+
+        (index<rows.length?'<button type="button" class="sw-choice" data-compare-row="'+index+'">Compare supermarket prices</button>':'')+
         (isLulu?retailerLink(luluSearch(row.name),'Search on LuLu website'):'')+'</article>';
     }).join('')+'</div>'+
     '<div class="sw-bar"><div class="sw-total" aria-live="polite">'+(isLulu?'<small>LuLu catalogue subtotal</small><strong></strong>':'<small>'+(rows.length+extras.length)+' items left to buy</small>')+
     '</div>'+retailerLink(url,'Open '+retailer,'sw-cart')+'</div>');
-  if(!isLulu)return ()=>{};
+  const closeComparison=mountComparison(host,rows,profile);
+  if(!isLulu)return closeComparison;
   const progress=host.querySelector('.sw-progress'), total=host.querySelector('.sw-total strong');
   const selections=[...host.querySelectorAll('.sw-lulu-selection')], buttons=[...host.querySelectorAll('[data-lulu-row]')];
   buttons.forEach((button,index)=>{button.onclick=()=>lulu?.open(rows[index],{manual:true});});
@@ -64,5 +67,5 @@ export function mount(host,{retailer,url,rows,extras,profile,back}){
   }
   const unsubscribe=lulu?.subscribe(update);
   update();
-  return ()=>{unsubscribe?.();lulu?.close();};
+  return ()=>{closeComparison();unsubscribe?.();lulu?.close();};
 }
