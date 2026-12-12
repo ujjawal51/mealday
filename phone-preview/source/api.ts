@@ -5,7 +5,7 @@ import {nutritionForRecipe} from '../dist/nutrition.js';
 import {
   assertPlanPreferences, assertWithinBudget, basket, canonicalIngredients, compatible,
   dishKey, generateDayPlan, mealChoices, normalizePantry, initialProfile, recipes, stock, total,
-  type Profile, type Recipe, type Slot,
+  type GroceryPackReference, type Profile, type Recipe, type Slot,
   replaceCatalogue,
 } from '../../src/engine';
 import {mealSwapChoices} from '../../src/mealSwapChoices';
@@ -18,7 +18,7 @@ const meals = ['breakfast','lunch','dinner'];
 const appliances = ['Hob','Oven','Microwave','Air fryer'];
 const allergies = ['Gluten','Milk','Egg','Peanuts','Tree nuts','Fish','Shellfish','Sesame','Soy'];
 const cities = ['Dubai','Abu Dhabi','Sharjah','Ajman','Ras Al Khaimah','Fujairah','Umm Al Quwain'];
-const shops = ['LuLu','Carrefour','Spinneys','Waitrose','Union Coop','Nesto','Choithrams','Any supermarket'];
+const shops = ['LuLu','Carrefour','Spinneys','Waitrose','Union Coop','Nesto','Choithrams','QualityFood','Any supermarket'];
 replaceCatalogue(backup.ingredients as any,prepareCompleteMeals(backup.recipes as Recipe[],backup.ingredients as any));
 const catalog = new Map(recipes.filter(r => r.reviewStatus !== 'draft' && r.mealTypes?.length && Number.isFinite(recipeTotalMinutes(r))).map(r => [r.id,r]));
 let pantryCatalog = canonicalIngredients();
@@ -130,11 +130,15 @@ function recipeDetail(r:Recipe){
 }
 function planResult(plan:Slot[],p:Profile,kitchen:Record<string,number>) {
   assertPlanPreferences(plan,p);
+  const items=basket(plan,p,kitchen);
+  const purchases=items.filter(item=>item.packs>0);
+  const storeBudget=p.groceryPacks?{shop:p.shop,city:p.city,locationName:p.groceryLocation,
+    reviewed:purchases.filter(item=>item.storeReference).length,items:purchases.length}:null;
   return {plan,recipes:Object.fromEntries(plan.map(({recipeId})=>[recipeId,recipeDetail(catalog.get(recipeId)!)])),meals:plan.map(s=>{
     const recipe=catalog.get(s.recipeId)!;
     return {...summary(recipe),ingredientCost:ingredientCost(recipe),day:s.day,meal:s.meal,matchedStyles:(p.preferredStyles||[]).filter(style=>styleCache.get(recipe.id)?.includes(style))};
   }),
-    items:basket(plan,p,kitchen), total:total(plan,p,kitchen), currency:'AED'};
+    items,total:total(plan,p,kitchen),currency:'AED',...(storeBudget?{storeBudget,pricingMode:'store-estimate'}:{})};
 }
 export const json = (data:unknown,status=200) => new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 async function readBody(request:Request) {
@@ -163,7 +167,7 @@ function browsingMatch(url:URL){
  const p={...initialProfile,diet,allergies:avoid,minutes:1440,appliances};
  return (r:Recipe)=>compatible(r,p);
 }
-export async function api(request:Request,url:URL) {
+export async function api(request:Request,url:URL,pricing?:{packs:Record<string,GroceryPackReference>;locationName:string|null}) {
   const path=url.pathname,method=request.method;
   try {
     if (path==='/api/health' && method==='GET') return json({ok:true,recipes:catalog.size,currency:'AED'});
@@ -190,6 +194,7 @@ export async function api(request:Request,url:URL) {
     }
     if (['/api/plan','/api/quote','/api/swaps','/api/store-swaps','/api/swap'].includes(path) && method==='POST') {
       const body=await readBody(request),p=profile(body.profile),kitchen=pantry(body.pantry);
+      if(pricing){p.groceryPacks=pricing.packs;p.groceryLocation=pricing.locationName;}
       if (path==='/api/plan') {
         const seed=Number.isSafeInteger(body.seed)?body.seed:0;
         const plan=generateDayPlan(p,kitchen,seed);

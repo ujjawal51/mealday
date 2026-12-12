@@ -56,3 +56,9 @@ dialog.sw-dialog {width:min(92vw,510px);max-height:83dvh;color:var(--ink);backgr
 .sw-retailer-row a{display:inline-block;color:var(--green);font-size:.88rem;padding:6px 0}
 .sw-retailer-row button{display:block}
 .sw-retailer-row button:disabled{color:#526458;cursor:default}
+.sw-compare-dialog{--green:#165539;--ink:#22372b}
+.sw-compare-product{margin-top:14px}
+.sw-compare-product h3{padding:8px 0;margin:0}
+.sw-compare-offer{padding:10px 0;border-top:1px solid #d6dfd4;overflow-wrap:anywhere}
+.sw-compare-offer p{margin:3px 0}
+.sw-compare-offer a{color:var(--green)}

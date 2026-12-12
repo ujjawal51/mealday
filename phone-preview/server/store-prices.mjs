@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 export const MAX_PRICE_AGE_MS=24*60*60*1000;
-const shops=['LuLu','Carrefour','Spinneys','Waitrose','Union Coop','Nesto','Choithrams','QualityFood'];
+export const shops=['LuLu','Carrefour','Spinneys','Waitrose','Union Coop','Nesto','Choithrams','QualityFood'];
 const cities=['Dubai','Abu Dhabi','Sharjah','Ajman','Ras Al Khaimah','Fujairah','Umm Al Quwain'];
 const safeText=(s,n=200)=>typeof s==='string'&&s.trim().length>0&&s.length<=n;
 const instant=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)?Date.parse(value):NaN;
@@ -60,4 +60,36 @@ export function quoteStorePrices(body,records,ingredients,now=Date.now()){
  });
  const complete=items.length>0&&matched===items.length;
  return {shop:request.shop,city:request.city,locationId,locationName:location?.name||null,locations,status:!items.length?'no-purchases':!location&&locations.length>0?'choose-location':complete?'complete-records':matched?'partial-records':'no-records',matched,totalLines:items.length,items,recordedSubtotal:complete?knownCents/100:null,knownSubtotal:knownCents/100,calculatedAt:new Date(now).toISOString(),checkoutVerified:false,scope:'Dated product-price records only. Delivery charges, substitutions, checkout total and current delivery availability are not verified.'};
+}
+
+// Planning uses one location and one pack reference per ingredient. This keeps
+// whole-basket pricing consistent as more meals are added to the week.
+export function planningStorePacks(input,records,ingredients,index,now=Date.now()){
+ const request=priceRequest({...input,items:[]});
+ if(!shops.includes(request.shop)||request.shop==='QualityFood')return {packs:{},locationName:null};
+ if(records.length>2000)throw Object.assign(Error('Price records exceed the supported size.'),{status:503});
+ const latest=new Map();
+ for(const r of records){
+  if(r.shop!==request.shop||r.city!==request.city||validateOffer(r,ingredients[r.ingredientId],now).length)continue;
+  const identity=index.byId[r.ingredientId];
+  if(!identity)continue;
+  const id=JSON.stringify([r.locationId,identity.key,r.productId]);
+  if(!latest.has(id)||Date.parse(r.checkedAt)>Date.parse(latest.get(id).record.checkedAt))latest.set(id,{record:r,identity});
+ }
+ const locations=new Map();
+ for(const {record:r,identity} of latest.values()){
+  if(Date.parse(r.validUntil)<=now||r.availability!=='in-stock'||r.stockPacks===0)continue;
+  const pack=r.packQuantity*identity.factor;
+  if(!Number.isFinite(pack)||pack<0.000001)continue;
+  if(!locations.has(r.locationId))locations.set(r.locationId,{name:r.locationName,packs:new Map()});
+  const {packs}=locations.get(r.locationId),previous=packs.get(identity.key);
+  if(!previous||r.price/pack<previous.price/previous.pack||
+     (r.price/pack===previous.price/previous.pack&&r.price<previous.price)){
+   packs.set(identity.key,{pack,price:r.price,unit:index.canonical[identity.key].unit,
+     checkedAt:r.checkedAt,validUntil:r.validUntil});
+  }
+ }
+ const location=request.locationId?locations.get(request.locationId):
+   [...locations].sort(([a,x],[b,y])=>y.packs.size-x.packs.size||a.localeCompare(b))[0]?.[1];
+ return {packs:Object.fromEntries(location?.packs??[]),locationName:location?.name??null};
 }

@@ -6,6 +6,8 @@ import {once} from 'node:events';
 import {chromium} from 'playwright';
 import {createApp} from './app.mjs';
 import {catalogueDocuments} from './recipe-catalogue.mjs';
+import {liveCatalogue} from './live-catalogue.mjs';
+import {createIngredientIndex} from './ingredient-index.mjs';
 const rows=catalogueDocuments();
 const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');
 const origin='http://127.0.0.1:'+server.address().port;
@@ -52,7 +54,7 @@ try {
  await page.getByRole('button',{name:'Try up to 30 minutes',exact:true}).click();
  await page.waitForSelector('body[data-view=week]',{timeout:30000});
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));
- assert.equal(saved.profile.people,3);assert.equal(saved.profile.budget,150);assert.equal(saved.profile.shop,'LuLu');assert.equal(saved.profile.city,'Dubai');
+ assert.equal(saved.profile.people,3);assert.equal(saved.profile.budget,150);assert.equal(saved.profile.shop,'Any supermarket');assert.equal(saved.profile.city,'Dubai');
  assert.equal(saved.result.meals.length,5);assert(saved.result.qualityFoodSubtotal>0 && saved.result.qualityFoodSubtotal<=150);
  assert.equal(new Set(saved.result.meals.map(m=>m.id)).size,5);
  for(const meal of saved.result.meals){assert.equal(meal.cuisine,'South Asian');assert.equal(meal.mealComplete,true);assert(meal.minutes<=30);}
@@ -111,5 +113,33 @@ try {
   console.log(JSON.stringify({cuisine,estimatedTotal:estimated.result.total,afterSwap:changed.result.total}));
   await fallback.close();
  }
+ const selectedStore=await browser.newPage({viewport:{width:390,height:844}});
+ const catalogue=await liveCatalogue({publishedRecipes:async()=>rows});
+ const canonical=createIngredientIndex(catalogue.ingredients).canonical;
+ await selectedStore.route('**/api/supermarkets/planning-prices',route=>{
+   const {shop,city}=route.request().postDataJSON();
+   assert.equal(city,'Dubai');
+   const now=Date.now();
+   const packs=shop==='Carrefour'?Object.fromEntries(Object.entries(canonical).map(([key,item])=>
+     [key,{pack:10000,price:2,unit:item.unit,checkedAt:new Date(now-60000).toISOString(),validUntil:new Date(now+60000).toISOString()}])):{};
+   return route.fulfill({json:{packs,locationName:shop==='Carrefour'?'Fixture Carrefour branch':null}});
+ });
+ await selectedStore.goto(origin);
+ await selectedStore.getByRole('button',{name:'Quick start',exact:true}).click();
+ await selectedStore.getByText('Diet, allergies & cooking preferences',{exact:true}).click();
+ await selectedStore.locator('[name=shop]').selectOption('Carrefour');
+ await selectedStore.getByRole('button',{name:'Build my week'}).click();
+ await selectedStore.getByText('Carrefour weekly grocery estimate',{exact:true}).waitFor({timeout:30000});
+ const selectedSnapshot=()=>selectedStore.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));
+ const carrefour=await selectedSnapshot();
+ assert.equal(carrefour.result.storeBudget.shop,'Carrefour');
+ assert.equal(carrefour.result.total,carrefour.result.storeBudget.reviewed*2);
+ await selectedStore.locator('.nav [data-view="shopping"]').click();
+ await selectedStore.getByLabel('Supermarket',{exact:true}).selectOption('Waitrose');
+ await selectedStore.waitForFunction(()=>JSON.parse(localStorage.getItem('mealday.android.v1')).result.storeBudget.shop==='Waitrose');
+ const waitrose=await selectedSnapshot();
+ assert.equal(waitrose.result.storeBudget.reviewed,0);
+ assert.deepEqual(waitrose.result.plan,carrefour.result.plan);
+ await selectedStore.close();
  console.log(JSON.stringify({message:'Guest planning and recovery passed',total:saved.result.total,meals:saved.result.meals.map(m=>m.name)}));
 } finally {await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

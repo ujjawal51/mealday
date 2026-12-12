@@ -6,7 +6,7 @@ import {once} from 'node:events';
 import {chromium} from 'playwright';
 import {createApp} from './app.mjs';
 import {catalogueDocuments} from './recipe-catalogue.mjs';
-const rows=catalogueDocuments(),state={profile:{name:'Complete meal test',city:'Dubai',shop:'LuLu',people:2,budget:200,minutes:90,cuisine:'South Asian',cuisines:['South Asian'],diet:'Vegetarian',days:[0],mealTypes:['dinner'],allergies:[],appliances:['Hob'],priorities:[]},seed:0,pantry:{},favorites:[],checked:[],result:{total:0,items:[],plan:[],meals:[]}};
+const rows=catalogueDocuments(),state={profile:{name:'Complete meal test',city:'Dubai',shop:'QualityFood',people:2,budget:200,minutes:90,cuisine:'South Asian',cuisines:['South Asian'],diet:'Vegetarian',days:[0],mealTypes:['dinner'],allergies:[],appliances:['Hob'],priorities:[]},seed:0,pantry:{},favorites:[],checked:[],result:{total:0,items:[],plan:[],meals:[]}};
 const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;server.on('request',createApp({qualityFood:fixturePacks,origin,store:{publishedRecipes:async()=>rows,storePriceRecords:async()=>[]}}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 try{

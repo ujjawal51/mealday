@@ -59,3 +59,15 @@ The importer validates the whole input before writes and rejects duplicate match
 Unit tests cover usable pack arithmetic, money precision, source/identity validation, stale/future records, missing VAT, stock, scopes, latest SKU observations and protected read-only requests. A disposable MongoDB test exercises exact shop/city lookup. Phone browser tests use isolated synthetic fixtures to verify no-record, complete recorded, partial stock, failed refresh and phone layout states; those fixtures are never deployed as retailer records.
 
 To close the live-price P1, obtain an authorized retailer/aggregator feed, implement its documented adapter, verify delivery-area stock and full basket coverage, connect refresh/expiry handling and verify checkout/fees through the provider. Until then the app must keep its estimate and recorded-observation labels.
+
+## UAE supermarket comparison
+
+Open **Grocery list → Shop at [supermarket] → Compare supermarket prices** for an ingredient. The first section uses Mealday's reviewed product records for the selected city. It covers Carrefour, Choithrams, LuLu, Nesto, Spinneys, Union Coop and Waitrose. Missing or expired records stay unpriced.
+
+The optional UAE catalogue comparison uses the documented AZ Labs comparison API for Spinneys, Waitrose, Union Coop and LuLu. Configure a private `AZLABS_API_KEY` in Render to enable the search. Availability by retailer depends on the key's plan. Signed-in users make explicit searches, with eight allocated requests per UTC day for the service, a separate quota from ReefAPI and a five-minute maximum age on returned prices. Product groups, pack size, source location, provider timestamp and stock state come from the provider. Pack subtotals require compatible usable quantities and catalogue stock. Delivery address, fees and cart transfer remain with the retailer. Comparison results are for reviewing products. The planner uses only reviewed pack records for its weekly estimate.
+
+Provider documentation: https://azlabs.ai/products/grocery-api/ae
+
+### Weekly planning by supermarket
+
+A named supermarket uses its reviewed AED pack references for the selected city, at one location. Mealday falls back to shared catalogue pack estimates for unavailable references and labels the reviewed coverage. Recipe selection, meal swaps, pantry updates and repricing the existing plan use the same whole-pack calculation. The estimate covers planned meals and excludes extra essentials and retailer delivery fees. Price records inform the estimate when it is generated and retailer availability is checked separately. Any supermarket and QualityFood can use the existing QualityFood checkout basket flow.
