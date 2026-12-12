@@ -1,7 +1,8 @@
 // LuLu product lookup is separate from Mealday's generic grocery estimates.
 (()=>{
  'use strict';
- const choices=new Map();let context='',active=null,sequence=0,provider=null,expiryTimer,scheduled=false;
+ const subscribers=new Set();
+ const choices=new Map();let context='',sequence=0,provider=null,expiryTimer,scheduled=false;
  const node=(tag,copy,cls)=>{const e=document.createElement(tag);if(copy!==undefined)e.textContent=copy;if(cls)e.className=cls;return e;};
  const setText=(element,value)=>{if(element&&element.textContent!==value)element.textContent=value;};
  const money=value=>'AED '+Number(value).toFixed(2);
@@ -10,13 +11,14 @@
  function owner(){try{return JSON.parse(localStorage.getItem('mealday.cloud.v1'))?.owner||'';}catch{return '';}}
  function items(){return (kitchen().result?.items||[]).filter(i=>i.packs>0);}
  function currentKey(){const k=kitchen();return JSON.stringify([owner(),k.profile?.shop,k.profile?.city,items().map(i=>[i.key,i.name,i.need,i.have||0,i.unit])]);}
- function close(){sequence++;active=null;const d=document.getElementById('lulu-product-dialog');if(d){d.close();d.remove();}}
+ function close(){sequence++;const d=document.getElementById('lulu-product-dialog');if(d){d.close();d.remove();}}
  function stale(choice){return !choice||Date.parse(choice.validUntil)<=Date.now();}
  function render(){
   const key=currentKey();if(context!==key){context=key;choices.clear();close();}
+  for(const [id,value] of choices)if(stale(value))choices.delete(id);
+  clearTimeout(expiryTimer);if(choices.size)expiryTimer=setTimeout(()=>schedule(),Math.max(1,Math.min(...[...choices.values()].map(c=>Date.parse(c.validUntil)))-Date.now()+20));
   if(document.body.dataset.view!=='shopping'||kitchen().profile?.shop!=='LuLu'){document.getElementById('lulu-price-panel')?.remove();return;}
   const base=document.querySelector('.store-prices');if(!base)return;
-  for(const [id,value] of choices)if(stale(value))choices.delete(id);
   let panel=document.getElementById('lulu-price-panel');
   if(!panel){
    panel=node('section',undefined,'surface-card store-prices');panel.id='lulu-price-panel';panel.setAttribute('aria-label','LuLu UAE online prices');
@@ -68,14 +70,13 @@
     const p=choice.products[0],link=node('a',p.name);link.href=p.url;link.target='_blank';link.rel='noopener noreferrer';box.append(link);
     box.append(node('p',choice.quote?choice.quote.packs+' × '+p.packLabel+' = '+money(choice.quote.subtotal)+' · LuLu UAE online':money(p.price)+' per '+p.packLabel+' · pack total unavailable'));
     box.append(node('small','Retrieved '+date(choice.checkedAt)+' UAE · '+(p.inStock===true?'Reported in stock':p.inStock===false?'Reported out of stock':'Availability unknown')+' · delivery-area availability unverified.'));
-    if(!choice.quote)box.append(node('small','Pack units, stock or order limit do not support this quantity. This product is excluded from the selected subtotal.'));
+    if(!choice.quote)box.append(node('small','Usable quantity, stock or required product details could not be confirmed. This product is excluded from the selected subtotal.'));
    }
    const button=node('button',choice?'Change / recheck LuLu product':'Find LuLu price','button ghost small');button.type='button';button.disabled=!provider?.configured;
    button.onclick=()=>open(item);box.append(button);host.append(box);
   }
-  clearTimeout(expiryTimer);if(choices.size)expiryTimer=setTimeout(()=>schedule(),Math.max(1,Math.min(...[...choices.values()].map(c=>Date.parse(c.validUntil)))-Date.now()+20));
  }
- function schedule(){if(scheduled)return;scheduled=true;queueMicrotask(()=>{scheduled=false;render();});}
+ function schedule(){if(scheduled)return;scheduled=true;queueMicrotask(()=>{scheduled=false;render();for(const listener of subscribers)listener();});}
  async function api(path,body){
   const accountResponse=await fetch('/api/account',{credentials:'same-origin',signal:AbortSignal.timeout(10000)}),account=await accountResponse.json();
   if(!accountResponse.ok||!account.user||!account.csrf)throw Error('Sign in to Mealday to check LuLu prices.');
@@ -83,12 +84,12 @@
   const value=await response.json();if(!response.ok)throw Error(value.error||'LuLu price lookup failed.');
   return value;
  }
- function open(item){
+ function open(item,{manual=false}={}){
   close();const d=node('dialog');d.id='lulu-product-dialog';d.style.cssText='width:min(94vw,520px);max-height:85vh;border:0;border-radius:22px;padding:22px;color:#234336;background:#fff;overflow:auto';
-  const title=node('h2','Choose a LuLu product'),hint=node('p','Match the ingredient, product and pack. UAE online catalogue prices may differ at your delivery address.');
+  const title=node('h2','Choose a LuLu product for '+item.name),hint=node('p','Match the ingredient, product and pack. UAE online catalogue prices may differ at your delivery address.');
   const form=node('form'),label=node('label','Search LuLu products'),input=node('input');input.className='control';input.required=true;input.minLength=2;input.maxLength=80;input.value=item.name.replace(/\([^)]*\)/g,'').trim();label.append(input);
   const search=node('button','Search','button green');search.type='submit';const cancel=node('button','Close','button ghost');cancel.type='button';cancel.onclick=close;
-  const status=node('p');status.setAttribute('role','status');const results=node('div');results.className='lulu-results';form.append(label,search);d.append(title,hint,form,status,results,cancel);document.body.append(d);d.showModal();active={id:item.key,key:context};
+  const status=node('p');status.setAttribute('role','status');const results=node('div');results.className='lulu-results';form.append(label,search);d.append(title,hint,form,status,results,cancel);document.body.append(d);d.showModal();
   d.addEventListener('cancel',event=>{event.preventDefault();close();});
   d.addEventListener('click',event=>event.stopPropagation());
   async function lookup(){
@@ -111,7 +112,7 @@
        const remaining=item.need;
        const value=await api('/api/lulu/product',{productId:product.id,need:remaining,unit:item.unit});
        if(seq!==sequence||key!==currentKey()||!d.open)return;
-       if(/drained|cooked|edible|desalted/i.test(item.name)){value.quote=null;}
+       if(/drained|cooked|edible|desalted|egg- and dairy-free|halal[- ]labelled|boneless sardine fillets/i.test(item.name)){value.quote=null;}
        choices.set(item.key,value);close();schedule();
       }catch(error){if(seq===sequence&&key===currentKey()&&d.open){status.textContent=error.message;for(const b of results.querySelectorAll('button'))b.disabled=false;}}
       finally{search.disabled=false;}
@@ -122,9 +123,14 @@
    finally{if(seq===sequence)search.disabled=false;}
   }
   form.onsubmit=event=>{event.preventDefault();if(!search.disabled)lookup();};
-  lookup();
+  if(!manual)lookup();
  }
- window.MealdayLuluPrices={choice:key=>{const value=choices.get(key);return value&&!stale(value)&&context===currentKey()?value:null;}};
+ window.MealdayLuluPrices={
+  choice:key=>{const value=choices.get(key);return value&&!stale(value)&&context===currentKey()?value:null;},
+  configured:()=>provider?.configured,
+  open,close,
+  subscribe(listener){subscribers.add(listener);return ()=>subscribers.delete(listener);},
+ };
  function init(){
   new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-view']});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});window.addEventListener('focus',schedule);

@@ -18,14 +18,14 @@ server.on('request',createApp({origin,store:{},qualityFood:async q=>{
   const options={carrots:[carrot],milk:[],miso:[],oat:[{...carrot,id:'120',name:'Whole milk 1 kg'}],paste:[{...carrot,id:'908',name:'Miso paste 500 g'}]};
   return {options:options[q]||[]};
 }}));
-const state={profile:{name:'Test',shop:'LuLu',city:'Dubai',days:[0],people:1},pantry:{},favorites:[],checked:['eggs'],extraGroceries:[{name:'Miso',quantity:'1 jar',id:'1'}],result:{total:20,meals:[],plan:[],items:['Carrots','Eggs','Milk'].map(name=>({name,key:name.toLowerCase(),packs:1,need:750,unit:'g',pack:1000,cost:10,category:'Groceries'}))}};
+const state={profile:{name:'Test',shop:'QualityFood',city:'Dubai',days:[0],people:1},pantry:{},favorites:[],checked:['eggs'],extraGroceries:[{name:'Miso',quantity:'1 jar',id:'1'}],result:{total:20,meals:[],plan:[],items:['Carrots','Eggs','Milk'].map(name=>({name,key:name.toLowerCase(),packs:1,need:750,unit:'g',pack:1000,cost:10,category:'Groceries'}))}};
 const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
 try{
   const page=await browser.newPage({viewport:{width:360,height:800}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(data=>localStorage.setItem('mealday.android.v1',JSON.stringify(data)),state);
   await page.goto(origin);await page.locator('.nav [data-view="shopping"]').click();
-  await page.getByRole('button',{name:'Shop ingredients'}).click();
+  await page.getByRole('button',{name:'Shop at QualityFood'}).click();
   const card=name=>page.locator('.sw-card').filter({has:page.getByRole('heading',{name,exact:true})});
   await page.getByRole('heading',{name:'Still needed · 2'}).waitFor();
   await card('Milk').getByText('Try again').click();await card('Milk').getByText('No available match').waitFor();
@@ -67,7 +67,7 @@ try{
   const budgetPage=await browser.newPage({viewport:{width:320,height:750}});
   const ingredients=Array.from({length:30},(_,i)=>({name:'Ingredient '+i,key:'item-'+i,packs:1,need:1,unit:'g',pack:1,cost:1}));
   await budgetPage.addInitScript(items=>localStorage.setItem('mealday.android.v1',JSON.stringify({
-    profile:{shop:'LuLu',budget:425,days:[0],people:2},pantry:{},favorites:[],checked:[],
+    profile:{shop:'QualityFood',budget:425,days:[0],people:2},pantry:{},favorites:[],checked:[],
     result:{total:334,meals:[],plan:[],items}
   })),ingredients);
   await budgetPage.goto(origin);
@@ -76,7 +76,7 @@ try{
   assert.doesNotMatch(await quote.innerText(),/included|over budget|weekly budget/i);
   await budgetPage.locator('.nav [data-view=shopping]').click();
   assert.equal(await quote.count(),0);
-  await budgetPage.getByRole('button',{name:'Shop ingredients',exact:true}).click();
+  await budgetPage.getByRole('button',{name:'Shop at QualityFood',exact:true}).click();
   const footer=budgetPage.locator('.sw-total');
   await footer.getByText('AED 475.93',{exact:true}).waitFor();
   assert.equal(lookups,30);
