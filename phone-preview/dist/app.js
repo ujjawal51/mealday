@@ -1,3 +1,5 @@
+import {recipeNeedsCorrection,currentRecipeRevision} from './recipe-corrections.js';
+import {recipeOnHold,planHasHeldRecipe} from './recipe-hold.js';
 import {loadCalorieTracker} from './lazy-calories.js';
 import {ingredientPicture} from './ingredient-pictures.js';
 import {publicImage} from './catalogue-schema.js';
@@ -176,7 +178,7 @@ function getStoreBasket(){
     activeStoreBasket=storePricing.createStoreBasket(ingredients,state.profile,signature);
     activeStoreBasket.subscribe(()=>{
       const target=screen.querySelector('[data-store-quote]');
-      if(target)target.innerHTML=storePricing.quoteContents(activeStoreBasket);
+      if(target)target.innerHTML=weekQuote(activeStoreBasket);
     });
   }else activeStoreBasket.refreshIfStale();
   return activeStoreBasket;
@@ -185,19 +187,29 @@ function storeEstimateNote(budget){
   if(!budget?.reviewed)return 'Catalogue estimates · No reviewed packs available for this plan';
   return budget.reviewed+' of '+budget.items+' items use reviewed '+budget.shop+' packs'+(budget.locationName?' · '+budget.locationName:'');
 }
+function budgetMeter(amount){
+  const limit=Number(state.profile.budget);
+  if(!Number.isFinite(amount)||amount<0||!Number.isFinite(limit)||limit<=0)return '';
+  return '<div class="week-budget'+(amount>limit?' over-limit':'')+'"><span>of AED '+money(limit)+'</span>'+
+    '<progress aria-label="Grocery budget used" max="'+limit+'" value="'+Math.min(amount,limit)+'"></progress></div>';
+}
+function weekQuote(cart){
+  const complete=!cart.loading&&!cart.quote.missing;
+  return storePricing.quoteContents(cart)+(complete?budgetMeter(cart.quote.subtotal/100):'');
+}
 function quoteCard(){
   const budget=state.result?.storeBudget;
   if(budget){
     return '<div class="overview-card"><span>'+esc(budget.reviewed?budget.shop+' weekly grocery estimate':'Weekly grocery estimate')+
-      '</span><div class="overview-cost"><strong>AED '+priceMoney(state.result.total)+'</strong></div><small>'+esc(storeEstimateNote(budget))+'</small>'+
+      '</span><div class="overview-cost"><strong>AED '+priceMoney(state.result.total)+'</strong></div>'+budgetMeter(state.result.total)+'<small>'+esc(storeEstimateNote(budget))+'</small>'+
       (state.result.total>Number(state.profile.budget)?'<small>Above your AED '+priceMoney(state.profile.budget)+' grocery budget</small>':'')+'</div>';
   }
   if(state.result?.pricingMode==='estimate'){
-    return '<div class="overview-card"><span>Weekly grocery estimate</span><div class="overview-cost"><strong>AED '+priceMoney(state.result.total)+'</strong></div><small>Catalogue pack prices · groceries for planned meals</small></div>';
+    return '<div class="overview-card"><span>Weekly grocery estimate</span><div class="overview-cost"><strong>AED '+priceMoney(state.result.total)+'</strong></div>'+budgetMeter(state.result.total)+'<small>Catalogue pack prices</small></div>';
   }
   loadStorePricing().then(()=>{
     const target=screen.querySelector('[data-store-quote]');
-    if(target)target.innerHTML=storePricing.quoteContents(getStoreBasket());
+    if(target)target.innerHTML=weekQuote(getStoreBasket());
   }).catch(()=>{
     const target=screen.querySelector('[data-store-quote]');
     if(target)target.textContent='QualityFood prices unavailable';
@@ -229,6 +241,7 @@ function renderShopWeek(){
     if(host.isConnected)host.innerHTML='<p>Store products could not open.</p>'+button('Grocery list','go-shopping','ghost');
   });
 }
+const heldPlanView=()=>['week','day','shopping','shop-week','shop-share','add-grocery'].includes(view)&&planHasHeldRecipe(state.result);
 function render(){
   onboardingMotion.cancel();
   document.body.dataset.view=view;
@@ -243,6 +256,14 @@ function render(){
   if(view==='setup'){
     if(busy)screen.innerHTML=renderGeneration();
     else renderWizard();
+  }
+  if(heldPlanView()){
+    leaveShopWeek?.();leaveShopWeek=null;
+    if(view==='shop-week'||view==='add-grocery')$('.nav').hidden=false;
+    screen.innerHTML='<section class="page-head"><h1>Your plan needs an update</h1><p role="alert">'+
+      esc(error||'A recipe’s ingredients have changed. Rebuild to update your meals and grocery list.')+'</p>'+
+      button(busy?'Planning…':'Rebuild plan','generate','green','refresh',busy?'disabled':'')+planRecovery()+'</section>';
+    return;
   }
   if(view==='week')screen.innerHTML=week();
   if(view==='day')screen.innerHTML=dayPlan();
@@ -276,20 +297,24 @@ function week(){
   const rows=result?.meals.map((m,index)=>{
     const first=!seenDays.has(m.day);seenDays.add(m.day);
     const selected=priorities.find(([id])=>m.matchedStyles?.includes(id));
-    const tag=selected?.[2]||(m.minutes<=30?'Speedy meals':m.diet==='vegan'||m.diet==='vegetarian'?'Plant-based':m.cuisine);
-    const tone=hasCooked(cookingHistory,m.id)?'plant':m.diet==='vegan'||m.diet==='vegetarian'?'home':m.minutes<=30?'quick':'plant';
+    const tag=hasCooked(cookingHistory,m.id)?'Cooked':selected?.[2]||m.cuisine;
     const cost=Number.isFinite(m.ingredientCost)?'<span title="Estimated cost of ingredients used">AED '+money(m.ingredientCost*p.people)+'</span>':'';
     const dayLabel=first?button(DAYS[m.day],'open-day','meal-day','','data-id="'+m.day+'" aria-label="View '+DAYS[m.day]+' meal plan"'):'';
-    return '<article class="meal-row'+(first?'':' meal-row-continuation')+'">'+dayLabel+'<button class="meal-open" type="button" data-action="recipe" data-id="'+esc(m.id)+'"><img loading="lazy" src="'+photo(m)+'" alt=""><div class="meal-body"><h3 class="meal-name">'+esc(recipeLabel(m.id,m.componentNames?.[0]||m.name))+'</h3>'+(perDay.get(m.day)>1?'<p class="planned-meal-type">'+esc(cap(m.meal))+'</p>':'')+mealComponents(m)+'<span class="meal-tag '+tone+'">'+(hasCooked(cookingHistory,m.id)?'Cooked':esc(tag))+'</span><div class="meta"><span>'+icon('time')+m.minutes+' min</span><span>'+icon('people')+p.people+'</span>'+cost+'</div>'+(m.recommendationReason?'<p class="meal-recommendation">'+esc(m.recommendationReason)+'</p>':'')+'</div></button>'+button('','swaps','ghost plan-meal-swap','swap','data-index="'+index+'" aria-label="Swap '+esc(DAYS[m.day]+' '+m.meal)+'" title="Swap meal" '+(busy?'disabled':''))+'</article>';
+    return '<article class="meal-row'+(first?'':' meal-row-continuation')+'">'+dayLabel+'<button class="meal-open" type="button" data-action="recipe" data-id="'+esc(m.id)+'"><img loading="lazy" src="'+photo(m)+'" alt=""><div class="meal-body"><h3 class="meal-name">'+esc(recipeLabel(m.id,m.componentNames?.[0]||m.name))+'</h3>'+(perDay.get(m.day)>1?'<p class="planned-meal-type">'+esc(cap(m.meal))+'</p>':'')+mealComponents(m)+(tag?'<span class="meal-tag">'+esc(tag)+'</span>':'')+'<div class="meta"><span>'+icon('time')+m.minutes+' min</span><span>'+icon('people')+p.people+'</span>'+cost+'</div>'+(m.recommendationReason?'<p class="meal-recommendation">'+esc(m.recommendationReason)+'</p>':'')+'</div></button>'+button('','swaps','ghost plan-meal-swap','swap','data-index="'+index+'" aria-label="Swap '+esc(DAYS[m.day]+' '+m.meal)+'" title="Swap meal" '+(busy?'disabled':''))+'</article>';
   }).join('');
   const items=result?.items.filter(item=>item.packs>0)||[];
   const extras=state.extraGroceries||[],total=items.length+extras.length;
   const bought=items.filter(item=>state.checked.includes(item.key)).length+extras.filter(i=>i.checked).length;
-  return '<header class="plan-greeting"><p class="plan-salutation">Good '+(new Date().getHours()<12?'morning':new Date().getHours()<18?'afternoon':'evening')+'</p><h1>'+(p.name?'Chef '+esc(p.name)+'!':'My week')+'</h1>'+button(result?.storeBudget?esc(result.storeBudget.shop)+' plan':result?.pricingMode==='estimate'?'Estimated plan':result?'Priced with QualityFood':'Plan preferences','go-plan','shop-pill','shopping')+'</header>'+
+  const preferred=p.shop||'Any supermarket';
+  const locked=isPlanLocked();
+  const lockControl=result?.plan?.length?button(locked?'Unlock plan':'Lock plan','toggle-plan-lock','ghost week-lock','','aria-pressed="'+locked+'" '+(busy?'disabled':'')):'';
+  return '<header class="plan-greeting"><h1>My week</h1>'+lockControl+
+    button(esc(preferred),'go-plan','shop-pill','shopping','aria-label="Supermarket preferences, '+esc(preferred)+'"')+'</header>'+
     '<section class="plan-overview" aria-label="Weekly budget and groceries">'+quoteCard()+
-    '<button class="overview-card grocery-link" type="button" data-action="go-shopping"><span>Tap to view</span><strong>Grocery list</strong><small>'+bought+'/'+total+' items bought</small><progress max="'+Math.max(total,1)+'" value="'+bought+'" aria-label="Grocery shopping progress"></progress></button></section>'+
+    '<div class="overview-card week-shopping"><button class="grocery-link" type="button" data-action="go-shopping"><strong>Grocery list</strong><small>'+bought+'/'+total+' items bought</small></button>'+
+    (bought<total?button('Shop ingredients','shop-week','week-shop','shopping','aria-label="Shop ingredients at '+esc(selectedReviewStore())+'"'):'')+'</div></section>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>'+planRecovery():'')+
-    planProtection()+ '<section class="meal-list" aria-label="Planned meals">'+(rows||'<div class="empty">Generate your first plan.</div>')+'</section>'+
+    '<section class="meal-list" aria-label="Planned meals">'+(rows||'<div class="empty">Generate your first plan.</div>')+'</section>'+
     '<div class="week-bottom">'+button(busy?'Planning…':'Rebuild plan','generate','green wide','refresh',busy?'disabled':'')+button('','go-plan','ghost icon-only','settings','aria-label="Plan preferences"')+'</div>'+
     '<div class="week-extras">'+pantryUsedSummary(result)+(rows?button('Share plan','share-plan','week-share-link','share'):'')+'</div>';
 }
@@ -382,7 +407,7 @@ function planRecovery(){
 async function generate(profile=state.profile,rollover=null,estimate=false){
 
   if(busy)return;
-  if(isPlanLocked()&&!rollover){
+  if(isPlanLocked()&&!rollover&&!planHasHeldRecipe(state.result)){
     error='Your plan is locked. Unlock it from My week before rebuilding.';
     notify(error);if(!dialog.open)render();return;
   }
@@ -411,7 +436,12 @@ async function generate(profile=state.profile,rollover=null,estimate=false){
     if(attempt!==requestId||state!==previous)return;
     storePricing.clearPriorCart();activeStoreBasket?.dispose();activeStoreBasket=null;
     swapUndo=null;
-    state={...state,extraGroceries:allocation.extras,planLocked:false,...(rollover?{pantry:rollover.pantry,carryoverCandidates:[]}:{}),profile,result,seed,checked:[],suggestionsReset:false,planHistory:rememberPlan(result)};
+    const checked=planHasHeldRecipe(previous.result)&&!rollover
+      ?keepChecked(previous.result,result,previous.checked).filter(key=>{
+        const before=previous.result.items.find(item=>item.key===key),after=result.items.find(item=>item.key===key);
+        return before?.need===after?.need&&before?.unit===after?.unit;
+      }):[];
+    state={...state,extraGroceries:allocation.extras,planLocked:false,...(rollover?{pantry:rollover.pantry,carryoverCandidates:[]}:{}),profile,result,seed,checked,suggestionsReset:false,planHistory:rememberPlan(result)};
     day=profile.days[0];persist();
     if(onboarding)clearPendingSetup();
     if(dialog.open)dialog.close();
@@ -432,7 +462,7 @@ async function generate(profile=state.profile,rollover=null,estimate=false){
         message.insertAdjacentHTML('afterend',planRecovery());
       }else notify(error);
     }
-  }finally{busy=false;if(['week','quick-start','setup','plan'].includes(view))render();}
+  }finally{busy=false;if(heldPlanView()||['week','quick-start','setup','plan'].includes(view))render();}
 }
 function dropdown(name,values,value){
   return '<select class="control" name="'+name+'"'+(name==='shopping-store'?' id="shopping-store"':'')+'>'+values.map(v=>'<option '+(String(v)===String(value)?'selected':'')+' value="'+esc(v)+'">'+esc((name==='minutes'||name==='wizard-minutes')?(v===1440?'Plan ahead':v+' minutes'):v)+'</option>').join('')+'</select>';
@@ -560,13 +590,13 @@ function currentStorePrices(){return storePriceState.key===priceKey()?storePrice
 function priceMoney(value){return Number(value).toFixed(2);}
 function storePricePanel(){
  const status=currentStorePrices(),data=status?.data;
- let copy=status?.loading?'Checking product-price records…':status?.error||'No checked product prices recorded for this store and city. Store selection does not change the catalogue estimates.';
+ let copy=status?.loading?'Checking product-price records…':status?.error||'No reviewed prices for this store and city. Catalogue estimates are shown.';
  if(data?.status==='no-purchases')copy='No products need buying.';
  else if(data?.status==='choose-location')copy='Choose the location these recorded prices apply to.';
- else if(data?.matched)copy=data.matched+' of '+data.totalLines+' items have recent, reviewed price records. '+(data.recordedSubtotal===null?'A complete recorded subtotal is unavailable.':'This is a recorded product subtotal, not a live checkout quote.');
+ else if(data?.matched)copy=data.matched+' of '+data.totalLines+' items have reviewed prices.';
  const total=data?.recordedSubtotal;
  const location=(data?.locations?.length>1||data?.locations?.length&&!data.locationName)?'<label class="field">Price location<select id="store-price-location" class="control"><option value="">Choose location</option>'+data.locations.map(l=>'<option value="'+esc(l.id)+'" '+(l.id===priceLocation?'selected':'')+'>'+esc(l.name)+'</option>').join('')+'</select></label>':data?.locationName?'<p>'+esc(data.locationName)+' · '+esc(data.city)+'</p>':'';
- return '<section class="surface-card store-prices" aria-label="Supermarket price records"><h2>Supermarket price records</h2><p class="store-price-status" role="status">'+esc(copy)+'</p>'+location+(total!==null&&total!==undefined?'<p class="recorded-price-total"><strong>AED '+priceMoney(total)+'</strong> · recorded product subtotal</p>':data?.matched?'<p class="known-price-subtotal">AED '+priceMoney(data.knownSubtotal)+' · matched items only</p>':'')+'<p>Price, usable pack quantity and reported stock are checked per product. Delivery fees, checkout totals and current delivery availability are not confirmed. Extra essentials are not priced.</p>'+button(status?.loading?'Checking…':'Check price records','check-store-prices','ghost small','refresh',status?.loading?'disabled':'')+'</section>';
+ return '<section class="surface-card store-prices" aria-label="Supermarket price records"><h2>Supermarket price records</h2><p class="store-price-status" role="status">'+esc(copy)+'</p>'+location+(total!==null&&total!==undefined?'<p class="recorded-price-total"><strong>AED '+priceMoney(total)+'</strong> · recorded product subtotal</p>':data?.matched?'<p class="known-price-subtotal">AED '+priceMoney(data.knownSubtotal)+' · matched items only</p>':'')+'<p>Checkout totals, delivery availability and fees are unverified. Extra groceries are unpriced.</p>'+button(status?.loading?'Checking…':'Check price records','check-store-prices','ghost small','refresh',status?.loading?'disabled':'')+'</section>';
 }
 function priceDate(value){return new Date(value).toLocaleString('en-AE',{timeZone:'Asia/Dubai',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' UAE';}
 function storePriceRow(item){
@@ -597,7 +627,7 @@ function shopping(){
    const record=currentStorePrices()?.data?.items.find(r=>r.key===i.key),recorded=record?.status==='recorded-price',checked=state.checked.includes(i.key);
    const packs=recorded?record.packs:i.packs,pack=recorded?record.packLabel:quantity(i.pack)+' '+i.unit;
    const have=Number(i.have)||0,remaining=i.need,totalNeeded=i.required??remaining+have;
-   return '<div class="priced-grocery-item"><label class="basket-row '+(checked?'checked':'')+'"><input aria-label="Bought '+esc(i.name)+'" type="checkbox" data-grocery="'+esc(i.key)+'" '+(checked?'checked':'')+'><img class="ingredient-image" src="'+ingredientPicture(i.name)+'" alt="" width="42" height="42" loading="lazy" decoding="async"><span class="basket-copy"><strong>'+esc(i.name)+'</strong><span class="basket-pack">'+packs+' × '+esc(pack)+'</span><small class="basket-needed">('+quantity(remaining)+' '+esc(i.unit)+' needed)</small><small class="basket-quantities">Recipe '+quantity(totalNeeded)+' · At home '+quantity(have)+' · Needed '+quantity(remaining)+' '+esc(i.unit)+'</small><small class="basket-price-kind">'+(recorded?'Recorded product price':i.storeReference?'Reviewed pack used in plan estimate':'Catalogue estimate')+'</small></span><span class="basket-buy-quantity">'+(packs>1?packs+' × ':'')+esc(pack)+'</span><span class="price">'+'AED '+priceMoney(recorded?record.subtotal:i.cost)+'</span></label>'+storePriceRow(i)+'</div>';
+   return '<div class="priced-grocery-item"><label class="basket-row '+(checked?'checked':'')+'"><input aria-label="Bought '+esc(i.name)+'" type="checkbox" data-grocery="'+esc(i.key)+'" '+(checked?'checked':'')+'><img class="ingredient-image" src="'+ingredientPicture(i.name)+'" alt="" width="42" height="42" loading="lazy" decoding="async"><span class="basket-copy"><strong>'+esc(i.name)+'</strong><small class="basket-needed">('+quantity(remaining)+' '+esc(i.unit)+' needed)</small><small class="basket-quantities">Recipe '+quantity(totalNeeded)+' · At home '+quantity(have)+' · Needed '+quantity(remaining)+' '+esc(i.unit)+'</small><small class="basket-price-kind">'+(recorded?'Recorded product price':i.storeReference?'Reviewed pack used in plan estimate':'Catalogue estimate')+'</small></span><span class="basket-buy-quantity">'+(packs>1?packs+' × ':'')+esc(pack)+'</span><span class="price">'+'AED '+priceMoney(recorded?record.subtotal:i.cost)+'</span></label>'+storePriceRow(i)+'</div>';
   }).join('')+'</div></section>';
  }).join('');
  const extraRows=extraGroceryList(shown===0?listActions:'');shown+=extras.filter(i=>shoppingVisible(i.checked)).length;
@@ -606,19 +636,19 @@ function shopping(){
  const store=state.profile.shop||'Any supermarket';
  const reviewStore=retailers.has(store)?store:qualityFoodName;
  return '<div class="shopping-page clean-grocery-list '+(shoppingPricesOpen?'show-prices':'')+'">'+
-  '<header class="grocery-header">'+button('','go-week','grocery-back','back','aria-label="Back to my week"')+'<p>This week</p><h1>Grocery list</h1></header>'+
+  '<header class="grocery-header">'+button('','go-week','grocery-back','back','aria-label="Back to my week"')+'<h1>Grocery list</h1></header>'+
   '<div class="grocery-controls"><div class="grocery-store-picker"><label for="shopping-store">Supermarket</label>'+dropdown('shopping-store',supermarkets,store)+'</div>'+
   '<span class="grocery-done">'+bought+'/'+total+' done</span>'+button('+ Add groceries','grocery-add','grocery-add')+'</div>'+
   (bought<total?button('Shop at '+esc(reviewStore),'shop-week','wide grocery-shop-week','shopping'):'')+
   '<span class="shopping-progress-label" aria-live="polite">'+bought+' / '+total+' items bought</span><progress class="shopping-progress" value="'+bought+'" max="'+Math.max(1,total)+'" aria-label="Shopping progress"></progress>'+
   '<section class="shopping-list-card"><div class="shopping-groups">'+rows+extraRows+(!shown?'<div class="shopping-empty">'+emptyText+'</div>':'')+'</div></section>'+
-  '<section class="grocery-list-tools"><h2>List tools</h2>'+(!shown&&total?listActions:'')+'<div class="shopping-toolbar"><div class="shopping-tabs" role="group" aria-label="Filter shopping list">'+tabs+'</div>'+
+  '<section class="grocery-list-tools" aria-label="List tools">'+(!shown&&total?listActions:'')+'<div class="shopping-toolbar"><div class="shopping-tabs" role="group" aria-label="Filter shopping list">'+tabs+'</div>'+
   button('Reset','shopping-reset','shopping-reset','','aria-label="Reset bought items" '+(!bought?'disabled':''))+'</div>'+
   button(shoppingPricesOpen?'Hide price details':'Prices & product options','shopping-prices','ghost wide','','aria-expanded="'+shoppingPricesOpen+'"')+
   (bought<total?button('Order matched items at QualityFood','order-week','ghost wide','shopping'):'')+
-  button('Shop or share','shop-share','ghost wide grocery-handoff','share')+(state.result?button('Compare receipt','compare-checkout','ghost wide'):'')+'</section>'+
+  button('Shop or share','shop-share','ghost wide grocery-handoff','share')+(state.result?button('Compare with my checkout','compare-checkout','ghost wide'):'')+'</section>'+
   planProtection()+pantryUsedSummary(state.result)+
- (state.result?'<section class="shopping-price-area" aria-label="Grocery pricing"><div class="surface-card shopping-head"><div><p class="section-caption">'+(state.result.storeBudget?.reviewed?'Weekly grocery estimate':'Planning catalogue estimate')+'</p><strong>AED '+priceMoney(state.result.total)+'</strong><p class="subtle">'+esc(state.profile.shop)+' · '+esc(state.profile.city||'Dubai')+'<br>Delivery and checkout fees not included</p></div></div>'+storePricePanel()+button('Compare with my checkout','compare-checkout','ghost wide')+'<details class="surface-card price-explanation"><summary>Estimate &amp; pack details</summary><p>Catalogue estimates use assumed pack prices. Selected retailer products are shown separately with source and retrieval time. Delivery fees and checkout availability are not confirmed.</p></details></section>':'')+'<div class="setting-list pantry-shortcut">'+settingRow('Already have something?','go-pantry','Update your pantry to adjust the grocery list')+'</div></div>';
+ (state.result?'<section class="shopping-price-area" aria-label="Grocery pricing"><div class="surface-card shopping-head"><div><p class="section-caption">'+(state.result.storeBudget?.reviewed?'Weekly grocery estimate':'Planning catalogue estimate')+'</p><strong>AED '+priceMoney(state.result.total)+'</strong><p class="subtle">'+esc(state.profile.shop)+' · '+esc(state.profile.city||'Dubai')+'<br>Delivery and checkout fees not included</p></div></div>'+storePricePanel()+'<details class="surface-card price-explanation"><summary>Estimate &amp; pack details</summary><p>Catalogue estimates use assumed pack prices. Reviewed products include their source and the date checked.</p></details></section>':'')+'<div class="setting-list pantry-shortcut">'+settingRow('Already have something?','go-pantry','Update your pantry to adjust the grocery list')+'</div></div>';
 
 }
 const retailers=new Map([
@@ -778,7 +808,8 @@ const recipePosterUrl='/recipe-poster.js';
 let recipePoster;
 async function showRecipe(id,initialVisual){
   const active=++recipeSequenceId,origin=view;
-  const saved=!initialVisual&&['week','day'].includes(origin)?state.result?.recipes?.[id]:null;
+  const cached=!initialVisual&&['week','day'].includes(origin)?state.result?.recipes?.[id]:null;
+  const saved=recipeNeedsCorrection(id,cached?.baseRecipeId)&&cached?.ingredientRevision!==currentRecipeRevision?null:cached;
   if(origin!=='recipe'){
     recipeOrigin=initialVisual?(history.state?.mealdayOrigin?.view||origin):origin;
     recipeScroll=initialVisual?(history.state?.mealdayOrigin?.scroll||0):window.scrollY;
@@ -794,10 +825,12 @@ async function showRecipe(id,initialVisual){
   recipeVisual=initialVisual||'dish';
   setView('recipe',false);
   try{
+    if(recipeOnHold(id,saved?.baseRecipeId))throw Error('This recipe is paused for ingredient review.');
     const poster=recipePoster?Promise.resolve(recipePoster):import(recipePosterUrl).catch(()=>null);
     const [{recipe,live},module]=await Promise.all([saved?{recipe:saved,live:false}:readRecipe(id),poster]);
     if(module&&!recipePoster){recipePoster=module;recipePoster.registerIngredientPoster();}
     if(active!==recipeSequenceId||view!=='recipe')return;
+    if(recipeOnHold(recipe.id,recipe.baseRecipeId)||(recipeNeedsCorrection(recipe.id,recipe.baseRecipeId)&&recipe.ingredientRevision!==currentRecipeRevision))throw Error('This recipe is paused for ingredient review.');
     if(live)lastCatalogueMode='live';
     detail=recipe;
     state.recentRecipeIds=[id,...(state.recentRecipeIds||[]).filter(x=>x!==id)].slice(0,10);persist();
@@ -903,16 +936,16 @@ function renderRecipeDetail(r){
   const stars=Array.from({length:5},(_,i)=>button('','rate-recipe','rating-star'+(i<(entry.rating||0)?' rated':''),'star','data-id="'+(i+1)+'" aria-label="Rate '+(i+1)+' out of 5" aria-pressed="'+(i+1===entry.rating)+'"')).join('');
   const ingredientRows='<ul class="recipe-ingredients">'+r.items.map(item=>'<li><span aria-hidden="true">'+ingredientIcon(item)+'</span><strong>'+esc(item.name)+'</strong><small>'+quantity(item.amount*people)+' '+esc(item.unit)+'</small></li>').join('')+'</ul>';
   const instructions='<div class="recipe-instructions">'+(guidedStep===null?
-    button('Cook step-by-step','guide-start','guide-start ghost','right')+'<ol>'+r.steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol>':
-    '<section class="guided-cook recipe-panel"><span class="recipe-kicker">Step '+(guidedStep+1)+' of '+r.steps.length+'</span><progress class="guided-progress" max="'+r.steps.length+'" value="'+(guidedStep+1)+'" aria-label="Cooking progress"></progress><span class="guided-number" aria-hidden="true">'+String(guidedStep+1).padStart(2,'0')+'</span><h2 class="guided-title" tabindex="-1">'+(guidedStep===0?'Let’s get ready.':'Keep cooking')+'</h2><p>'+esc(r.steps[guidedStep])+'</p><details><summary>Ingredients for this meal · '+people+' '+(people===1?'serving':'servings')+'</summary>'+ingredientRows+'</details>'+renderCookingTimer()+'<div class="guided-actions">'+button('Previous','guide-prev','ghost','',''+(guidedStep===0?'disabled':''))+button(guidedStep===r.steps.length-1?'Finish':'Next step','guide-next','green')+'</div></section>')+'</div>';
+    '<ol>'+r.steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol>':
+    '<section class="guided-cook recipe-panel"><h2 class="recipe-kicker guided-title" tabindex="-1">Step '+(guidedStep+1)+' of '+r.steps.length+'</h2><progress class="guided-progress" max="'+r.steps.length+'" value="'+(guidedStep+1)+'" aria-label="Cooking progress"></progress><p>'+esc(r.steps[guidedStep])+'</p><details '+(guidedStep===0?'open':'')+'><summary>Ingredients for this meal · '+people+' '+(people===1?'serving':'servings')+'</summary>'+ingredientRows+'</details>'+renderCookingTimer()+'<div class="guided-actions">'+button('Previous','guide-prev','ghost','',''+(guidedStep===0?'disabled':''))+button(guidedStep===r.steps.length-1?'Finish':'Next step','guide-next','green')+'</div></section>')+'</div>';
 
   screen.innerHTML=catalogueNotice()+'<article class="recipe-page"><div class="recipe-visual">'+recipeVisualMarkup(r,people,isSaved)+'</div><h1 tabindex="-1">'+esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))+'</h1>'+mealComponents(r)+
     '<div class="recipe-cook-entry"><strong>'+esc(r.minutes)+' min total</strong>'+button(guidedStep===null?'Start cooking':'Resume cooking','cook-entry','green','right')+'</div>'+
-    (index<0?'<div class="recipe-plan-entry">'+button('Add to my plan','place-recipe','green wide','plus')+'<p>Pick a day and preview the grocery change before saving.</p></div>':'')+
-    '<div class="recipe-servings"><label for="recipe-servings">Recipe servings</label><input id="recipe-servings" class="control" type="number" min="1" max="24" value="'+people+'"><small>Ingredient amounts for '+people+' '+(people===1?'person':'people')+'. Weekly groceries cover '+state.profile.people+' '+(state.profile.people===1?'person':'people')+'.</small></div>'+renderNutrition(r)+
+    (index<0?'<div class="recipe-plan-entry">'+button('Add to my plan','place-recipe','green wide','plus')+'</div>':'')+
+    '<div class="recipe-servings"><label for="recipe-servings">Recipe servings</label><input id="recipe-servings" class="control" type="number" min="1" max="24" value="'+people+'">'+(people!==state.profile.people?'<small>Your weekly grocery list still covers '+state.profile.people+' '+(state.profile.people===1?'person':'people')+'.</small>':'')+'</div>'+renderNutrition(r)+
     '<section class="recipe-panel recipe-actions"><h2 class="recipe-kicker">Recipe notes</h2><div>'+button(cooked?'Cooked':'Mark as cooked','cooked','cook-check'+(cooked?' marked':''),'check','aria-pressed="'+cooked+'" aria-label="'+(cooked?'Undo cooked mark':'Mark as cooked')+'"')+'<div class="recipe-rating" role="group" aria-label="Rate this recipe">'+stars+'</div></div>'+(cooked?'<div class="cooking-record-summary"><p>Last cooked: '+esc(cookingDate(lastCook?.cookedAt))+'</p>'+button('Log another cook','log-cook','ghost small','plus')+'</div>':'')+'</section>'+
     '<div class="recipe-tabs" role="group" aria-label="Recipe sections">'+['ingredients','instructions'].map(tab=>button(cap(tab),'recipe-tab','recipe-tab','','data-id="'+tab+'" aria-pressed="'+(detailTab===tab)+'"')).join('')+'</div>'+
-    (detailTab==='ingredients'?ingredientRows:instructions)+'<details class="recipe-panel recipe-quality"><summary>Kitchen test pending · cooking notes</summary><p>Quantities, cooking time and taste have not been validated by Mealday in a kitchen. The '+esc(r.minutes)+' min total is an estimate; allow extra time on your first cook.</p><p>Ingredient amounts are scaled to '+people+' '+(people===1?'serving':'servings')+'. Check ingredient labels for raw, cooked or drained quantities. Your ratings and cooking history are personal feedback.</p>'+button('Report a recipe issue','report-recipe','ghost small')+'</details>'+(guidedStep===null?renderCookingTimer():'')+'<label class="personal-notes"><span>Your notes</span><textarea id="recipe-note" maxlength="2000" placeholder="Add a note to this recipe…">'+esc(entry.note||'')+'</textarea></label>'+
+    (detailTab==='ingredients'?ingredientRows:instructions)+button('Report a recipe issue','report-recipe','ghost small')+'<details class="recipe-panel recipe-quality"><summary>Kitchen test pending · cooking notes</summary><p>Quantities, cooking time and taste have not been validated by Mealday in a kitchen. The '+esc(r.minutes)+' min total is an estimate; allow extra time on your first cook.</p><p>Ingredient amounts are scaled to '+people+' '+(people===1?'serving':'servings')+'. Check ingredient labels for raw, cooked or drained quantities. Your ratings and cooking history are personal feedback.</p></details>'+(guidedStep===null?renderCookingTimer():'')+'<label class="personal-notes"><span>Your notes</span><textarea id="recipe-note" maxlength="2000" placeholder="Add a note to this recipe…">'+esc(entry.note||'')+'</textarea></label>'+
     (index>=0?button('Swap this meal','swaps','recipe-swap ghost','swap','data-index="'+index+'"'):'')+
     (r.source?'<p class="recipe-source"><a href="'+esc(r.source)+'" target="_blank" rel="noopener noreferrer">'+esc(r.sourceName||'Recipe source')+'</a>'+(r.licence?' · '+esc(r.licence):'')+'</p>':'')+'</article>';
   mountRecipeGallery();
@@ -1219,12 +1252,11 @@ document.addEventListener('click',async event=>{
   else if(action==='recipe-back')leaveRecipe();
   else if(action==='retry-recipe')openLinkedRecipe();
   else if(action==='cook-entry'&&detail)moveGuide(guidedStep??0);
-  else if(action==='report-recipe'&&detail)openFeedback('support',true,'Recipe: '+detail.name+' ('+detail.id+')\n\nWhat needs a correction?\n');
+  else if(action==='report-recipe'&&detail)openFeedback('support',true,detail);
   else if(action==='recipe-tab'&&detail){
     detailTab=id;guidedStep=null;renderRecipeDetail(detail);
     screen.querySelector('.recipe-tab[aria-pressed="true"]')?.focus({preventScroll:true});
   }
-  else if(action==='guide-start'&&detail)moveGuide(0);
   else if(action==='guide-prev'&&detail)moveGuide(guidedStep-1);
   else if(action==='guide-next'&&detail)moveGuide(guidedStep+1);
   else if(action==='rate-recipe'&&detail){
@@ -1468,7 +1500,7 @@ const places=['Dubai','Abu Dhabi','Sharjah','Ajman','Ras Al Khaimah','Fujairah',
 const supermarkets=['LuLu','Carrefour','Spinneys','Waitrose','Union Coop','Nesto','Choithrams',qualityFoodName,'Any supermarket'];
 const priorities=[['Quick','⚡','Speedy meals'],['Fresh','⚖️','Fresh and light'],['Family','👨‍👩‍👧‍👦','Family favs'],['Comfort','🥦','Healthy comfort'],['Everyday','🥡','Everyday favourites'],['None','✨','Surprise me'],['Protein','💪','Protein packed']];
 const foodTypes=[['Any','🍴','Any'],['Vegetarian','🥕','Vegetarian (with eggs)'],['Vegan','🌱'],['Pescatarian','🐟'],['Eggless vegetarian','🥦'],['Non-vegetarian','🍗']];
-const allergyOptions=[['None','🚫','None'],['Gluten','🌾','Gluten free'],['Milk','🥛','Dairy free'],['Egg','🥚','Egg free'],['Peanuts','🥜','Peanut free'],['Tree nuts','🌰','Tree nut free'],['Fish','🐟','Fish free'],['Shellfish','🦐','Shellfish free'],['Sesame','🌰','Sesame free'],['Soy','🫘','Soy free']];
+const allergyOptions=[['None','🚫','None'],['Gluten','🌾','Gluten free'],['Milk','🥛','Dairy free'],['Egg','🥚','Egg free'],['Peanuts','🥜','Peanut free'],['Tree nuts','🌰','Tree nut free'],['Fish','🐟','Fish free'],['Shellfish','🦐','Shellfish free'],['Sesame','🌰','Sesame free'],['Soy','🫘','Soy free'],['Mustard','🌱','Mustard free']];
 const appliances=[['Microwave','microwave'],['Hob','hob'],['Air fryer','fryer'],['Oven','oven']];
 const styles=[['UAE mix','','UAE favourites'],['Emirati'],['Arab','','Arab / Middle Eastern'],['South Asian','','South Asian / Desi'],['Turkish']];
 let wizardDraft=null,step=0,editing=false,previewSlide=2;
@@ -1574,7 +1606,7 @@ function welcome(){
     return '<button type="button" class="preview-phone '+position+'" data-action="preview-slide" data-id="'+index+'" tabindex="-1" aria-label="'+esc(item.description)+'"><span class="preview-device">'+item.body+'</span></button>';
   }).join('');
   const dots=productPreviews.map((item,index)=>'<button type="button" class="preview-dot" data-action="preview-slide" data-id="'+index+'" aria-label="'+esc(item.title)+'" aria-pressed="'+(index===previewSlide)+'"></button>').join('');
-  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline"><div class="home-hero"><div class="home-wordmark">mealday<span class="home-sparkles" aria-hidden="true"><i></i><i></i><i></i></span></div><img class="home-hero-art" src="/mealday-welcome-chef.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async"></div><h1 id="home-headline">Your smart meal<br class="home-break"> planner made delicious.</h1><p class="home-first-plan">Try a full meal plan and grocery list as a guest. No card needed.</p><div class="home-start">'+button('Sign in / Create account','account-login','home-signin')+button('Get started','start-setup','home-guest','','aria-label="Get started"')+'</div></section><section class="home-previews" aria-label="Explore Mealday"><div class="preview-carousel" aria-label="Mealday feature previews">'+previews+'</div><div class="preview-controls"><div class="preview-dots">'+dots+'</div>'+button(previewAutoplayIcon(),'preview-toggle','preview-autoplay','','aria-label="'+(previewAutoplayPaused?'Play slideshow':'Pause slideshow')+'" aria-pressed="'+previewAutoplayPaused+'"')+'</div><div class="wizard-footer">'+button('Quick start','quick-start','green wide','right')+'<div class="welcome-account-links">'+button('Log in','account-login')+button('Sign up','account-signup')+button('Guided setup','start-setup')+button('Calorie tracker','open-calories')+'</div></div></section></div>';
+  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline"><div class="home-hero"><div class="home-wordmark">mealday</div><img class="home-hero-art" src="/mealday-welcome-chef.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async"></div><h1 id="home-headline">Plan your week</h1><p class="home-first-plan">Meal plans and grocery lists, free to try.</p><div class="home-start">'+button('Quick start','quick-start','green home-primary','right')+'<div class="home-secondary">'+button('Sign in / Create account','account-login','home-signin')+button('Guided setup','start-setup','home-signin')+'</div></div></section><section class="home-previews" aria-label="Explore Mealday"><div class="preview-carousel" aria-label="Mealday feature previews">'+previews+'</div><div class="preview-controls"><div class="preview-dots">'+dots+'</div>'+button(previewAutoplayIcon(),'preview-toggle','preview-autoplay','','aria-label="'+(previewAutoplayPaused?'Play slideshow':'Pause slideshow')+'" aria-pressed="'+previewAutoplayPaused+'"')+'</div><div class="wizard-footer"><div class="welcome-account-links">'+button('Calorie tracker','open-calories')+'</div></div></section></div>';
 }
 let previewAutoplayPaused=Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),previewHovered=false;
 const previewSlideshow=createPreviewSlideshow({count:productPreviews.length,initial:previewSlide,
@@ -1811,11 +1843,11 @@ function quickStart(){
   const storeError=planRetry?.view===view&&planRetry.state===state;
   const hint=error?'<div class="notice" role="alert"><strong>'+(storeError?'QualityFood pricing':'Let’s adjust your plan')+'</strong><p>'+esc(error.replace(/ after recent-history exclusions/,'').replace(/,? or allow recently suggested meals in Plan settings/,''))+'</p>'+
     (storeError?'<p>You can use catalogue pack estimates with the same budget and preferences.</p>':'<p>Your budget, diet and exclusions stay as entered. Edit the time or days below.</p>')+'</div>'+planRecovery():'';
-  return '<section class="quick-start-page"><header>'+button('Back','quick-cancel','ghost small','back',busy?'disabled':'')+'<p class="section-caption">MEALDAY · QUICK START</p><h1>Plan your first week</h1><p>See your meals and grocery estimate without signing up.</p></header>'+
-    '<p class="quick-help">Your selected supermarket guides the weekly pack estimate. Delivery fees are shown at retailer checkout.</p>'+hint+'<form id="quick-start-form" class="plan-form"><fieldset class="surface-card quick-start-fields" '+(busy?'disabled':'')+'><legend>Your dinner plan</legend>'+
+  return '<section class="quick-start-page"><header>'+button('Back','quick-cancel','ghost small','back',busy?'disabled':'')+'<h1>Plan your first week</h1><p>No account or payment required.</p></header>'+
+    hint+'<form id="quick-start-form" class="plan-form"><fieldset class="surface-card quick-start-fields" '+(busy?'disabled':'')+'><legend>Your dinner plan</legend>'+
     '<label class="field">People<input class="control" name="people" type="number" min="1" max="12" step="1" required value="'+esc(p.people)+'"></label>'+cuisine+
     '<label class="field">Weekly budget (AED)<input class="control" name="budget" type="number" min="20" max="5000" step="0.01" required value="'+esc(p.budget)+'"></label>'+
-    '<p class="quick-help">Default: 5 weekday dinners · 30 minutes · hob. Change any of these below.</p>'+
+    '<p class="quick-help">5 weekday dinners · 30 min · hob</p>'+
     '<details class="optional-preferences" '+(quickAdvanced||error?'open':'')+'><summary>Diet, allergies &amp; cooking preferences</summary><div class="optional-fields">'+
     '<div class="quick-start-grid">'+field('City','city',places,p.city)+field('Preferred supermarket (price references)','shop',supermarkets,p.shop)+field('Maximum cooking time','minutes',[15,20,30,45,60,90,120,240,1440],p.minutes)+field('Diet','diet',foodTypes.map(x=>x[0]),p.diet)+'</div>'+
     multi('Ingredients to avoid','allergies',allergyOptions.filter(x=>x[0]!=='None').map(x=>[x[0],x[0]]),p.allergies)+'<p class="quick-help">Always check ingredient labels.</p>'+
@@ -1832,7 +1864,7 @@ function preferenceCards(title,subtitle,name,rows,selected,single=false){
   const checked=single?selected===key:selected?.includes(key);
   return '<label class="preference-choice"><input type="'+(single?'radio':'checkbox')+'" name="'+name+'" value="'+esc(key)+'" '+(checked?'checked':'')+'><span class="preference-tile"><span aria-hidden="true">'+(svg?glyph:esc(glyph))+'</span><strong>'+esc(label)+'</strong></span></label>';
  }).join('');
- return '<fieldset class="plan-tile-section"><legend>'+esc(title)+'</legend><p>'+esc(subtitle)+'</p><div class="preference-grid">'+cards+'</div></fieldset>';
+ return '<fieldset class="plan-tile-section"><legend>'+esc(title)+'</legend>'+(subtitle?'<p>'+esc(subtitle)+'</p>':'')+'<div class="preference-grid">'+cards+'</div></fieldset>';
 }
 function syncNoAllergies(){
  const form=$('#plan-form');const none=form?.querySelector('.no-allergies');
@@ -1841,12 +1873,12 @@ function syncNoAllergies(){
 function planSettings(){
   const p=planRetry?.view==='plan'&&planRetry.state===state?planRetry.profile:state.profile;
   const group=(title,name,values,selected)=>'<fieldset class="surface-card plan-section pref-choices"><legend>'+esc(title)+'</legend>'+chips(name,values,selected||[])+'</fieldset>';
-  return '<header class="utility-heading preferences-heading"><div><h1>Preferences</h1><p>Edit your preferences for the next plan. Locked plans are managed from My week.</p></div>'+button('Scan a meal','open-calories','ghost preference-camera','camera')+'</header>'+
+  return '<header class="utility-heading preferences-heading"><div><h1>Preferences</h1></div>'+button('Scan a meal','open-calories','ghost preference-camera','camera')+'</header>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>'+planRecovery():'')+
     '<form id="plan-form" class="plan-form">'+group('Cooking days','days',DAYS.map((x,i)=>[i,x.slice(0,3)]),p.days)+
     '<div class="surface-card plan-section"><label class="field">Household servings<input class="control" name="people" type="number" min="1" max="12" required value="'+esc(p.people)+'"></label><label class="field">Weekly budget (AED)<input class="control" name="budget" type="number" min="20" max="5000" step=".01" required value="'+esc(p.budget)+'"></label><label class="field">Maximum cooking time'+dropdown('minutes',[15,20,30,45,60,90,120,240,1440],p.minutes)+'</label></div>'+
     group('Meals to plan','mealTypes',[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner']],p.mealTypes)+
-    preferenceCards('Dietary needs','Choose one','diet',foodTypes,p.diet,true)+
+    preferenceCards('Dietary needs','','diet',foodTypes,p.diet,true)+
     preferenceCards('Allergens','Choose ingredients to avoid. Always check packaged food labels.','allergies',allergyOptions,p.allergies)+
     preferenceCards('Kitchen appliances','Select at least one to plan with','appliances',appliances.map(([name,glyph])=>[name,icon(glyph),name,true]),p.appliances)+
     '<details class="surface-card plan-section optional-preferences"><summary>Personalise further</summary><div class="optional-fields"><label class="field">Your name (optional)<input class="control" name="name" autocomplete="given-name" maxlength="40" value="'+esc(p.name)+'"></label><label class="field">City'+dropdown('city',places,p.city)+'</label><label class="field">Preferred supermarket (price references)'+dropdown('shop',supermarkets,p.shop)+'</label>'+group('Cuisines','cuisines',styles.map(x=>[x[0],x[2]||x[0]]),p.cuisines||[p.cuisine])+group('Meal styles · up to 3','priorities',priorities.filter(x=>x[0]!=='None').map(x=>[x[0],x[2]]),p.priorities)+'<details class="meal-style-rules"><summary>How meal styles match</summary><p>Recipes match any chosen style, plus every other filter. Speedy: 30 min or less. Everyday: 60 min or less, up to 15 ingredients. Family: a rice, pasta, potato, bread or wrap dish in 45 min or less. Comfort: a warm staple or pulse dish. Fresh: at least 150 g vegetables and up to 600 estimated kcal per serving. Protein: at least 25 g estimated protein per serving. Fresh and Protein require complete nutrition data.</p></details>'+'</div></details>'+
@@ -1868,9 +1900,9 @@ function cookingHistoryPage(){
 function settings(){
  const section=(title,content)=>'<section class="settings-section"><h2>'+title+'</h2><div class="setting-list">'+content+'</div></section>';
  const reminder=state.reminder,account=cloudBackup.info().account;
- return '<div class="phone-settings simple-settings"><header class="settings-heading"><p>Your account</p><h1>settings</h1></header>'+
+ return '<div class="phone-settings simple-settings"><header class="settings-heading"><h1>Settings</h1></header>'+
  '<div class="settings-profile"><div><h2>'+esc(state.profile.name?'Hi, '+state.profile.name:'Your kitchen')+'</h2><p>Shopping at '+esc(state.profile.shop||'your preferred supermarket')+'</p></div>'+button('','edit-name','ghost icon-only','edit','aria-label="Edit your name"')+'<span class="settings-profile-badge">'+(account?'Signed in':'Guest')+'</span></div>'+
- section('App',settingRow('Plan preferences','go-plan','Diet, appliances, and grocery budget')+settingRow('Recipe library','open-recipes','Browse and save meals')+settingRow('Scan a meal','open-calories','Open the calorie tracker')+settingRow('Rate Mealday','rate-app')+settingRow('Request a feature','request-feature')+settingRow('Language','language','English')+settingRow('Reset saved meals','clear-saved','Clear your favourites list')+settingRow('Reset suggested meal history','reset-suggestions','Get fresher regenerate suggestions'))+
+ section('App',settingRow('Plan preferences','go-plan')+settingRow('Recipe library','open-recipes')+settingRow('Scan a meal','open-calories')+settingRow('Rate Mealday','rate-app')+settingRow('Request a feature','request-feature')+settingRow('Language','language','English')+settingRow('Reset saved meals','clear-saved')+settingRow('Reset suggested meal history','reset-suggestions'))+
  section('Notifications','<button class="setting-row reminder-row" type="button" data-action="weekly-reminder"><span class="setting-label"><strong>Weekly plan reminder</strong><small>'+(reminder?DAYS[reminder.day]+' at '+reminder.time:'Sunday at 10:00')+' — download a calendar reminder</small></span><span class="reminder-toggle" aria-hidden="true"><span></span></span></button>')+
  section('Support',settingRow('Share Mealday','share-app')+settingRow('Contact us','contact','Send a private message'))+
  section('Legal',settingRow('Privacy policy','privacy')+settingRow('Terms of service','terms'))+
@@ -1880,21 +1912,23 @@ function settings(){
 function readFeedbackDraft(){
   try{return localStorage.getItem(feedbackDraftKey)||'';}catch{return '';}
 }
-function openFeedback(kind,showForm=false,initialMessage=''){
+function openFeedback(kind,showForm=false,recipe=null){
   if(kind==='rating'&&!showForm){
     openDialog('Enjoying Mealday?','', '<div class="rating-welcome"><img src="/chef.png" alt="" width="120" height="120"><p>Tell us what’s working and what we could do better.</p>'+button('Sure!','rating-continue','wide')+button('Not today','close','ghost wide')+'</div>');
     dialog.classList.toggle('rating-dialog',true);return;
   }
-  const raw=initialMessage?'':readFeedbackDraft();
+  const raw=recipe?'':readFeedbackDraft();
   let draft={};
   try{const saved=JSON.parse(raw);if(saved?.kind===kind)draft=saved;}catch{}
   const isRating=kind==='rating',isSupport=kind==='support';
-  const title=isRating?'Rate Mealday':isSupport?'Contact us':'Request a feature';
-  const question=isRating?'Your feedback (optional)':isSupport?'How can we help?':'What would you like Mealday to do?';
+  const title=recipe?'Report a recipe issue':isRating?'Rate Mealday':isSupport?'Contact us':'Request a feature';
+  const question=recipe?'What needs correcting?':isRating?'Your feedback (optional)':isSupport?'How can we help?':'What would you like Mealday to do?';
+  const context=recipe?('Recipe: '+recipe.name+' ('+recipe.id+')').slice(0,650):'';
   openDialog(title,'Your submission goes privately to the Mealday team.',
     '<form id="feedback-form"><input type="hidden" name="kind" value="'+kind+'">'+
     (isRating?'<label class="field">Your rating<select class="control" name="rating" required><option value="">Choose a rating</option>'+[5,4,3,2,1].map(n=>'<option value="'+n+'" '+(draft.rating===n?'selected':'')+'>'+n+' out of 5</option>').join('')+'</select></label>':'')+
-    '<label class="field">'+question+'<textarea class="control" name="message" maxlength="2000" rows="5" '+(isRating?'':'required')+'>'+esc(initialMessage||draft.message||'')+'</textarea></label>'+
+    (context?'<p>'+esc(context)+'</p><input type="hidden" name="recipeContext" value="'+esc(context)+'">':'')+
+    '<label class="field">'+question+'<textarea class="control" name="message" maxlength="'+(2000-(context?context.length+2:0))+'" rows="5" '+(isRating?'':'required')+'>'+esc(draft.message||'')+'</textarea></label>'+
     (isSupport?'<label class="field">Reply email (optional)<input class="control" name="replyEmail" type="email" autocomplete="email" maxlength="254"></label><p class="quick-help">Add your email if you’d like a reply. Keep passwords and payment details out of your message.</p>':'')+
     '<p class="notice" role="alert" hidden></p><button class="button green wide" type="submit">'+(isSupport?'Send message':'Send feedback')+'</button></form>');
   if(draft.kind)feedbackAttempts.set($('#feedback-form',dialog),{draft:raw});
@@ -1906,7 +1940,8 @@ async function submitFeedback(form){
   const kind=data.get('kind'),message=String(data.get('message')||'').trim();
   error.hidden=true;
   if(kind!=='rating'&&!message){error.textContent='Enter a message before sending.';error.hidden=false;return;}
-  const payload={kind,message,rating:kind==='rating'?Number(data.get('rating')):null,replyEmail:String(data.get('replyEmail')||'').trim()};
+  const context=String(data.get('recipeContext')||'');
+  const payload={kind,message:context?context+'\n\n'+message:message,rating:kind==='rating'?Number(data.get('rating')):null,replyEmail:String(data.get('replyEmail')||'').trim()};
   const fingerprint=JSON.stringify(payload),previous=feedbackAttempts.get(form);
   const label=submit.textContent,fields=form.querySelectorAll('textarea, input, select');
   submit.disabled=true;submit.textContent='Sending…';
@@ -1951,6 +1986,7 @@ function openReminder(){
 }
 
 function sharePlan(){
+  if(planHasHeldRecipe(state.result)){setView('week');return;}
   const text=state.result?.meals.map(x=>DAYS[x.day]+' · '+cap(x.meal)+': '+recipeLabel(x.id,x.name)).join('\n');
   if(!text){notify('Build a meal plan before sharing.');return;}
   if(window.MealdayAndroid){window.MealdayAndroid.share('My Mealday plan\n\n'+text);return;}

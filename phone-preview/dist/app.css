@@ -336,8 +336,8 @@ body:is([data-view=week],[data-view=recipe],[data-view=settings],[data-view=reci
 .overview-card progress::-webkit-progress-value { background:var(--meal-accent); border-radius:20px; }
 .overview-card.grocery-link { background:#d9f1fd; border-color:#d9f1fd; }
 .grocery-link small { font-size:12px; font-weight:650; }
-.grocery-link progress::-webkit-progress-bar { background:#f2faff; }
-.grocery-link progress::-webkit-progress-value { background:#419aaf; }
+.grocery-link progress::-webkit-progress-bar { background:#dce7d9; }
+.grocery-link progress::-webkit-progress-value { background:#386747; }
 body[data-view=week] .meal-list { display:grid; gap:17px; }
 body[data-view=week] .meal-row { position:relative; display:block; min-height:0; padding:17px 12px 13px; border:1.5px solid var(--meal-border); border-radius:15px; box-shadow:0 2px 3px #26262622; }
 .meal-day {
@@ -731,7 +731,7 @@ body[data-view=settings] main{padding:0}
 .phone-settings.simple-settings{max-width:575px;margin:0 auto;padding:32px 18px 100px}
 .simple-settings .settings-heading{text-align:center;margin:0 0 28px}
 .simple-settings .settings-heading p{font-size:10px;line-height:1.4;letter-spacing:1.3px;font-weight:450;color:#a2a59d;text-transform:uppercase;margin:0 0 9px}
-.simple-settings .settings-heading h1{font-size:25px;line-height:1.2;font-weight:650;letter-spacing:-.6px;text-transform:lowercase;margin:0}
+.simple-settings .settings-heading h1{font-size:28px;line-height:1.2;font-weight:750;letter-spacing:-.6px;margin:0}
 .simple-settings .settings-section{margin:0 0 23px}
 .simple-settings .settings-section>h2{font-size:10px;font-weight:500;color:#767c70;letter-spacing:.8px;margin:0 0 11px;padding:0 3px}
 .simple-settings .setting-list{border:1px solid #ebede7;border-radius:17px;box-shadow:none;background:white}
@@ -888,7 +888,6 @@ body[data-view=shopping] .basket-row input:focus-visible,.shopping-tab:focus-vis
 body[data-view=shopping] .ingredient-image{display:block;width:39px;height:44px;object-fit:contain;filter:drop-shadow(0 2px 1px #243b2210)}
 body[data-view=shopping] .basket-copy{min-width:0}
 body[data-view=shopping] .basket-row strong{font-size:15px;font-weight:550;line-height:1.35;letter-spacing:-.15px;color:#222e24;overflow-wrap:anywhere}
-body[data-view=shopping] .basket-pack{display:block;font-size:12px;line-height:1.4;margin-top:6px;color:#384036}
 body[data-view=shopping] .basket-row .basket-quantities,body[data-view=shopping] .basket-row .basket-price-kind{font-size:9px;line-height:1.45;color:#8b9185;margin-top:2px;letter-spacing:0}
 body[data-view=shopping] .basket-row .price{font-size:13px;font-weight:500;line-height:1.3;color:#202b22;text-align:right;max-width:92px;white-space:normal;grid-column:auto;margin:0}
 body[data-view=shopping] .basket-row.checked{background:#fafcf4}
@@ -921,7 +920,6 @@ body[data-view=shopping]{background:#fafaf9}
 body[data-view=shopping] main{padding:14px 16px 84px}
 body[data-view=shopping] .shopping-page{max-width:570px}
 .grocery-header{position:relative;text-align:center;padding:0 44px;margin:0 0 14px}
-.grocery-header>p{margin:0 0 3px;color:#676a67;font-size:10px;text-transform:uppercase;letter-spacing:.7px;font-weight:650}
 .grocery-header h1{color:#292b29;font-size:clamp(22px,5.5vw,26px);line-height:1.2;letter-spacing:-.6px;font-weight:680;margin:0}
 body[data-view=shopping] .grocery-header .grocery-back{position:absolute;left:0;top:50%;transform:translateY(-50%);width:36px;height:36px;min-height:36px;padding:0;border:1px solid #e4e6e2;border-radius:50%;background:white;color:#303430;box-shadow:none}
 .grocery-back svg{width:16px;height:16px}
@@ -931,7 +929,7 @@ body[data-view=shopping] .grocery-header .grocery-back{position:absolute;left:0;
 .grocery-controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 14px}
 .grocery-store-pill{display:inline-flex;align-items:center;gap:7px;border:1px solid #e6e8e4;background:white;border-radius:999px;padding:5px 8px}
 .grocery-store-name{display:grid;place-items:center;max-width:94px;min-height:32px;min-width:32px;padding:3px 6px;border:1px solid #e6e8e4;border-radius:999px;color:#184e3c;background:#fff;font-size:11px;line-height:1.1;text-align:center;font-weight:700;overflow-wrap:anywhere}
-.grocery-done{background:#def4ff;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:600;color:#293332;white-space:nowrap}
+.grocery-done{background:#eef4ec;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:600;color:#293332;white-space:nowrap}
 body[data-view=shopping] .grocery-add.button{border:1px solid #e3e6e1;border-radius:999px;padding:8px 14px;min-height:42px;margin:0;background:#fff;color:#537b16;font-size:13px;font-weight:600;box-shadow:none}
 .clean-grocery-list .shopping-progress-label,.clean-grocery-list .shopping-progress{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap;margin:0}
 .grocery-actions{display:flex;justify-content:flex-end;gap:4px}
@@ -953,12 +951,11 @@ body[data-view=shopping] .basket-row .basket-needed{display:block;font-size:11px
 body[data-view=shopping] .basket-row .basket-buy-quantity{display:block;grid-column:3;grid-row:1;text-align:right;color:#616761;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
 body[data-view=shopping] .basket-row input{grid-column:4;grid-row:1;width:27px;height:27px;border:1.6px solid #daddd6;border-radius:50%;align-self:center}
 body[data-view=shopping] .basket-row input:checked{border-color:#94be35;background-color:#94be35}
-body[data-view=shopping] .basket-row .basket-pack,body[data-view=shopping] .basket-row .basket-quantities,body[data-view=shopping] .basket-row .basket-price-kind{display:none}
+body[data-view=shopping] .basket-row .basket-quantities,body[data-view=shopping] .basket-row .basket-price-kind{display:none}
 .clean-grocery-list:not(.show-prices) .basket-row .price,.clean-grocery-list:not(.show-prices) .store-product-record,.clean-grocery-list:not(.show-prices) .shopping-price-area{display:none}
 body[data-view=shopping] .show-prices .basket-row .price{display:block;grid-column:2/4;grid-row:2;font-size:12px;max-width:none;text-align:left;margin-top:4px}
 body[data-view=shopping] .show-prices .store-product-record{padding:0 12px 12px 48px}
 .grocery-list-tools{margin:24px 0 15px;border-top:1px solid #e9ece2;padding-top:14px}
-.grocery-list-tools h2{font-size:11px;font-weight:500;color:#7a8472;margin:0 0 10px}
 .grocery-list-tools .shopping-toolbar{margin-bottom:10px}
 body[data-view=shopping] .grocery-list-tools>.button{font-size:12px;min-height:36px;border-color:#e4e9da;color:#5a7149;background:white}
 @media(max-width:350px){body[data-view=shopping] main{padding-inline:12px}body[data-view=shopping] .basket-row{grid-template-columns:24px minmax(0,1fr) minmax(30px,62px) 25px;gap:7px;padding-inline:10px}body[data-view=shopping] .basket-row .ingredient-image{width:24px;height:26px}body[data-view=shopping] .basket-row input{width:25px;height:25px}body[data-view=shopping] .basket-row strong{font-size:12px}}
@@ -1080,7 +1077,6 @@ body[data-view=recipe] button:focus-visible{outline:2px solid #8caf31;outline-of
 
 .meal-components{font-size:11px;line-height:1.5;color:#6b795b;margin:5px 0 0;overflow-wrap:anywhere}.recipe-page>.meal-components{margin:-5px 0 15px;text-align:center;color:#729239;font-size:12px}.recipe-ingredients .ingredient-image{width:24px;height:24px;object-fit:contain;display:block}
 .quick-start-page{max-width:540px;margin:0 auto;padding:20px 18px 36px}
-.quick-start-page header .section-caption{margin-top:20px}
 .quick-start-page header h1{margin:6px 0;font-size:clamp(25px,8vw,36px);line-height:1.1}
 .quick-start-page header p:last-child{color:#5c6651;margin:8px 0 18px}
 .quick-start-fields{min-width:0;padding:14px;display:grid;gap:12px}
@@ -1117,7 +1113,6 @@ body[data-view=recipe] button:focus-visible{outline:2px solid #8caf31;outline-of
 .cuisine-tile span{padding:9px 10px;display:grid;gap:3px;width:100%;}
 .cuisine-tile small{color:#465a47;line-height:1.28;}
 .recipe-plan-entry{margin:12px 0;text-align:center;}
-.recipe-plan-entry p{font-size:.84rem;color:#4c5c4a;margin:6px 0 0;}
 .placement-days{display:grid;gap:8px;}
 .placement-days>div{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px;border:1px solid #dbe4d7;border-radius:12px;}
 .placement-days span{min-width:0;display:grid;gap:3px;}
@@ -1337,8 +1332,7 @@ dialog.swap-sheet .dialog-body{padding:0 18px max(16px,env(safe-area-inset-botto
 .wizard .wizard-body[data-step=city] .wizard-choice,.wizard .wizard-body[data-step=diet] .wizard-choice,.wizard .wizard-body[data-step=priorities] .wizard-choice{min-height:47px}
 .wizard .wizard-choices.rows .wizard-choice.selected{border-color:#a8c95d;background:#f7faee}
 .guided-cook .guided-progress{width:100%;height:6px;accent-color:#94bc39}
-.guided-cook .guided-number{display:block;margin:9px 0 2px;font-size:26px;font-weight:760;color:#2e3f27}
-.guided-cook .guided-title{margin:0;font-size:20px}
+body[data-view=recipe] .guided-cook .guided-title{margin:0;color:#315941;font-size:14px}
 .guided-cook .guided-timer{margin:12px 0 0;padding:12px 0;border-block:1px solid #e4e9df}
 .guided-cook .timer-strip{justify-content:center}
 @media(max-width:350px){
@@ -1397,30 +1391,27 @@ body[data-view=week] .overview-card>span{font-size:9px;color:#566052}
 body[data-view=week] .overview-cost strong{font-size:clamp(16px,4.4vw,22px)}
 body[data-view=week] .overview-cost small{color:#697268}
 body[data-view=week] .overview-card .estimate-disclaimer{font-size:8px;line-height:1.2;color:#666e63;max-width:none}
-body[data-view=week] .grocery-link{background:#dbf3ff;border-color:#dbf3ff}
+body[data-view=week] .grocery-link{background:#eef4ec;border-color:#e1eadf}
 body[data-view=week] .grocery-link strong{font-size:16px}
-body[data-view=week] .meal-list{gap:14px}
-body[data-view=week] .meal-row{position:relative;min-height:80px;grid-template-columns:minmax(0,1fr) 32px;gap:0 1px;padding:11px 7px 8px 10px;border:1.5px solid #e2e4e0;border-radius:16px;box-shadow:0 2px 3px #22282019}
-body[data-view=week] .meal-row-continuation{margin-top:-6px;padding-top:9px}
-body[data-view=week] .meal-row>.meal-day{position:absolute;inset:0 auto auto 50%;transform:translate(-50%,-50%);z-index:1;margin:0;min-height:17px;min-width:0;padding:0 8px;border:1px solid #dfe3db;border-radius:5px;color:#4f574f;background:white;font-size:9px;line-height:1.35;font-weight:680}
-body[data-view=week] .meal-day::before{content:'';position:absolute;inset:-5px -4px}
+body[data-view=week] .meal-list{gap:10px}
+body[data-view=week] .meal-row{min-height:80px;grid-template-columns:minmax(0,1fr) 44px;gap:0 4px;padding:9px 8px 9px 12px;border:1px solid var(--meal-border);border-radius:14px;box-shadow:none}
+body[data-view=week] .meal-row-continuation{margin-top:-4px}
+body[data-view=week] .meal-row>.meal-day{position:static;transform:none;margin:0;min-height:32px;padding:0;border:0;color:var(--meal-gray);background:none;font-size:12px;letter-spacing:0;text-transform:none}
 body[data-view=week] .meal-row .meal-open{grid-column:1;align-items:center;gap:9px;min-height:58px}
 body[data-view=week] .meal-row .meal-open img{margin:0;width:58px;height:58px;border-radius:10px}
 body[data-view=week] .meal-row .meal-name{font-size:14px;line-height:1.22;font-weight:690;margin:0 0 4px;overflow-wrap:anywhere;color:#272a26}
 body[data-view=week] .planned-meal-type{font-size:10px;line-height:1.2;margin:0 0 3px}
 body[data-view=week] .meal-open .meal-components{font-size:10px;margin:0 0 3px}
-body[data-view=week] .meal-tag{padding:2px 7px;border-radius:999px;font-size:9px;line-height:1.35;color:#213226}
-body[data-view=week] .meal-tag.quick{background:#ffc098}
-body[data-view=week] .meal-tag.plant{background:#b6dfaa}
-body[data-view=week] .meal-tag.home{background:#a4eee1}
+body[data-view=week] .meal-tag{padding:2px 7px;border-radius:999px;background:#eef4ec;color:#335640;font-size:10px;line-height:1.35}
+
 body[data-view=week] .meal-row .meal-open .meta{margin-top:5px;font-size:11px;color:#586157}
 body[data-view=week] .meal-open .meta>span{padding-inline:6px;white-space:nowrap;border-color:#d9ded7}
 body[data-view=week] .meal-open .meta>span:first-child{padding-left:0}
 body[data-view=week] .meal-open .meta>span:last-child{padding-right:0}
-body[data-view=week] .meal-row>.plan-meal-swap{grid-column:2;grid-row:1;min-width:32px;min-height:44px;margin:0;padding:0;border:0;color:#526c43;background:none;box-shadow:none}
+body[data-view=week] .meal-row>.plan-meal-swap{grid-column:2;grid-row:auto;min-width:44px;min-height:44px;margin:0;padding:0;border:0;color:#526c43;background:none;box-shadow:none}
 body[data-view=week] .meal-row>.plan-meal-swap svg{width:15px;height:15px}
 body[data-view=week] .week-bottom{margin-top:15px}
-body[data-view=week] .week-bottom .button.green{background:linear-gradient(103deg,#558026,#7ba72a);color:white;min-height:49px}
+body[data-view=week] .week-bottom .button.green{color:white;min-height:49px;text-transform:none}
 .week-extras{margin:8px 0 0}
 .week-extras .week-share-link{background:transparent;color:#455b38;display:flex;margin:2px auto 0;min-height:42px;font-size:12px}
 @media(max-width:350px){
@@ -1431,7 +1422,7 @@ body[data-view=week] .week-bottom .button.green{background:linear-gradient(103de
 }
 
 /* Keep the My Week type weights on the shared app font. */
-body[data-view=week] .plan-greeting h1{font-weight:700;letter-spacing:-.55px}
+body[data-view=week] .plan-greeting h1{font-weight:750;letter-spacing:-.6px}
 body[data-view=week] .meal-row .meal-name{font-weight:650;letter-spacing:-.1px}
 body[data-view=week] .meal-open .meta{font-variant-numeric:tabular-nums}
 
@@ -1441,21 +1432,16 @@ body[data-view=welcome] .mealday-home{background:#f6f6f6;--setup-bg:#f6f6f6}
 .home-intro{min-height:100svh;display:flex;flex-direction:column;align-items:center;text-align:center}
 .home-hero{width:100%;position:relative;overflow:hidden;background:#086727;color:#fff}
 .home-wordmark{position:relative;display:inline-block;margin:clamp(25px,5.2svh,47px) 24px 0;font-size:clamp(41px,11vw,65px);font-weight:800;line-height:1.04;letter-spacing:-.055em;z-index:1}
-.home-sparkles{position:absolute;inset:20% -27px auto auto;width:22px;height:21px;pointer-events:none}
-.home-sparkles i{position:absolute;width:7px;height:7px;left:2px;top:2px;transform:rotate(45deg);border-radius:2px;background:#abcf37}
-.home-sparkles i:nth-child(2){width:3px;height:3px;left:15px;top:9px;opacity:.6}
-.home-sparkles i:nth-child(3){width:3px;height:3px;left:5px;top:15px;opacity:.8}
-.home-hero-art{display:block;width:100%;height:clamp(250px,calc(100vw * 1.07),490px);object-fit:cover;object-position:center top;margin:2px 0 0;mask-image:linear-gradient(180deg,transparent 0,#000 4%)}
-.home-hero:after{content:"";position:absolute;bottom:0;left:0;right:0;height:12px;background:linear-gradient(0deg,#f6f6f6,transparent);pointer-events:none}
+.home-hero-art{display:block;width:100%;height:clamp(240px,48svh,400px);object-fit:cover;object-position:center top;margin:2px 0 0;}
 .phone-welcome.mealday-home h1{margin:6px auto 0;max-width:100%;padding:0 16px;color:#0d5237;font-size:clamp(23px,6.6vw,34px);font-weight:800;line-height:1.08;letter-spacing:-.045em;text-wrap:balance;text-transform:none}
-.home-start{display:grid;justify-items:center;gap:0;margin:clamp(15px,3.2svh,29px) 0 25px}
-.home-start .button.home-signin,.home-start .button.home-guest{border:0;min-height:44px;box-shadow:none;background:transparent;color:#0d5237}
-.home-start .button.home-signin{font-size:15px;font-weight:750}
-.home-start .button.home-guest{font-size:13px;font-weight:580;color:#405c4b;text-decoration:underline;text-underline-offset:3px}
+.home-start{display:grid;justify-items:center;gap:4px;width:min(100% - 36px,280px);margin:16px 0 20px}
+.home-start .button.home-primary{width:100%}
+.home-start .button.home-signin{border:0;min-height:44px;box-shadow:none;background:transparent;color:#0d5237}
+.home-secondary{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px}
+.home-start .button.home-signin{font-size:13px;font-weight:700;padding:6px 4px}
 .home-previews{padding:15px 0 0;border-top:1px solid #e6e9e3}
 body[data-view=welcome] .home-previews .wizard-footer{background:#f6f6f6}
-@media (max-width:350px){.home-sparkles{right:-22px}}
-@media (max-height:660px) and (orientation:portrait){.home-hero-art{height:clamp(235px,55svh,370px);object-fit:contain;background:linear-gradient(#086727 82%,#f6f6f6 97%)}.home-wordmark{margin-top:17px}}
+@media (max-height:660px) and (orientation:portrait){.home-hero-art{height:clamp(190px,44svh,300px);object-fit:contain;background:#086727}.home-wordmark{margin-top:17px}}
 
 .plan-protection{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:12px;border:1px solid #dce7ce;border-radius:12px;background:#f2f7e9;color:#28432c}
 .plan-protection p{margin:3px 0 0;font-size:13px;line-height:1.4}
@@ -1532,3 +1518,119 @@ body[data-view=recipe] .recipe-cover.recipe-gallery-slide{border-radius:0}
 .pantry-dinner-amount .control{flex:1;min-width:0}
 .pantry-dinner-review h4{margin:1rem 0 .5rem}
 .pantry-dinner-review li,.pantry-dinner-results details li{margin:.3rem 0}
+
+/* Shared surfaces and primary actions across the meal-planning screens. */
+body:is([data-view=week],[data-view=shopping],[data-view=plan],[data-view=recipe],[data-view=settings],[data-view=quick-start]){
+  --meal-ink:#24332a;
+  --meal-gray:#526159;
+  --meal-border:#dce4da;
+  background:#f7f8f4;
+}
+body:is([data-view=welcome],[data-view=week],[data-view=shopping],[data-view=plan],[data-view=recipe],[data-view=quick-start]) :is(.button.green,.grocery-shop-week){
+  background:#214d37;color:#fff;border-color:#214d37;box-shadow:none
+}
+.nav{background:#fff;border-color:#dce4da}
+.nav button.active svg{background:#eaf2e9;color:#214d37}
+body[data-view=week] .plan-greeting{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;text-align:left}
+body[data-view=week] .plan-greeting .shop-pill{min-height:40px;padding:5px 10px;border:1px solid var(--meal-border);background:white;color:#315941;box-shadow:none}
+body[data-view=week] .shop-pill svg{width:18px;height:18px;padding:0;background:none;color:inherit}
+body[data-view=week] .overview-cost>span{font-size:11px;letter-spacing:0;text-transform:none}
+body[data-view=week] .overview-card .estimate-disclaimer{font-size:10px}
+body[data-view=shopping] .show-prices .basket-row .basket-needed{display:none}
+body[data-view=shopping] .basket-row input:checked{border-color:#386747;background-color:#386747}
+.recipe-servings{background:#fff;border-color:var(--meal-border)}
+.quick-start-page header h1{margin-top:16px}
+
+/* Weekly planner */
+body[data-view=week] .plan-greeting {
+  display:grid;
+  grid-template-columns:1fr auto;
+  align-items:center;
+  justify-items:start;
+  gap:6px;
+}
+body[data-view=week] .plan-greeting .shop-pill {
+  grid-column:1/-1;
+  justify-self:center;
+  min-height:38px;
+  padding:5px 15px;
+  background:#e9f4d9;
+  color:#345c22;
+  border:0;
+  font-size:13px;
+}
+.plan-greeting .week-lock {
+  min-height:40px;
+  padding:5px 8px;
+  border:0;
+  background:none;
+  box-shadow:none;
+  color:#386148;
+  font-size:13px;
+}
+body[data-view=week] .plan-overview {margin-bottom:25px;gap:10px}
+body[data-view=week] .overview-card {padding:12px;gap:4px;border-radius:17px;overflow-wrap:anywhere}
+body[data-view=week] .overview-card>span {font-size:11px;letter-spacing:0;text-transform:none;font-weight:600}
+body[data-view=week] .overview-card small {font-size:11px;line-height:1.3;color:#536358}
+body[data-view=week] .overview-cost strong {font-size:clamp(17px,4.8vw,23px);font-variant-numeric:tabular-nums}
+.week-budget {font-size:12px;color:#56635c}
+.week-budget.over-limit {color:#a13c20}
+body[data-view=week] .week-budget progress {height:6px;margin:7px 0 2px;accent-color:#80ad39}
+.week-budget.over-limit progress::-webkit-progress-value {background:#b64924}
+.week-budget.over-limit progress::-moz-progress-bar {background:#b64924}
+body[data-view=week] .week-shopping {background:#e0f2fc;border-color:transparent;gap:6px}
+body[data-view=week] .week-shopping .grocery-link {
+  display:grid;
+  gap:3px;
+  min-height:44px;
+  text-align:left;
+  font:inherit;
+  color:inherit;
+  padding:0;
+  border:0;
+  background:none;
+  cursor:pointer;
+}
+body[data-view=week] .week-shopping .week-shop {
+  min-height:40px;
+  padding:6px 8px;
+  gap:5px;
+  border:0;
+  border-radius:12px;
+  background:#164b36;
+  color:white;
+  box-shadow:none;
+  font-size:12px;
+  white-space:normal;
+}
+.week-shop svg {width:16px;height:16px;color:#c5ec82}
+body[data-view=week] .meal-list {gap:22px}
+body[data-view=week] .meal-row {padding:16px 6px 10px 10px;border-color:#dfe5df;background:white}
+body[data-view=week] .meal-row-continuation {margin-top:-16px;padding-top:10px}
+body[data-view=week] .meal-row>.meal-day {
+  position:absolute;
+  inset:0 auto auto 18px;
+  transform:translateY(-50%);
+  min-height:24px;
+  padding:2px 12px;
+  background:#f1f6ed;
+  border:1px solid #dce6d6;
+  border-radius:12px;
+  color:#36533b;
+  font-weight:650;
+  font-size:11px;
+}
+body[data-view=week] .meal-day::before {content:'';position:absolute;inset:-6px 0}
+body[data-view=week] .meal-row .meal-open {gap:11px}
+body[data-view=week] .meal-row .meal-open img {width:clamp(64px,20vw,94px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:13px;flex:none}
+body[data-view=week] .meal-row .meal-name {font-size:15px;line-height:1.26;font-weight:620}
+body[data-view=week] .meal-tag {background:#d2effc;color:#22536a;font-size:11px;padding:2px 9px;font-weight:550}
+body[data-view=week] .meal-row .meal-open .meta {font-size:12px;row-gap:4px}
+body[data-view=week] .meal-open .meta svg {width:14px;height:14px}
+body[data-view=week] .meal-row>.plan-meal-swap svg {width:18px;height:18px}
+@media(max-width:360px){
+  body[data-view=week] .overview-card {padding:9px}
+  body[data-view=week] .week-shopping .week-shop {font-size:11px;padding-inline:4px}
+  body[data-view=week] .meal-row .meal-open {gap:8px}
+  body[data-view=week] .meal-row .meal-open .meta {font-size:11px}
+}

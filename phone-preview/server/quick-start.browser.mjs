@@ -16,7 +16,7 @@ const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePa
 try {
  const page=await browser.newPage({viewport:{width:320,height:740},reducedMotion:'reduce'});
  await page.goto(origin);
- const headline=page.getByRole('heading',{name:'Your smart meal planner made delicious.',exact:true});
+ const headline=page.getByRole('heading',{name:'Plan your week',exact:true});
  const signin=page.getByRole('button',{name:'Sign in / Create account',exact:true});
  await headline.waitFor();
  await page.waitForFunction(()=>{const hero=document.querySelector('.home-hero-art');return hero?.complete&&hero.naturalWidth>0;});

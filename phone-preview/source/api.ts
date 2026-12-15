@@ -1,3 +1,4 @@
+import {correctedCatalogue,correctionIngredients} from '../dist/recipe-corrections.js';
 import backup from './catalogue-backup.json';
 import {matchedMealStyles} from './meal-styles.mjs';
 import {swapBasketImpact} from '../dist/meal-carryover.js';
@@ -16,15 +17,20 @@ const diets = ['Any','Vegetarian','Eggless vegetarian','Vegan','Pescatarian','No
 const cuisines = ['UAE mix','Emirati','Arab','South Asian','Turkish'];
 const meals = ['breakfast','lunch','dinner'];
 const appliances = ['Hob','Oven','Microwave','Air fryer'];
-const allergies = ['Gluten','Milk','Egg','Peanuts','Tree nuts','Fish','Shellfish','Sesame','Soy'];
+const allergies = ['Gluten','Milk','Egg','Peanuts','Tree nuts','Fish','Shellfish','Sesame','Soy','Mustard'];
 const cities = ['Dubai','Abu Dhabi','Sharjah','Ajman','Ras Al Khaimah','Fujairah','Umm Al Quwain'];
 const shops = ['LuLu','Carrefour','Spinneys','Waitrose','Union Coop','Nesto','Choithrams','QualityFood','Any supermarket'];
 replaceCatalogue(backup.ingredients as any,prepareCompleteMeals(backup.recipes as Recipe[],backup.ingredients as any));
 const catalog = new Map(recipes.filter(r => r.reviewStatus !== 'draft' && r.mealTypes?.length && Number.isFinite(recipeTotalMinutes(r))).map(r => [r.id,r]));
+// Keep the source records available to import and editorial tools.
+const sourceCatalogue = new Map(catalog);
+replaceCatalogue({...correctionIngredients,...backup.ingredients} as any,correctedCatalogue(recipes));
+catalog.clear();for(const recipe of recipes)if(sourceCatalogue.has(recipe.id))catalog.set(recipe.id,recipe);
 let pantryCatalog = canonicalIngredients();
 let styleCache = new Map<string,string[]>();
 export function installLiveCatalogue(snapshot:any){
- replaceCatalogue(snapshot.ingredients,prepareCompleteMeals(snapshot.recipes,snapshot.ingredients));
+ const ingredients={...correctionIngredients,...snapshot.ingredients};
+ replaceCatalogue(ingredients,prepareCompleteMeals(correctedCatalogue(snapshot.recipes),ingredients));
  styleCache.clear();
  catalog.clear();for(const r of recipes)catalog.set(r.id,r);
  pantryCatalog=canonicalIngredients();
@@ -100,7 +106,7 @@ function slots(x: any,p: Profile): Slot[] {
   });
 }
 function summary(r: Recipe) {
-  return {id:r.id,name:r.name,minutes:recipeTotalMinutes(r),cuisine:r.cuisine||'UAE mix',diet:r.diet,meals:r.mealTypes,componentNames:r.componentNames,mealComplete:r.mealComplete,photoStatus:r.photoStatus,imageUrl:source(r.imageUrl)||((r.imageUrl?.startsWith('/')&&!r.imageUrl.startsWith('//'))?r.imageUrl:undefined)};
+  return {id:r.id,baseRecipeId:r.baseRecipeId,ingredientRevision:r.ingredientRevision,name:r.name,minutes:recipeTotalMinutes(r),cuisine:r.cuisine||'UAE mix',diet:r.diet,meals:r.mealTypes,componentNames:r.componentNames,mealComplete:r.mealComplete,photoStatus:r.photoStatus,imageUrl:source(r.imageUrl)||((r.imageUrl?.startsWith('/')&&!r.imageUrl.startsWith('//'))?r.imageUrl:undefined)};
 }
 function ingredientCost(r: Recipe) {
   const cost=r.items.reduce((sum,[id,amount])=>{
@@ -244,5 +250,5 @@ export async function api(request:Request,url:URL,pricing?:{packs:Record<string,
 }
 
 // Server catalogue import uses the same filtered recipes and ingredient stock.
-export const recipeCatalogue = catalog;
+export const recipeCatalogue = sourceCatalogue;
 export {stock as recipeIngredients};

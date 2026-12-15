@@ -51,7 +51,7 @@ try{
  await page.getByLabel('Recipe servings').press('Tab');
  assert.doesNotMatch(await board.innerText(),/what’s\s+in your|\b\d+ servings?\b/i);
  assert.equal(await board.getByRole('heading').count(),0);
- assert.match(await page.locator('.recipe-servings small').innerText(),/Ingredient amounts for 2 people\./);
+ assert.match(await page.locator('.recipe-servings small').innerText(),/Your weekly grocery list still covers 1 person\./);
  const scaled=await callouts.first().locator('small').innerText();
  assert.equal(Number.parseFloat(scaled),2*Number.parseFloat(original));
  for(const width of [320,390,768]){
@@ -94,7 +94,13 @@ try{
  await page.locator('#recipe-note').fill('Add lemon next time.');
  await page.getByRole('button',{name:'Instructions',exact:true}).click();await page.locator('.recipe-instructions').waitFor();
  assert.equal(await page.getByRole('button',{name:'Instructions',exact:true}).getAttribute('aria-pressed'),'true');
- await page.getByRole('button',{name:'Cook step-by-step',exact:true}).click();await page.locator('.guided-cook').waitFor();
+ await page.getByRole('button',{name:'Start cooking',exact:true}).click();await page.locator('.guided-cook').waitFor();
+ assert.equal(await page.locator('.guided-cook details[open]').count(),1);
+ await page.getByRole('button',{name:'Report a recipe issue',exact:true}).click();
+ const report=page.getByRole('dialog',{name:'Report a recipe issue'});
+ assert.equal(await report.getByRole('textbox',{name:'What needs correcting?'}).inputValue(),'');
+ assert.match(await report.locator('p').first().innerText(),/Your submission goes privately|Recipe:/);
+ await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'Next step',exact:true}).click();assert.match(await page.locator('.guided-cook > .recipe-kicker').innerText(),/STEP 2 OF/);
  await page.getByRole('button',{name:'Ingredients',exact:true}).click();await page.locator('.recipe-ingredients').waitFor();
  assert.equal(await page.locator('#recipe-note').inputValue(),'Add lemon next time.');

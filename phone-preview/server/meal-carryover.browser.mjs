@@ -35,7 +35,7 @@ try{
  };
  await page.getByRole('button',{name:'Rebuild plan',exact:true}).waitFor();
  await assertNoCarryoverCard();
- await page.getByRole('button',{name:/Tap to view Grocery list/}).click();
+ await page.getByRole('button',{name:/^Grocery list/}).click();
  const paneerRow=page.getByRole('checkbox',{name:'Bought Paneer',exact:true}).locator('..');
  assert.match(await paneerRow.locator('.basket-needed').innerText(),/330 g needed/);
  assert.match(await paneerRow.locator('.basket-quantities').textContent(),/Recipe 350 · At home 20 · Needed 330 g/);
@@ -94,7 +94,7 @@ try{
  const next=await stored(),paneer=next.result.items.find(r=>r.key==='paneer');
  assert.equal(next.pantry.paneer,400);assert.equal(paneer.have,400);assert.equal(paneer.packs,0);
  assert.deepEqual(next.carryoverCandidates,[]);
- await page.getByRole('button',{name:/Tap to view Grocery list/}).click();
+ await page.getByRole('button',{name:/^Grocery list/}).click();
  assert.equal(await page.getByRole('checkbox',{name:'Bought Paneer',exact:true}).count(),0);
  await page.getByText('Using 1 ingredient you already have',{exact:true}).click();
  assert.match(await page.locator('.pantry-used').innerText(),new RegExp(paneer.required+' g from home\\s+No purchase needed'));

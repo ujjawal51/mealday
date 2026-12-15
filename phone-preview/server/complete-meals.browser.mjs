@@ -26,7 +26,7 @@ try{
   const ingredientCount=await page.locator('.recipe-ingredients li').count();assert(ingredientCount>2);
   await page.getByRole('button',{name:'Instructions',exact:true}).click();assert((await page.locator('.recipe-instructions li').count())>=2);
   await page.getByRole('button',{name:'Back from recipe',exact:true}).click();
-  await page.getByRole('button',{name:/Tap to view Grocery list/}).click();assert((await page.locator('.priced-grocery-item').count())>2);await page.getByRole('button',{name:'Back to my week',exact:true}).click();
+  await page.getByRole('button',{name:/^Grocery list/}).click();assert((await page.locator('.priced-grocery-item').count())>2);await page.getByRole('button',{name:'Back to my week',exact:true}).click();
  }
  console.log('Complete meal browser passed: strict Desi/Emirati/Arab plans, full meal components, quantities, instructions and grocery list through the live catalogue.');
  await context.close();

@@ -13,7 +13,7 @@ try{
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await context.addInitScript(value=>localStorage.setItem('mealday.android.v1',JSON.stringify(value)),state);
  const page=await context.newPage();await page.goto(origin);
- await page.getByRole('heading',{name:'Chef Demo!',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'My week',exact:true}).waitFor();
  const font=await page.evaluate(async()=>{
   const faces=await document.fonts.load('650 14px "Exo 2"','Classic Shakshuka');
   return {loaded:faces.some(face=>face.status==='loaded'),title:getComputedStyle(document.querySelector('.meal-name')).fontFamily,button:getComputedStyle(document.querySelector('.week-bottom .green')).fontFamily};
@@ -24,15 +24,14 @@ try{
  const asset=await page.request.get(origin+'/fonts/exo-2-latin.woff2');
  assert.equal(asset.status(),200);
  assert.equal(asset.headers()['content-type'],'font/woff2');
- assert.match(await page.locator('.plan-salutation').innerText(),/GOOD (MORNING|AFTERNOON|EVENING)/);
  assert.equal(await page.locator('.overview-cost').innerText(),'AED 0.00');
  assert.equal(await page.locator('[data-store-quote] small').count(),0);
  assert.equal(await page.locator('.meal-row').count(),5);
- assert.equal(await page.locator('.meal-day').first().innerText(),'MONDAY');
+ assert.equal(await page.locator('.meal-day').first().innerText(),'Monday');
  const first=page.locator('.meal-row').first();
  const [card,badge,photo]=await Promise.all([first.boundingBox(),first.locator('.meal-day').boundingBox(),first.locator('img').boundingBox()]);
- assert(Math.abs((card.x+card.width/2)-(badge.x+badge.width/2))<2,'Day badge is centred on the card');
- assert(badge.y<card.y&&badge.y+badge.height>card.y,'Day badge straddles the card border');
+ assert(badge.x>=card.x&&badge.x+badge.width<=card.x+card.width,'Day label stays inside the card width');
+ assert(badge.y<card.y&&badge.y+badge.height<=photo.y+1,'Day label sits on the top border above the photo');
  assert(Math.abs(photo.width-photo.height)<1,'Meal thumbnail is square');
  assert.equal(await first.getByRole('button',{name:'Swap Monday dinner'}).isEnabled(),true);
  assert.equal(await page.getByRole('button',{name:'Share plan',exact:true}).isEnabled(),true);
@@ -40,7 +39,7 @@ try{
  await page.waitForFunction(()=>[...document.querySelectorAll('.meal-open img')].every(i=>i.complete&&i.naturalWidth>0));
  if(process.env.MEALDAY_PLAN_PREVIEW)await page.screenshot({path:process.env.MEALDAY_PLAN_PREVIEW});
  if(process.env.PLAN_SCREENSHOT==='1')console.log('PLAN_SCREENSHOT '+(await page.screenshot()).toString('base64'));
- await page.getByRole('button',{name:/Tap to view Grocery list/}).click();await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();assert.match(await page.locator('body').evaluate(node=>getComputedStyle(node).fontFamily),/^"Exo 2"/);assert.equal(await page.locator('.grocery-done').innerText(),'2/2 done');
+ await page.getByRole('button',{name:/^Grocery list/}).click();await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();assert.match(await page.locator('body').evaluate(node=>getComputedStyle(node).fontFamily),/^"Exo 2"/);assert.equal(await page.locator('.grocery-done').innerText(),'2/2 done');
  await page.getByRole('button',{name:'Shop or share',exact:true}).click();
  await page.getByRole('heading',{name:'Shop or share',exact:true}).waitFor();
  await page.getByRole('button',{name:'Carrefour',exact:true}).click();
@@ -90,7 +89,7 @@ try{
  const welcome=await browser.newPage({viewport:{width:390,height:844}});
  await welcome.goto(origin);
  await checkType(welcome,'.phone-welcome h1');
- await welcome.getByRole('button',{name:'Get started',exact:true}).click();await checkType(welcome,'.wizard h1');
+ await welcome.getByRole('button',{name:'Guided setup',exact:true}).click();await checkType(welcome,'.wizard h1');
  for(const path of ['/login.html','/signup.html']){
   await welcome.goto(origin+path);await checkType(welcome,'.account-heading');
  }
