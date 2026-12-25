@@ -63,8 +63,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Get started' }).click();
   assert.equal(new URL(page.url()).hash, '#filters');
-  await next();
-  assert.equal(await root.locator('select option:checked').innerText(),'Sharjah');
+  assert.match(await root.locator('[aria-pressed=true]').innerText(),/Sharjah/);
   assert.equal(await page.locator('#main').isVisible(), false);
   for (const width of [320, 360, 390, 430, 768]) {
     await page.setViewportSize({ width, height: 844 });
@@ -81,38 +80,37 @@ try {
   await page.selectOption('#entry-city','Dubai');
   await page.getByRole('button', { name: 'Get started' }).click();
   const title = root.locator('h1');
-  for (let n = 0; n < 14; n++) {
-    console.log(n, await title.innerText());
-    if(n===0){
+  const titles=['Your location','Home','Your supermarket','Weekly budget','Cooking days',
+    'Your meals','Cooking time','Your cuisines','Diet & Halal','Allergies'];
+  for (const [n,heading] of titles.entries()) {
+    assert.equal(await title.innerText(),heading);
+    console.log(n,heading);
+    assert.equal(await root.locator('#steps').getAttribute('aria-label'),'All filters, step '+(n+1)+' of 10');
+    if(n===0)await pick(1);
+    if(n===1){
+      assert.equal(await root.locator('output').count(),2);
       await root.locator('[aria-label="Increase Children"]').click();
-      await root.locator('[aria-label="Increase Cats"]').click();
       assert.match(await root.locator('.note').innerText(),/3 servings/);
     }
-    if (n === 1) await root.locator('[data-area]').first().click();
-    if (n === 2) await pick(2);
-    if (n === 3) await pick(0);
-    if (n === 5) await pick(4);
-    if (n === 9){
-      await pick(2);
-      await root.locator('#ingredient').fill('carrot');
-      await root.locator('[data-food="carrot"]').click();
-      await root.locator('#ingredient').fill('');
+    if(n===2)await pick(2);
+    if(n===3){
+      await root.locator('#budget').fill('0');
+      assert(await root.locator('footer button').isDisabled());
+      await root.locator('#budget').fill('500');
     }
-    if (n === 10) await pick(0);
-    if (n === 13) {
-      await root.locator('#usual').fill('320');
-      await root
-        .locator('#delta')
-        .waitFor({ timeout: 30000 })
-        .catch(async (e) => {
-          console.log(await root.locator('#estimate').innerText());
-          throw e;
-        });
-      assert.match(await root.locator('#what').innerText(), /SAVINGS/i);
-      await root.locator('#usual').fill('1');
-      assert.match(await root.locator('#what').innerText(), /EXTRA/i);
-      await root.locator('#usual').fill('320');
+    if(n===4)await root.locator('[data-preset="1"]').click();
+    if(n===5){
+      assert.equal(await root.locator('[data-i]').count(),3);
+      await pick(0);await pick(1);
     }
+    if(n===6)await pick(4);
+    if(n===7)await pick(3);
+    if(n===8){
+      await pick(1);
+      await root.locator('#halal').click();
+      assert.equal(await root.locator('#halal').getAttribute('aria-pressed'),'true');
+    }
+    if(n===9)await pick(2);
     await snap(n);
     assert.equal(await root.locator('main').evaluate(e=>getComputedStyle(e).display),'flex');
     await page.setViewportSize({width:320,height:568});
@@ -125,14 +123,15 @@ try {
     );
     await next();
   }
-  await root.locator('#delta').waitFor();
+  await root.locator('.ticket').waitFor({timeout:30000}).catch(async e=>{console.log(await root.locator('#estimate').innerText());throw e;});
   await next();
   await root.locator('#google').waitFor();
   await root.locator('#back').click();
-  await root.locator('[data-step="2"]').click();
+  await root.locator('[data-step="1"]').click();
   assert.equal(await root.locator('output').nth(1).innerText(),'1');
   await next();
-  await root.locator('#delta').waitFor();
+  await root.locator('.ticket').waitFor({timeout:30000}).catch(async e=>{console.log(await root.locator('#estimate').innerText());throw e;});
+  assert.equal(await root.locator('.row').count(),10);
   await snap('review');
   await next();
   await root.locator('#google').waitFor();
@@ -149,19 +148,27 @@ try {
     JSON.parse(localStorage.getItem('mealday.android.v1')),
   );
   assert.equal(state.profile.people,3);
-  assert.equal(state.profile.household.Cats,1);
-  assert.deepEqual(state.profile.dislikedIngredients,['carrot']);
-  assert.deepEqual(state.profile.foodRules, ['pork']);
-  assert.deepEqual(state.profile.ramadanMeals, ['iftar']);
-  assert.equal(state.profile.shop, 'Carrefour');
-  assert.equal(state.profile.neighbourhood, 'Dubai Marina');
-  assert.equal(state.profile.routine, 'office');
-  assert.equal(state.profile.usualWeeklySpend, 320);
-  assert.equal(state.result.meals.length, 5);
+  assert.deepEqual(state.profile.household,{Adults:2,Children:1});
+  assert.deepEqual(state.profile.foodRules,['halal']);
+  assert.deepEqual(state.profile.allergies,['Egg']);
+  assert.equal(state.profile.diet,'Vegetarian');
+  assert.equal(state.profile.city,'Abu Dhabi');
+  assert.equal(state.profile.shop,'Carrefour');
+  assert.equal(state.profile.budget,500);
+  assert.deepEqual(state.profile.days,[5,6]);
+  assert.deepEqual(state.profile.mealTypes,['breakfast','lunch','dinner']);
+  assert.equal(state.profile.minutes,60);
+  assert.deepEqual(state.profile.cuisines,['South Asian']);
+  assert.equal(state.result.meals.length,6);
+  assert.match(await page.locator('.uae-difference').innerText(),/budget/i);
   await page.reload();
   await page.locator('.uae-difference').click();
+  assert.match(await root.locator('[aria-pressed=true]').innerText(),/Abu Dhabi/);
+  await root.locator('#steps').click();
+  await root.locator('[data-step="8"]').click();
+  assert.equal(await root.locator('#halal').getAttribute('aria-pressed'),'true');
   await next();
-  assert.equal(await root.locator('#area').inputValue(), 'Dubai Marina');
+  assert.equal(await root.locator('[data-i="2"]').getAttribute('aria-pressed'),'true');
   assert.deepEqual(errors, []);
   console.log('UAE plan, estimate, savings and reload passed');
 } finally {

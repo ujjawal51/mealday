@@ -347,14 +347,17 @@ function mealSlot(meal){
  return meal==='breakfast'&&flags.includes('suhoor')?'Suhoor':meal==='dinner'&&flags.includes('iftar')?'Iftar':cap(meal);
 }
 function weeklyComparison(p,result){
- if(!p.filtersVersion||p.usualWeeklySpend==null||p.usualWeeklySpend==='')return '';
- const usual=Number(p.usualWeeklySpend);
+ if(!p.filtersVersion)return '';
+ const hasSpend=p.usualWeeklySpend!=null&&p.usualWeeklySpend!=='';
+ const baseline=Number(hasSpend?p.usualWeeklySpend:p.budget);
  const retail=result?.pricingMode==='qualityfood';
  if(retail&&state.extraGroceries?.length)return '';
  const cost=retail?result.qualityFoodSubtotal:result?.total;
- if(!Number.isFinite(cost)||!Number.isFinite(usual)||usual<0||cost<0)return '';
- const diff=Math.round(usual*100)-Math.round(cost*100);
- return '<button class="uae-difference" data-action="uae-filters">'+icon('Wallet')+'<span><strong>'+(diff===0?'Same as usual':(diff>0?'Est. weekly savings':'Est. extra this week')+' · AED '+priceMoney(Math.abs(diff)/100))+'</strong><small>Usual AED '+priceMoney(usual)+' · '+(retail?'Product subtotal':'Estimate')+' AED '+priceMoney(cost)+'</small></span>'+icon('right')+'</button>';
+ if(!Number.isFinite(cost)||!Number.isFinite(baseline)||baseline<0||cost<0)return '';
+ const diff=Math.round(baseline*100)-Math.round(cost*100);
+ const label=hasSpend?(diff===0?'Same as usual':diff>0?'Est. weekly savings':'Est. extra this week')
+   :(diff===0?'On budget':diff>0?'Under budget':'Over budget');
+ return '<button class="uae-difference" data-action="uae-filters">'+icon('Wallet')+'<span><strong>'+label+(diff?' · AED '+priceMoney(Math.abs(diff)/100):'')+'</strong><small>'+(hasSpend?'Usual':'Budget')+' AED '+priceMoney(baseline)+' · '+(retail?'Product subtotal':'Estimate')+' AED '+priceMoney(cost)+'</small></span>'+icon('right')+'</button>';
 }
 function week(){
   const result=state.result,p=state.profile;
@@ -1964,7 +1967,7 @@ function planSettings(){
   const group=(title,name,values,selected)=>'<fieldset class="surface-card plan-section pref-choices"><legend>'+esc(title)+'</legend>'+chips(name,values,selected||[])+'</fieldset>';
   return '<header class="utility-heading preferences-heading"><div><h1>Preferences</h1></div>'+button('Scan a meal','open-calories','ghost preference-camera','camera')+'</header>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>'+planRecovery():'')+
-    button('14 filters & savings','uae-filters','green wide','SlidersHorizontal')+'<form id="plan-form" class="plan-form">'+group('Cooking days','days',DAYS.map((x,i)=>[i,x.slice(0,3)]),p.days)+
+    button('10 filters & savings','uae-filters','green wide','SlidersHorizontal')+'<form id="plan-form" class="plan-form">'+group('Cooking days','days',DAYS.map((x,i)=>[i,x.slice(0,3)]),p.days)+
     '<div class="surface-card plan-section"><label class="field">Household servings<input class="control" name="people" type="number" min="1" max="12" required value="'+esc(p.people)+'"></label><label class="field">Weekly budget (AED)<input class="control" name="budget" type="number" min="20" max="5000" step=".01" required value="'+esc(p.budget)+'"></label><label class="field">Maximum cooking time'+dropdown('minutes',[15,20,30,45,60,90,120,240,1440],p.minutes)+'</label></div>'+
     group('Meals to plan','mealTypes',[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner']],p.mealTypes)+
     preferenceCards('Dietary needs','','diet',foodTypes,p.diet,true)+
@@ -1991,7 +1994,7 @@ function settings(){
  const reminder=state.reminder,account=cloudBackup.info().account;
  return '<div class="phone-settings simple-settings"><header class="settings-heading"><h1>My profile</h1></header>'+
  '<div class="settings-profile"><span class="md-avatar">'+esc((state.profile.name||'M').trim().slice(0,1).toUpperCase())+'</span><div><h2>'+esc(state.profile.name?'Hi, '+state.profile.name:'Your kitchen')+'</h2><p>Shopping at '+esc(state.profile.shop||'your preferred supermarket')+'</p></div>'+button('','edit-name','ghost icon-only','edit','aria-label="Edit your name"')+'<span class="settings-profile-badge">'+(account?'Signed in':'Guest')+'</span></div>'+
- section('Your activity',settingRow('14 filters & savings','uae-filters')+settingRow('Saved recipes','md-saved')+settingRow('Cooking history','go-history'))+
+ section('Your activity',settingRow('10 filters & savings','uae-filters')+settingRow('Saved recipes','md-saved')+settingRow('Cooking history','go-history'))+
  section('Preferences',settingRow('Plan preferences','go-plan')+settingRow('Recipe library','open-recipes')+settingRow('Scan a meal','open-calories')+settingRow('Rate Mealday','rate-app')+settingRow('Request a feature','request-feature')+settingRow('Language','language','English')+settingRow('Reset saved meals','clear-saved')+settingRow('Reset suggested meal history','reset-suggestions'))+
  section('Notifications','<button class="setting-row reminder-row" type="button" data-action="weekly-reminder"><span class="setting-label"><strong>Weekly plan reminder</strong><small>'+(reminder?DAYS[reminder.day]+' at '+reminder.time:'Sunday at 10:00')+' — download a calendar reminder</small></span><span class="reminder-toggle" aria-hidden="true"><span></span></span></button>')+
  section('Support',settingRow('Share Mealday','share-app')+settingRow('Contact us','contact','Send a private message'))+
@@ -2112,7 +2115,6 @@ function showFilters(){
     const draft=view==='welcome'&&entryCity&&entryCity!==state.profile.city
       ? {...state.profile,city:entryCity,neighbourhood:''} : state.profile;
     filterPage=openUaeFilters({onClose:leaveFilters,onSaved:removeFilters,profile:draft,icon,showTerms,showPrivacy,
-      ingredients:async()=>{options??=await request('/api/options');return options.pantry;},
       offerAccount:()=>!state.result&&!cloudBackup.info().account,
       signIn:(element,done)=>mountGoogleSignIn(element,{onSuccess:async()=>{await cloudBackup.init();done();}}),
       async preview(profile){

@@ -1,16 +1,5 @@
-import { goals, routines, foodRules } from './uae-rules.js';
-const photos = [
-  'uae-machboos',
-  'emirati-fish-machboos',
-  'arab-shakshuka',
-  'mealday-chicken-tikka',
-  'arab-mujadara',
-  'tomato-pasta',
-  'mealday-whole-wheat-pancakes',
-  'mealday-quick-turkish-bulgur',
-  'chicken-rice',
-].map((n) => '/recipes/' + n + '.webp');
-const mealKeys = ['breakfast', 'lunch', 'dinner', 'suhoor', 'iftar'];
+const mealKeys = ['breakfast', 'lunch', 'dinner'];
+const photos = ['uae-machboos','emirati-fish-machboos','arab-mujadara','mealday-chicken-tikka','mealday-quick-turkish-bulgur'];
 const cuisineKeys = ['UAE mix', 'Emirati', 'Arab', 'South Asian', 'Turkish'];
 const dietKeys = [
   'Any',
@@ -21,18 +10,7 @@ const dietKeys = [
   'Non-vegetarian',
 ];
 const times = [15, 20, 30, 45, 60, 90, 120, 240, 1440];
-const styles = [
-  '',
-  'Quick',
-  '',
-  '',
-  'Family',
-  'Protein',
-  'Everyday',
-  'Fresh',
-  'Comfort',
-];
-export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSaved, ingredients, offerAccount, signIn, showTerms, showPrivacy }) {
+export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSaved, offerAccount, signIn, showTerms, showPrivacy }) {
   const host = document.createElement('div');
   host.id = 'uae-filters';
   host.setAttribute('aria-label', 'Weekly plan preferences');
@@ -44,195 +22,55 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
       <button id="steps" aria-label="All filters"><span id="rail"><b></b></span></button>
       <button id="close" aria-label="Close filters">${icon('close')}</button></nav>
     <section></section><footer></footer></main>`;
-  const order = [2,0,1,3,4,5,6,7,8,9,10,11,12,13];
-  const headings = ['Your location','Your supermarket','Home','Your routine','Cooking days','Your meals','Your goals',
-    'Your cuisines','Your tastes','Dislikes','Allergies','Cooking time','Your kitchen','Your budget'];
-  const questions = ['Where do you live?', 'Where do you shop?', 'How many people are you feeding?',
-    'What’s your workweek like?', 'Which days should we plan for?', 'Which meals do you need?',
-    'What matters most? Pick up to three.', 'Which cuisines do you enjoy?', 'Which diet suits you?',
-    'Which ingredients would you like to avoid?', 'Select all that apply. Always check product labels.',
-    'How much time do you have per meal?', 'Which kitchen appliances do you have?', 'Compare your usual spend with the grocery estimate.'];
   const steps = [
-    [
-      'Location',
-      'Where’s your kitchen?',
-      'Choose your emirate and neighbourhood.',
-      'Dubai|Abu Dhabi|Sharjah|Ajman|Ras Al Khaimah|Fujairah|Umm Al Quwain',
-    ],
-    [
-      'Supermarket',
-      'Where do you shop?',
-      'Prices and delivery depend on your area.',
-      'Any supermarket|LuLu|Carrefour|Union Coop|Nesto|Spinneys|Waitrose|Choithrams|QualityFood',
-    ],
-    [
-      'Household',
-      'How many servings?',
-      'Set the number of people eating each meal.',
-      '',
-    ],
-    [
-      'Routine',
-      'What’s your workweek like?',
-      'Pick the routine your meals should fit.',
-      'Office days|Working from home|Hybrid schedule|Rotating shifts|Flexible hours',
-    ],
-    [
-      'Days',
-      'Which days need a plan?',
-      'Choose a shortcut or tap individual days.',
-      'Mon|Tue|Wed|Thu|Fri|Sat|Sun',
-      1,
-    ],
-    [
-      'Meals',
-      'Which meals do you need?',
-      'Suhoor uses breakfast recipes. Iftar uses dinner recipes.',
-      'Breakfast|Lunch|Dinner|Suhoor|Iftar',
-      1,
-    ],
-    [
-      'Priorities',
-      'What matters most?',
-      'Pick up to three. Office lunches favour quick recipes.',
-      'Spend less|Cook quickly|Pack office lunches|Use up leftovers|Family favourites|High protein|Everyday|Fresh & light|Comfort food',
-      3,
-    ],
-    [
-      'Cuisines',
-      'What do you love to eat?',
-      'Choose your favourites.',
-      'UAE mix|Emirati|Arabic & Levantine|South Asian / Desi|Turkish',
-      1,
-    ],
-    [
-      'Diet',
-      'How do you eat?',
-      'Choose one eating style.',
-      'No preference|Vegetarian with eggs|Vegetarian without eggs|Vegan|Pescatarian|Meat & seafood',
-    ],
-    [
-      'Food preferences',
-      'Anything to leave out?',
-      'Based on ingredient labels only. Check substitutions and halal certification before buying.',
-      'No food rules|Halal meat only|No pork|No alcohol|No beef|No onion or garlic',
-      1,
-    ],
-    [
-      'Allergens',
-      'Any food allergies?',
-      'Select each allergen. Always check product labels.',
-      'None|Milk|Egg|Gluten|Peanuts|Tree nuts|Fish|Shellfish|Sesame|Soy|Mustard',
-      1,
-    ],
-    [
-      'Cooking time',
-      'How long can you cook?',
-      'Set a time limit per meal.',
-      '15 min|20 min|30 min|45 min|60 min|90 min|120 min|240 min|No limit',
-    ],
-    [
-      'Appliances',
-      'What can you cook with?',
-      'Choose everything you have at home.',
-      'Hob|Microwave|Air fryer|Oven',
-      1,
-    ],
-    [
-      'Budget',
-      'What’s your weekly budget?',
-      'Set a grocery target for the meals you picked.',
-      '',
-    ],
+    ['Your location', 'Which emirate do you live in?', 'Dubai|Abu Dhabi|Sharjah|Ajman|Ras Al Khaimah|Fujairah|Umm Al Quwain'],
+    ['Home', 'How many people are you feeding?'],
+    ['Your supermarket', 'Where do you prefer to shop?', 'Any supermarket|LuLu|Carrefour|Union Coop|Nesto|Spinneys|Waitrose|Choithrams|QualityFood'],
+    ['Weekly budget', 'How much would you like to spend on groceries?'],
+    ['Cooking days', 'Which days should we plan for?', 'Mon|Tue|Wed|Thu|Fri|Sat|Sun'],
+    ['Your meals', 'Which meals do you need?', 'Breakfast|Lunch|Dinner'],
+    ['Cooking time', 'How much time do you have per meal?', '15 min|20 min|30 min|45 min|60 min|90 min|120 min|240 min|No limit'],
+    ['Your cuisines', 'Which cuisines do you enjoy?', 'UAE mix|Emirati|Arabic & Levantine|South Asian / Desi|Turkish'],
+    ['Diet & Halal', 'Which diet suits you?', 'Any diet|Vegetarian + eggs|Eggless vegetarian|Vegan|Pescatarian|Meat & fish'],
+    ['Allergies', 'Select all that apply. Always check product labels.', 'None|Milk|Egg|Gluten|Peanuts|Tree nuts|Fish|Shellfish|Sesame|Soy|Mustard'],
   ];
-  const opts = (n) => steps[n][3].split('|'),
-    safe = (t) =>
-      String(t)
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('"', '&quot;');
-  const indexes = (keys, values) =>
-    keys.flatMap((k, i) => (values?.includes(k) ? [i] : []));
-  const or = (arr, d) => (arr.length ? arr : d);
-  let s = order[0],
-    area = String(p.neighbourhood || '').slice(0, 48),
-    usual = p.usualWeeklySpend ?? '',
-    previous = 0,
-    frame,
-    returnTo = null,
-    edit = false,
-    version = 0,
-    saving = false;
-  const chosenMeals = (p.mealTypes || []).map((m) =>
-    m === 'breakfast' && p.ramadanMeals?.includes('suhoor')
-      ? 'suhoor'
-      : m === 'dinner' && p.ramadanMeals?.includes('iftar')
-        ? 'iftar'
-        : m,
-  );
-  const a = [
-    or(indexes(opts(0), [p.city]), [0]),
-    or(indexes(opts(1), [p.shop]), [0]),
-    [Number(p.people) || 2],
-    or(indexes(routines, [p.routine]), [4]),
-    [...p.days],
-    indexes(mealKeys, chosenMeals),
-    or(
-      p.planGoals ? indexes(goals, p.planGoals) : indexes(styles, p.priorities),
-      [6],
-    ),
-    or(indexes(cuisineKeys, p.cuisines || [p.cuisine]), [0]),
-    or(indexes(dietKeys, [p.diet]), [0]),
-    or(
-      indexes(foodRules, p.foodRules).map((i) => i + 1),
-      p.foodRules ? [0] : [],
-    ),
-    or(indexes(opts(10), p.allergies), p.filtersVersion ? [0] : []),
-    or(indexes(times, [p.minutes]), [2]),
-    indexes(opts(12), p.appliances),
-    [Number(p.budget) || 150],
+  const REVIEW=steps.length, INDEX=REVIEW+1, ACCOUNT=INDEX+1;
+  const opts=n=>steps[n][2].split('|');
+  const indexes=(keys,values)=>keys.flatMap((k,i)=>values?.includes(k)?[i]:[]);
+  const single=(keys,value)=>[Math.max(0,keys.indexOf(value))];
+  let s=0, previous=0, frame, returnTo=null, edit=false, version=0, saving=false;
+  const usual=p.usualWeeklySpend??'';
+  const rules=new Set(p.foodRules||[]);
+  const people=Number(p.people)||2;
+  const prior=p.household;
+  const children=Number.isInteger(prior?.Children)&&prior.Children>=0&&prior.Children<people&&
+    prior.Adults+prior.Children===people ? prior.Children : 0;
+  const household={Adults:people-children,Children:children};
+  const cuisines=indexes(cuisineKeys,p.cuisines||[p.cuisine]);
+  const allergies=indexes(opts(9),p.allergies);
+  const a=[
+    single(opts(0),p.city),[people],single(opts(2),p.shop),[Number(p.budget)||150],
+    [...p.days],indexes(mealKeys,p.mealTypes),single(times,p.minutes),
+    cuisines.length?cuisines:[0],single(dietKeys,p.diet),
+    allergies.length?allergies:p.filtersVersion?[0]:[],
   ];
-  const portions = () => a[2][0] * a[4].length * a[5].length;
-  function profile() {
-    const selected = (i, list = opts(i)) => a[i].map((n) => list[n]);
-    const meals = selected(5, mealKeys),
-      cuisines = selected(7, cuisineKeys);
+  const portions=()=>a[1][0]*a[4].length*a[5].length;
+  function profile(){
+    const selected=(i,keys=opts(i))=>a[i].map(n=>keys[n]);
+    const city=val(0), cuisines=selected(7,cuisineKeys);
     return {
-      ...p,
-      filtersVersion: 1,
-      city: opts(0)[a[0][0]],
-      neighbourhood: area.trim(),
-      shop: val(1),
-      people: a[2][0],
-      household: {...household},
-      dislikedIngredients: [...dislikes],
-      routine: routines[a[3][0]],
-      days: [...a[4]].sort(),
-      mealTypes: meals.map((m) =>
-        m === 'suhoor' ? 'breakfast' : m === 'iftar' ? 'dinner' : m,
-      ),
-      ramadanMeals: meals.filter((m) => ['suhoor', 'iftar'].includes(m)),
-      planGoals: selected(6, goals),
-      priorities: selected(6, styles).filter(Boolean),
-      cuisines,
-      cuisine: cuisines[0],
-      diet: dietKeys[a[8][0]],
-      foodRules: selected(9, ['', ...foodRules]).filter(Boolean),
-      allergies: selected(10).filter((x) => x !== 'None'),
-      minutes: times[a[11][0]],
-      appliances: selected(12),
-      budget: a[13][0],
-      usualWeeklySpend: usual === '' ? '' : Number(usual),
+      ...p,filtersVersion:1,city,neighbourhood:city===p.city?p.neighbourhood||'':'',
+      people:a[1][0],household:{...household},shop:val(2),budget:a[3][0],
+      days:[...a[4]].sort(),mealTypes:mealKeys.filter((_,i)=>a[5].includes(i)),ramadanMeals:[],
+      minutes:times[a[6][0]],cuisines,cuisine:cuisines[0],diet:dietKeys[a[8][0]],
+      foodRules:[...rules],allergies:selected(9).filter(x=>x!=='None'),
     };
   }
-  function val(n) {
-    return n === 2
-      ? a[2][0] + ' servings'
-      : n === 13
-        ? 'AED ' + a[13][0]
-        : a[n].map((j) => opts(n)[j]).join(', ') +
-          (n === 9 && dislikes.size ? ' · '+dislikes.size+' ingredients' : '') +
-          (n === 0 && area ? ', ' + safe(area) : '');
+  function val(n){
+    if(n===1)return household.Adults+' adult'+(household.Adults===1?'':'s')+
+      (household.Children?', '+household.Children+(household.Children===1?' child':' children'):'');
+    if(n===3)return 'AED '+fmt(a[3][0]);
+    return a[n].map(i=>opts(n)[i]).join(', ')+(n===8&&rules.has('halal')?' · Halal':'');
   }
   const $ = (s) => root.querySelector(s),
     view = $('section'),
@@ -248,36 +86,20 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
   }
   let cacheKey = '',
     quote = null;
-  function money() {
-    const field = $('#usual');
-    usual = field.value;
-    $('footer button').disabled = !field.validity.valid;
-    if (!field.validity.valid) {
-      cancelAnimationFrame(frame);
-      $('#estimate').textContent = 'Enter a weekly amount up to AED 50,000.';
-      return;
-    }
-    if (quote) showQuote(quote);
-  }
-  function budgetUI() {
-    return (
-      '<label>Usual weekly spend for these meals · AED<input type=number id=usual min=0 max=50000 step=.01 placeholder="Optional" value="' +
-      safe(usual) +
-      '"></label><div class=between><b>Budget target</b><strong id=target></strong></div><input type=range min=20 max=5000 step=5 aria-label="Weekly budget" value="' +
-      a[13][0] +
-      '"><div id=estimate role=status></div>'
-    );
+  function budgetUI(){
+    return `<label>Weekly budget (AED)<input id="budget" type="number" min="20" max="5000" step="0.01" inputmode="decimal" required value="${a[3][0]}"></label>
+      <input type="range" aria-label="Weekly budget slider" min="20" max="5000" step="5" value="${a[3][0]}">`;
   }
   function showQuote(data) {
     const el = $('#estimate');
-    if (!el || ($('#usual') && !$('#usual').validity.valid)) return;
+    if (!el) return;
     cancelAnimationFrame(frame);
     const basket = data.total;
     if (usual === '') {
       el.innerHTML =
         '<div class=ticket><small>Estimated groceries</small><strong>AED ' +
         fmt(basket) +
-        '</strong><em>Enter your usual spend to compare.</em></div>';
+        '</strong><em>' + portions() + ' portions this week</em></div>';
     } else {
       el.innerHTML = ticket();
       const d =
@@ -314,11 +136,11 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
     el.insertAdjacentHTML(
       'beforeend',
       '<div class=center>' +
-        (basket === a[13][0]
+        (basket === a[3][0]
           ? 'On budget'
           : 'AED ' +
-            fmt(Math.abs(a[13][0] - basket)) +
-            (basket > a[13][0] ? ' over budget' : ' under budget')) +
+            fmt(Math.abs(a[3][0] - basket)) +
+            (basket > a[3][0] ? ' over budget' : ' under budget')) +
         '</div><p class=note>' +
         (data.reviewed
           ? data.reviewed + ' items with store prices. Other prices estimated.'
@@ -356,33 +178,8 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
           'Estimate unavailable. You can still try building the plan.';
     }
   }
-  const groups = {
-    3: ['ShoppingBag', 'House', 'RotateCcw', 'Clock', 'CalendarDays'],
-    6: [
-      'Wallet',
-      'Clock',
-      'ShoppingBag',
-      'Refrigerator',
-      'Heart',
-      'Flame',
-      'ShoppingBasket',
-      'Leaf',
-      'CookingPot',
-    ],
-    8: ['Utensils', 'Leaf', 'Leaf', 'Leaf', 'CookingPot', 'ChefHat'],
-    9: ['Heart', 'Star', 'CookingPot', 'Globe', 'ShoppingBasket', 'Leaf'],
-    12: ['hob', 'microwave', 'fryer', 'oven'],
-  };
-  const household = {Adults:a[2][0], Children:0, Dogs:0, Cats:0};
-  const prior = p.household;
-  if (prior && Object.keys(household).every(k=>Number.isInteger(prior[k])&&prior[k]>=0&&prior[k]<=12)
-    && prior.Adults>=1 && prior.Adults+prior.Children===a[2][0]) Object.assign(household,prior);
-  const dislikes = new Set(p.dislikedIngredients || []);
-  let pantry=[], query='', loading=false, failed=false;
   const paths={
     child:'M8 6a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 7l4 6 2 1v7m6 0v-7l2-1 4-6',
-    dog:'M6 5Q12 2 18 5L22 13Q22 16 18 15Q17 21 12 21Q7 21 6 15Q2 16 2 13ZM7 6L6 15M17 6L18 15M10 11v1m4-1v1m-3 3h2l-1 1z',
-    cat:'M4 10V3l5 4h6l5-4v7q4 10-8 11Q0 20 4 10ZM9 12v1m6-1v1m-4 3h2m-7 0-5-1m17 1 5-1',
     fish:'M6 12Q14 1 22 12Q14 23 6 12L2 8v8zM16 7q-4 5 0 10m2-6v1',
     carrot:'M3 21l6-13q4-4 7 0t0 7zM15 7l1-5m2 6 4-2m-3 5 3 1m-14 0 2 2',
     egg:'M5 14C5 8 9 2 12 2s7 6 7 12a7 7 0 0 1-14 0ZM8 15q0 2 2 3',
@@ -391,221 +188,87 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
   function line(name){
     return paths[name]?'<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>':icon(name);
   }
-  function people(){
-    return Object.entries(household).map(([key,n],i)=>`<div class="member">${line(['UserRound','child','dog','cat'][i])}${key}
+  function peopleUI(){
+    return Object.entries(household).map(([key,n],i)=>`<div class="member">${line(['UserRound','child'][i])}${key}
       <div class="counter"><button aria-label="Decrease ${key}" data-key="${key}" data-change="-1" ${n<=(i?0:1)?'disabled':''}>−</button>
-      <output>${n}</output><button aria-label="Increase ${key}" data-key="${key}" data-change="1" ${(i<2?a[2][0]:n)>=12?'disabled':''}>+</button></div></div>`).join('')+
-      '<p class="note">'+a[2][0]+(a[2][0]===1?' serving':' servings')+' per meal. Pets aren’t included.</p>';
+      <output>${n}</output><button aria-label="Increase ${key}" data-key="${key}" data-change="1" ${a[1][0]>=12?'disabled':''}>+</button></div></div>`).join('')+
+      '<p class="note">'+a[1][0]+(a[1][0]===1?' serving':' servings')+' per meal.</p>';
   }
   function change(d,key){
     household[key]+=d;
-    a[2][0]=household.Adults+household.Children;
+    a[1][0]=household.Adults+household.Children;
     draw(false);
     $('[data-key="'+key+'"][data-change="'+d+'"]').focus({preventScroll:true});
   }
-  function matches(){
-    const target=$('#matches');
-    if(!target)return;
-    if(failed){target.innerHTML='<button id="retry-list">Reload ingredients</button>';return;}
-    const q=query.trim().toLowerCase();
-    const list=pantry.filter(x=>q?(x.name+' '+x.id).toLowerCase().includes(q):dislikes.has(x.id)||/^(egg|eggs|onion|garlic|beef|chicken|broccoli|tomato|carrots?|coriander|cilantro|milk|fish|rice|cheese|potatoes|tomatoes|onions|mushrooms)$/i.test(x.name))
-      .sort((a,b)=>Number(dislikes.has(b.id))-Number(dislikes.has(a.id)));
-    target.innerHTML=list.slice(0,q?30:Math.max(7,dislikes.size)).map(({name,id})=>
-      `<button class="chip" data-food="${safe(id)}" aria-pressed="${dislikes.has(id)}">${safe(name)} ${dislikes.has(id)?'✓':'+'}</button>`).join('')||
-      (loading?'Loading ingredients…':q?'No matching ingredients':'');
-  }
-  async function loadFoods(){
-    if(!pantry.length&&!loading){
-      loading=true;failed=false;
-      try{pantry=await ingredients();}catch{failed=true;}
-      loading=false;
-    }
-    matches();
-  }
   function options(){
     const preset=s===4?'<div class="chips">'+['Mon–Fri','Sat–Sun','All week'].map((x,i)=>`<button class="preset" data-preset="${i}">${x}</button>`).join('')+'</div>':'';
-    const tiles=[5,7,8,11,12].includes(s);
-    const group=s===6?'goals':tiles?'tiles':[4,9,10].includes(s)?'pills':'list';
-    const glyphs={5:['Clock','ShoppingBasket','CookingPot','Star','Utensils'],8:['Utensils','egg','carrot','Leaf','fish','meat'],11:Array(9).fill('Clock')};
-    const cards=opts(s).map((x,i)=>{
+    const tiles=[5,6,7,8].includes(s);
+    const group=tiles?'tiles':[4,9].includes(s)?'pills':'list';
+    const glyphs={0:'MapPin',2:'ShoppingBag',5:['Clock','ShoppingBasket','CookingPot'],6:'Clock',8:['Utensils','egg','carrot','Leaf','fish','meat']};
+    const cards=opts(s).map((label,i)=>{
       const on=a[s].includes(i);
-      const glyph=(glyphs[s]||groups[s])?.[i];
-      const art=s===6?['💸','⏱️','🍱','♻️','🏡','💪','🍽️','🥗','🍲'][i]:
-        s===7?'<img src="'+photos[[0,1,4,3,7][i]]+'" alt="">':s===1?icon('ShoppingBag'):glyph?line(glyph):'';
-      const label=s===8?['Any diet','Vegetarian + eggs','Eggless vegetarian','Vegan','Pescatarian','Meat & fish'][i]:
-        s===12&&i===0?'Stovetop':x;
-      return `<button class="choice" data-i="${i}" aria-pressed="${on}" ${s===6&&a[s].length>=3&&!on?'disabled':''}>${art?'<span class="art">'+art+'</span>':''}${label}${tiles?'':'<i aria-hidden="true">'+(on?'✓':group==='pills'?'+':'')+'</i>'}</button>`;
+      const glyph=Array.isArray(glyphs[s])?glyphs[s][i]:glyphs[s];
+      const art=s===7?'<img src="/recipes/'+photos[i]+'.webp" alt="">':glyph?line(glyph):'';
+      return `<button class="choice" data-i="${i}" aria-pressed="${on}">${art?'<span class="art">'+art+'</span>':''}${label}${tiles?'':'<i aria-hidden="true">'+(on?'✓':group==='pills'?'+':'')+'</i>'}</button>`;
     }).join('');
-    const search=s===9?`<div class="search"><input type="search" id="ingredient" aria-label="Search an ingredient" placeholder="Search an ingredient" value="${safe(query)}"><div id="matches" class="pills"></div></div><p class="note">Check ingredient labels and halal certification before buying.</p>`:'';
-    return preset+'<div class="'+group+'">'+cards+'</div>'+search+(s===4?'<p class="note">'+portions()+' portions this week</p>':'');
+    const halal=s===8?`<div class="goals"><button id="halal" class="choice" aria-pressed="${rules.has('halal')}">${icon('check')} Halal meat only<i aria-hidden="true">${rules.has('halal')?'✓':''}</i></button></div>
+      <p class="note">Check halal certification on the product before buying.</p>`:'';
+    return preset+'<div class="'+group+'">'+cards+'</div>'+halal;
   }
-  function locationUI() {
-    let v = a[0],
-      body = '';
-    body =
-      '<label>Emirate<select>' +
-      opts(0)
-        .map(
-          (o, i) =>
-            '<option value="' +
-            i +
-            '" ' +
-            (v[0] === i ? 'selected' : '') +
-            '>' +
-            o +
-            '</option>',
-        )
-        .join('') +
-      '</select></label><label>Neighbourhood<input maxlength=48 value="' +
-      safe(area) +
-      '" placeholder="Enter your area (optional)" id=area></label><div class="chips">' +
-      [
-        'Dubai Marina|JLT|Al Barsha|Business Bay',
-        'Al Reem Island|Khalifa City|Yas Island|Al Raha',
-        'Al Majaz|Al Nahda|Muwaileh|Al Khan',
-        'Al Nuaimiya|Al Rashidiya',
-        'Al Hamra|Al Nakheel',
-        'Al Faseel|Dibba',
-        'Al Salamah|Al Raas',
-      ][v[0]]
-        .split('|')
-        .map(
-          (x) =>
-            '<button class=pick aria-pressed="' +
-            (area === x) +
-            '" data-area>' +
-            x +
-            '</button>',
-        )
-        .join('') +
-      '</div>';
-    return body;
+  function back(){
+    if(returnTo!==null){s=returnTo;returnTo=null;}
+    else if(edit){edit=false;s=REVIEW;}
+    else if(s===ACCOUNT)s=REVIEW;
+    else if(s===0){onClose();return;}
+    else s--;
+    draw(true,-1);
   }
-  function jump() {
-    if (!edit && returnTo === null) {
-      returnTo = s;
-      s = 15;
-      draw();
-    }
-  }
-  function back() {
-    if (returnTo !== null) {
-      s = returnTo;
-      returnTo = null;
-    } else if (edit) {
-      edit = false;
-      s = 14;
-    } else if(s===16) s=14;
-    else if(s===14) s=13;
-    else if(s===order[0]){onClose();return;}
-    else s=order[order.indexOf(s)-1];
-    draw(true, -1);
-  }
-  function next() {
-    if (returnTo !== null || edit) {
-      back();
-      return;
-    }
-    if (s === 13 && a.some((x) => !x.length)) {
-      s = a.findIndex((x) => !x.length);
-      draw();
-      return;
-    }
-
-    s=order[order.indexOf(s)+1]??14;
+  function openStep(i){
+    edit=s===REVIEW||returnTo===REVIEW;
+    returnTo=null;
+    s=i;
     draw();
   }
-  function openStep(i) {
-    edit = s === 14 || returnTo === 14;
-    returnTo = null;
-    s = i;
-    draw();
-  }
-  function pick(i) {
-    if (s === 5) a[s] = a[s].filter((k) => k !== { 0: 3, 3: 0, 2: 4, 4: 2 }[i]);
-    let v = a[s],
-      exclusive = [7, 9, 10].includes(s);
-    a[s] =
-      !steps[s][4] || (exclusive && i === 0)
-        ? [i]
-        : v.includes(i)
-          ? v.filter((j) => j !== i)
-          : [...v.filter((j) => !exclusive || j !== 0), i];
+  function pick(i){
+    const v=a[s],exclusive=s===7||s===9;
+    if(![4,5,7,9].includes(s)||(exclusive&&i===0))a[s]=[i];
+    else if(v.includes(i))a[s]=v.filter(j=>j!==i);
+    else a[s]=[...v.filter(j=>!exclusive||j!==0),i];
     draw(false);
-    let b = $('[data-i="' + i + '"]');
+    const b=$('[data-i="'+i+'"]');
     b.classList.add('pop');
-    b.focus({ preventScroll: true });
+    b.focus({preventScroll:true});
   }
-  function draw(reset = true, dir = 1) {
+  function rows(){
+    return steps.map(([title],i)=>`<button class="row" data-step="${i}"><small>${String(i+1).padStart(2,'0')}</small><b>${title}</b><span>${val(i)||'Choose'}</span>${icon('ChevronDown')}</button>`).join('');
+  }
+  function draw(reset=true,dir=1){
     cancelAnimationFrame(frame);
-    let old = view.scrollTop,
-      index = s === 15,
-      summary = s === 14,
-      [name, title, hint] = steps[s] || [
-        index ? 'Jump to' : 'Your plan',
-        index ? 'Your 14 filters' : 'Your week at a glance',
-        index ? 'Choose a step to preview.' : 'Tap a row to edit your choices.',
-      ];
-    const account=s===16;
-    if(s<14){title=headings[s];hint=questions[s];}
-    if(s===13)previous=0;
-    if(account){title='Create your account';hint='';}
-    if(summary){title='Your week, served up.';hint='';}
-    let content = account ? '<div id="problem" role="alert"></div><div id="google"></div><p class="legal">By continuing, you agree to our <button id="terms">Terms of service</button> and <button id="privacy">Privacy policy</button>.</p>' :
-      s === 0
-        ? locationUI()
-        : s === 2
-          ? people()
-          : s === 13
-            ? budgetUI()
-            : s >= 14
-              ? (summary
-                  ? '<div class="coach"><img src="/chef.png" alt=""><span>Tap any of your choices below to adjust your plan.</span></div><div id=problem role=alert></div><div id=estimate role=status></div>'
-                  : '') +
-                order
-                  .map(
-                    (i,position) =>
-                      '<button class=row data-step="' +
-                      i +
-                      '"><small>' +
-                      String(position + 1).padStart(2, '0') +
-                      '</small><b>' +
-                      steps[i][0] +
-                      '</b><span>' +
-                      (val(i) || 'Choose') +
-                      '</span>' +
-                      icon('ChevronDown') +
-                      '</button>',
-                  )
-                  .join('')
-              : options();
-    const position=index?returnTo:s;
-    const number=position>=14?14:order.indexOf(position)+1;
-    $('#rail b').style.width=number/14*100+'%';
-    $('#steps').setAttribute('aria-label','All filters, step '+number+' of 14');
+    const old=view.scrollTop,account=s===ACCOUNT,summary=s===REVIEW,index=s===INDEX;
+    let [title,hint]=steps[s]||[];
+    let content;
+    if(account){
+      title='Create your account';
+      content='<div class="cake" aria-hidden="true">🍰</div><h1>'+title+'</h1><div id="problem" role="alert"></div><div id="google"></div><p class="legal">By continuing, you agree to our <button id="terms">Terms of service</button> and <button id="privacy">Privacy policy</button>.</p>';
+    }else if(summary){
+      previous=0;
+      content='<div class="wordmark">mealday.</div><h1>Your week, served up.</h1><div class="coach"><img src="/chef.png" alt=""><span>Tap any choice to adjust your plan.</span></div><div id="problem" role="alert"></div><div id="estimate" role="status"></div>'+rows();
+    }else if(index){
+      content='<h1>Your '+REVIEW+' filters</h1><p>Choose a step to edit.</p>'+rows();
+    }else{
+      content='<h1>'+title+'</h1><p>'+hint+'</p>'+(s===1?peopleUI():s===3?budgetUI():options());
+    }
+    const number=Math.min(REVIEW,(index?returnTo:s)+1);
+    $('#rail b').style.width=number/REVIEW*100+'%';
+    $('#steps').setAttribute('aria-label','All filters, step '+number+' of '+REVIEW);
     $('#steps').hidden=account;
-    $('#close').hidden=s===order[0]&&!edit&&returnTo===null;
-    const portrait=summary?'<div class="wordmark">mealday.</div>':s===9?'<img class="portrait" alt="" src="/recipes/chickpea-salad.webp">':account?'<div class="cake" aria-hidden="true">🍰</div>':'';
-    view.innerHTML=`<article style="--dir:${dir*30}px" class="${reset?'enter':''} ${account?'account':''}">
-      ${portrait}<h1>${title}</h1>${hint?'<p>'+hint+'</p>':''}${content}</article>`;
-    if(s===9)void loadFoods();
-    $('footer').innerHTML =
-      '<button ' +
-      (s < 14 && !a[s].length ? 'disabled' : '') +
-      '>' +
-      (account ? 'Continue as guest' : index
-        ? 'Return'
-        : returnTo !== null
-          ? 'Back to filters'
-          : edit
-            ? 'Save changes'
-            : summary
-              ? (offerAccount()?'Let’s go!':'Build my week')
-              : s === 13
-                ? 'Review my week'
-                : 'Next') +
-      '</button>';
-    view.scrollTop = reset ? 0 : old;
+    $('#steps').disabled=edit||index;
+    $('#close').hidden=s===0&&!edit;
+    view.innerHTML=`<article style="--dir:${dir*30}px" class="${reset?'enter':''} ${account?'account':''}">${content}</article>`;
+    const label=account?'Continue as guest':index?'Return':edit?'Save changes':
+      summary?(offerAccount()?'Let’s go!':'Build my week'):s===REVIEW-1?'Review my week':'Next';
+    $('footer').innerHTML='<button '+(s<REVIEW&&!a[s].length?'disabled':'')+'>'+label+'</button>';
+    view.scrollTop=reset?0:old;
     if(account){
       const container=$('#google');
       signIn(container,()=>{
@@ -616,69 +279,41 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
         proceed.click();
       });
     }
-    $('#steps').disabled = edit || returnTo !== null;
-
-    if ($('#target')) $('#target').textContent = 'AED ' + fmt(a[13][0]);
-    if (reset) {
-      const title = $('h1');
-      title.tabIndex = -1;
-      title.focus({ preventScroll: true });
-    }
+    if(reset){$('h1').tabIndex=-1;$('h1').focus({preventScroll:true});}
     version++;
-    if (s === 13 || s === 14) estimate();
+    if(summary)estimate();
   }
   function escape(e) {
     if (e.key === 'Escape' && !saving && !document.querySelector('dialog[open]')) onClose();
   }
   window.addEventListener('keydown', escape);
-  root.addEventListener('input', (e) => {
-    const t = e.target;
-    if (t.id === 'usual') money();
-    if(t.id==='ingredient'){query=t.value;matches();}
-    if (t.id === 'area') area = t.value;
-    if (t.type === 'range') {
-      cancelAnimationFrame(frame);
-      a[13] = [+t.value];
-      $('#target').textContent = 'AED ' + fmt(+t.value);
-      version++;
-      quote = null;
-      $('#estimate').textContent = 'Release to update the estimate.';
+  root.addEventListener('input',({target})=>{
+    if(s!==3)return;
+    const input=$('#budget'),slider=$('input[type=range]');
+    if(target===slider)input.value=slider.value;
+    $('footer button').disabled=!input.validity.valid;
+    if(input.validity.valid){
+      a[3]=[Number(input.value)];
+      slider.value=input.value;
     }
-  });
-  root.addEventListener('change', (e) => {
-    if (e.target.tagName === 'SELECT') {
-      a[0] = [+e.target.value];
-      area = '';
-      draw();
-    }
-    if (e.target.type === 'range') estimate();
   });
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b || b.disabled || saving) return;
-    if (b.id !== 'close' && $('#usual') && !$('#usual').reportValidity())
+    if (b.id !== 'close' && b.id !== 'back' && $('#budget') && !$('#budget').reportValidity())
       return;
     const d = b.dataset;
     if (b.id === 'close') onClose();
     else if (b.id === 'back') back();
     else if (b.id === 'terms') showTerms();
     else if (b.id === 'privacy') showPrivacy();
-    else if (b.id === 'retry-list') void loadFoods();
-    else if (d.food) {
-      if(dislikes.has(d.food))dislikes.delete(d.food);else dislikes.add(d.food);
-      if(!a[9].length){
-        a[9]=[0];
-        $('[data-i="0"]').setAttribute('aria-pressed','true');
-        $('[data-i="0"] i').textContent='✓';
-        $('footer button').disabled=false;
-      }
-      matches();
-    }
-    else if (b.id === 'steps' || b.classList.contains('over')) jump();
-    else if (d.area !== undefined) {
-      area = b.textContent.trim();
+    else if(b.id==='steps'){returnTo=s;s=INDEX;draw();}
+    else if(b.id==='halal'){
+      if(rules.has('halal'))rules.delete('halal');else rules.add('halal');
       draw(false);
-    } else if (d.i !== undefined) pick(+d.i);
+      $('#halal').focus({preventScroll:true});
+    }
+    else if(d.i!==undefined)pick(+d.i);
     else if (d.preset !== undefined) {
       a[4] = [
         [0, 1, 2, 3, 4],
@@ -689,8 +324,8 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
     } else if (d.change) change(+d.change,d.key);
     else if (d.step !== undefined) openStep(+d.step);
     else if (b.closest('footer')) {
-      if (s !== 14 && s !== 16) {
-        next();
+      if (s < REVIEW || s === INDEX) {
+        if(edit || s===INDEX)back();else{s++;draw();}
         return;
       }
       const incomplete = a.findIndex((x) => !x.length);
@@ -698,7 +333,7 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
         openStep(incomplete);
         return;
       }
-      if(s===14&&offerAccount()){s=16;draw();return;}
+      if(s===REVIEW&&offerAccount()){s=ACCOUNT;draw();return;}
       saving = true;
       b.disabled = true;
       b.textContent = 'Building your week…';
