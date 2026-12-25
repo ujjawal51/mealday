@@ -16,13 +16,14 @@ const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePa
 try {
  const page=await browser.newPage({viewport:{width:320,height:740},reducedMotion:'reduce'});
  await page.goto(origin);
- const headline=page.getByRole('heading',{name:'Plan your week',exact:true});
- const signin=page.getByRole('button',{name:'Sign in / Create account',exact:true});
+ const headline=page.getByRole('heading',{name:'Your week, served up.',exact:true});
+ const signin=page.getByRole('button',{name:'I already have an account',exact:true});
+ await page.getByRole('button',{name:'Open Mealday'}).click();
  await headline.waitFor();
- await page.waitForFunction(()=>{const hero=document.querySelector('.home-hero-art');return hero?.complete&&hero.naturalWidth>0;});
+ await page.waitForFunction(()=>{const hero=document.querySelector('.entry-pan img');return hero?.complete&&hero.naturalWidth>0;});
  await page.evaluate(()=>document.fonts.load('800 30px "DM Sans"','Mealday'));
  assert.match(await headline.evaluate(el=>getComputedStyle(el).fontFamily),/^"DM Sans"/);
- assert.equal(await page.locator('.home-wordmark').textContent(),'Mealday.');
+ assert.equal(await page.locator('.entry-brand').textContent(),'mealday.');
  for (const [width,height] of [[320,640],[390,844],[768,900]]){
   await page.setViewportSize({width,height});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -36,7 +37,7 @@ try {
  await page.getByRole('heading',{name:'Welcome back.',exact:true}).waitFor();
  await page.goto(origin);
  await page.setViewportSize({width:320,height:740});
- await page.getByRole('button',{name:'Quick start',exact:true}).click();
+ await page.locator('.entry-more').click();await page.getByRole('button',{name:'Quick start',exact:true}).click();
  await page.getByRole('heading',{name:'Plan your first week'}).waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.getByRole('spinbutton',{name:'People',exact:true}).fill('3');
@@ -73,7 +74,7 @@ try {
     return route.fulfill({status:503,json:{code:'store-unavailable',error:'QualityFood temporarily unavailable'}});
   });
   await fallback.goto(origin);
-  await fallback.getByRole('button',{name:'Quick start',exact:true}).click();
+  await fallback.locator('.entry-more').click();await fallback.getByRole('button',{name:'Quick start',exact:true}).click();
   await fallback.getByRole('spinbutton',{name:'People',exact:true}).fill('3');
   await fallback.locator('[name=cuisine]').selectOption(cuisine);
   await fallback.getByRole('button',{name:'Build my week'}).click();
@@ -125,7 +126,7 @@ try {
    return route.fulfill({json:{packs,locationName:shop==='Carrefour'?'Fixture Carrefour branch':null}});
  });
  await selectedStore.goto(origin);
- await selectedStore.getByRole('button',{name:'Quick start',exact:true}).click();
+ await selectedStore.locator('.entry-more').click();await selectedStore.getByRole('button',{name:'Quick start',exact:true}).click();
  await selectedStore.getByText('Diet, allergies & cooking preferences',{exact:true}).click();
  await selectedStore.locator('[name=shop]').selectOption('Carrefour');
  await selectedStore.getByRole('button',{name:'Build my week'}).click();

@@ -70,35 +70,39 @@ body #screen .md-title .text{color:var(--rust);font-size:13px;background:none;bo
 body #screen .md-save{position:absolute;right:11px;top:11px;background:white;color:var(--ink);min-width:34px;min-height:34px;width:34px;height:34px}
 .md-save[aria-pressed=true] svg{fill:var(--orange);color:var(--orange)}
 .md-sheet>.wide{margin-bottom:10px}
-body[data-view=welcome] .mealday-home,body[data-view=welcome] .home-intro{background:white;align-items:stretch;color:var(--ink);text-align:left}
-body[data-view=welcome] main{padding:0}
-body .home-hero{height:clamp(175px,100svh - 330px,510px);background:#43200d}
-body .home-hero-art{height:100%;object-fit:cover;object-position:center;margin:0}
-.welcome-bar{position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(#160b04b8,transparent);padding:max(22px,env(safe-area-inset-top)) 5.5% 60px}
-body .home-wordmark{display:flex;align-items:center;margin:0;font-size:27px;line-height:1;letter-spacing:-1.5px;color:white}
-.home-wordmark span{color:#ff792f}
-.home-wordmark svg{width:35px;height:35px;padding:6px;background:var(--orange);border-radius:12px;margin-right:8px;stroke-width:2}
-body #screen .button.welcome-login{background:#21120970;color:white;backdrop-filter:blur(14px);border:1px solid #ffffff80;border-radius:24px;min-height:44px;padding:0 15px;gap:6px;font-size:14px;font-weight:650}
-body #screen .welcome-login svg{width:17px;height:17px}
-.welcome-panel{position:relative;margin-top:-35px;padding:30px 6% max(14px,env(safe-area-inset-bottom));background:white;border-radius:36px 36px 0 0;text-align:center}
-body #screen .welcome-panel h1{position:relative;width:fit-content;padding:0;margin:0 auto;font-size:clamp(32px,9vw,39px);font-weight:800;letter-spacing:-1.8px}
-.welcome-panel h1:after{content:"";position:absolute;right:0;bottom:-10px;width:35%;height:9px;border-top:4px solid var(--orange);border-radius:50%;transform:rotate(-3deg)}
-body #screen .welcome-panel p{margin:15px auto 22px;font-size:15px;line-height:1.45;max-width:285px;color:#716861;text-wrap:balance}
-body #screen .welcome-panel .button.home-primary{width:100%;min-height:56px;font-size:17px;gap:12px;border-radius:20px!important;box-shadow:0 8px 20px #ee541b2b!important}
-body #screen .home-primary svg{width:22px;height:22px;stroke-width:2}
-.welcome-shortcuts{display:grid;grid-template-columns:repeat(4,1fr);margin:26px -4% 0}
-body #screen .button.welcome-link{display:flex;flex-direction:column;padding:0;gap:7px;font-size:13px;line-height:1.2;font-weight:600;color:#453934;background:none;border:0;box-shadow:none;white-space:normal;text-wrap:balance}
-.welcome-link strong{font:inherit;max-width:65px}
-.welcome-link span{display:grid;place-items:center;width:48px;height:48px;border-radius:18px;background:#fff1db;color:#ac5a00}
-.welcome-link:nth-child(2) span{background:#eeeaff;color:#7551b6}
-.welcome-link:nth-child(3) span{background:#e1f5eb;color:#187455}
-.welcome-link:nth-child(4) span{background:#ffebe5;color:#d54822}
-body #screen .welcome-link svg{width:24px;height:24px;stroke-width:1.85}
-@media(max-height:660px){
-  .welcome-panel{padding-top:21px}
-  body #screen .welcome-panel p{margin-bottom:16px}
-  .welcome-shortcuts{margin-top:18px}
+/* Guest entry */
+body[data-view=welcome],body[data-view=welcome] main{padding:0;background:#fff7e7}
+#screen .entry-splash,#screen .entry-welcome{--tomato:#ef452f;--cream:#fff7e7;max-width:500px;margin:auto;position:relative;overflow:hidden;color:#761d13;text-align:center;font:16px var(--app-font)}
+#screen .entry-brand{display:inline-block;position:relative;font-weight:1000;line-height:1;letter-spacing:-.085em;transform:rotate(-5deg);color:var(--tomato);font-size:clamp(51px,8svh,74px);padding-right:.06em}
+#screen .entry-brand svg{position:absolute;width:.39em;height:.23em;top:-.03em;left:39%;transform:rotate(-9deg)}
+body[data-view=welcome]:has(.entry-splash){background:#ef452f}
+#screen .entry-splash{display:block;background:var(--tomato);height:100dvh;width:100%;border:0;border-radius:0}
+#screen .entry-splash .entry-brand{color:var(--cream);position:absolute;top:8svh;left:50%;translate:-50% 0;font-size:38px}
+.entry-splash>span:last-child{position:absolute;top:52%;left:50%;translate:-50% -50%;width:min(93%,51svh);aspect-ratio:1;background:var(--cream);border-radius:52% 48% 51% 49%/47% 51% 49% 53%;display:grid;place-items:center;color:#d63421;font-size:clamp(17px,5vw,24px);font-weight:800;letter-spacing:-.7px}
+@media(prefers-reduced-motion:no-preference){
+  .entry-splash>span:last-child{animation:entry-pop .55s ease-out both}
+  @keyframes entry-pop{from{scale:.8;opacity:.5}to{scale:1;opacity:1}}
 }
+.entry-welcome{height:max(100dvh,530px);display:grid;grid-template-rows:1fr auto}
+.entry-sun{background:#ffca4c;border-radius:0 0 26px 26px;position:relative;overflow:hidden;display:grid;grid-template-rows:49% 22% 29%}
+.entry-dish{position:relative}
+.entry-pan{width:min(105%,56svh);aspect-ratio:1;position:absolute;bottom:4%;left:50%;transform:translateX(-50%) rotate(10deg);border-radius:50%;border:7px solid #251711;background:#452b20;box-shadow:6px 11px #2e190d55,0 3px 8px #3017093b;overflow:hidden}
+.entry-pan img{display:block;width:100%;height:100%;object-fit:cover;transform:scale(1.24)}
+#screen .entry-city,#screen .entry-more{position:absolute;top:max(4svh,20px,env(safe-area-inset-top));background:white;border-radius:32px;display:flex;align-items:center;gap:6px;height:44px;box-shadow:0 3px 14px #220b0033;font-size:14px;font-weight:750;color:#241910;border:0}
+#screen .entry-city{left:50%;transform:translateX(-50%);padding:0 14px;white-space:nowrap}
+.entry-city svg:first-child{color:#ed402b}
+.entry-city select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.entry-city:focus-within{outline:3px solid #812315}
+#screen .entry-more{right:4%;width:44px;justify-content:center;padding:0}
+.entry-options{display:grid;gap:10px}
+.entry-sticker{color:white;display:flex;flex-direction:column;justify-content:center;background:#9c2018;position:absolute;right:4%;bottom:-7%;width:clamp(75px,12svh,106px);aspect-ratio:1;transform:rotate(12deg);border-radius:45% 55% 49% 51%/56% 42% 58% 44%;font-size:14px;line-height:1.16}
+.entry-sticker b{font-size:22px;letter-spacing:-1px}
+.entry-logo{align-self:center}
+body #screen .entry-welcome h1{font-size:clamp(30px,5svh,47px);font-weight:900;letter-spacing:-.05em;line-height:.99;margin:0;color:inherit}
+#screen .entry-welcome p{font-size:clamp(14px,1.9svh,17px);max-width:85%;margin:1.6svh auto 0;line-height:1.3;font-weight:550;text-wrap:balance;color:inherit}
+.entry-actions{display:grid;gap:12px;padding:clamp(14px,2.7svh,26px) 10% max(3svh,env(safe-area-inset-bottom))}
+#screen .entry-actions button{border-radius:99px;height:clamp(45px,6.5svh,58px);font-size:17px;font-weight:750;background:white;color:#bb2c19;border:none}
+#screen .entry-actions button:first-child{background:#e63820;color:white}
 
 /* Recipe photography and sheet */
 body[data-view=recipe] #screen{padding:0 20px 44px}

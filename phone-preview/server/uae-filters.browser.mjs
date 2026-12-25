@@ -48,6 +48,10 @@ try {
       });
   };
   await page.goto(origin);
+  await page.locator('.entry-splash').waitFor();
+  await snap('splash');
+  await page.locator('.entry-welcome').waitFor();
+  await page.selectOption('#entry-city','Sharjah');
   assert.equal(await page.locator('.home-previews, .preview-carousel').count(), 0);
   for (const [width, height] of [[320,568],[360,640],[390,844],[430,932]]) {
     await page.setViewportSize({ width, height });
@@ -57,8 +61,9 @@ try {
     assert.deepEqual(size, [width, height]);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Personalise my week' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
   assert.equal(new URL(page.url()).hash, '#filters');
+  assert.equal(await root.locator('select option:checked').innerText(),'Sharjah');
   assert.equal(await page.locator('#main').isVisible(), false);
   for (const width of [320, 360, 390, 430, 768]) {
     await page.setViewportSize({ width, height: 844 });
@@ -71,7 +76,9 @@ try {
   await page.goForward();
   await root.locator('#close').click();
   await root.waitFor({ state: 'detached' });
-  await page.getByRole('button', { name: 'Personalise my week' }).click();
+  assert.equal(await page.locator('#entry-city').inputValue(),'Sharjah');
+  await page.selectOption('#entry-city','Dubai');
+  await page.getByRole('button', { name: 'Get started' }).click();
   const title = root.locator('h1');
   for (let n = 0; n < 14; n++) {
     console.log(n, await title.innerText());

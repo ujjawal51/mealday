@@ -88,7 +88,7 @@ try{
  await page.locator('.preference-camera').click();await page.getByRole('heading',{name:'Food log',exact:true}).waitFor();await checkType(page,'#screen h1');
  const welcome=await browser.newPage({viewport:{width:390,height:844}});
  await welcome.goto(origin);
- await checkType(welcome,'.phone-welcome h1');
+ await welcome.locator('.entry-more').click();await checkType(welcome,'.entry-welcome h1');
  await welcome.getByRole('button',{name:'Guided setup',exact:true}).click();await checkType(welcome,'.wizard h1');
  for(const path of ['/login.html','/signup.html']){
   await welcome.goto(origin+path);await checkType(welcome,'.account-heading');

@@ -1195,6 +1195,16 @@ document.addEventListener('click',async event=>{
   if(b.dataset.view){setView(b.dataset.view);if(b.dataset.view==='calories'){if(calorieTracker)void calorieTracker.enter();return;}$('#main').focus({preventScroll:true});return;}
   if(b.dataset.calorie){await calorieTracker?.click(b);return;}
   const {action,id,index}=b.dataset;
+  if(action==='skip-splash'){dismissSplash();return;}
+  if(action==='entry-options'){
+    openDialog('More options','', '<div class="entry-options">'+
+      button('Quick start','quick-start','ghost wide','bolt')+
+      button('Guided setup','start-setup','ghost wide','SlidersHorizontal')+
+      button('Explore meals','md-home','ghost wide','CookingPot')+
+      button('Calorie tracker','open-calories','ghost wide','Flame')+'</div>');
+    return;
+  }
+  if(dialog.open&&b.closest('.entry-options'))dialog.close();
   if(action==='uae-filters'){
     showFilters();
     return;
@@ -1269,7 +1279,7 @@ document.addEventListener('click',async event=>{
       delete submit.dataset.estimate;
     }else await generate(planRetry.profile,planRetry.rollover,action==='estimate-plan');
   }
-  else if(action==='quick-start'){error='';planRetry=null;quickDraft=structuredClone(state.profile);quickAdvanced=false;setView('quick-start',false);}
+  else if(action==='quick-start'){error='';planRetry=null;quickDraft=structuredClone(state.profile);if(entryCity)quickDraft.city=entryCity;quickAdvanced=false;setView('quick-start',false);}
   else if(action==='quick-cancel'){if(!busy){error='';setView(state.result?'week':'welcome',false);}}
   else if(action==='quick-fewer'){if(!busy&&quickDraft.days.length>1){
     quickDraft={...quickDraft,days:quickDraft.days.slice(0,shorterDayCount(quickDraft))};await generate(quickDraft);
@@ -1503,6 +1513,11 @@ document.addEventListener('submit',async event=>{
 });
 document.addEventListener('change',async event=>{
   const el=event.target;
+  if(el.id==='entry-city'&&places.includes(el.value)){
+    entryCity=el.value;
+    $('.entry-city span').textContent=entryCity+' 🇦🇪';
+    return;
+  }
   if(el.id==='recipe-servings'&&detail&&view==='recipe'){
     const servings=Number(el.value);
     if(!Number.isInteger(servings)||servings<1||servings>24){el.value=recipeServings??state.profile.people;notify('Choose 1 to 24 servings.');return;}
@@ -1677,25 +1692,44 @@ function wizardChoices(field,choices,multi=true){
   }).join('')+'</div>';
 }
 function wizardSection(title,content){return '<fieldset class="quick-section"><legend>'+esc(title)+'</legend>'+content+'</fieldset>';}
+let entryCity='';
+let splashPending=location.hash==='#welcome'||(!state.result&&!location.hash);
+let splashTimer;
+function dismissSplash(){
+  splashPending=false;
+  clearTimeout(splashTimer);
+  if(view==='welcome')render();
+}
 function welcome(){
-  const shortcuts=[
-    ['Quick start','quick-start','bolt'],
-    ['Guided setup','start-setup','SlidersHorizontal'],
-    ['Explore meals','md-home','CookingPot'],
-    ['Calorie tracker','open-calories','Flame']
-  ].map(([label,action,symbol])=>button('<span>'+icon(symbol)+'</span><strong>'+label+'</strong>',action,'welcome-link')).join('');
-  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline">'+
-    '<div class="home-hero"><img class="home-hero-art" src="/recipes/arab-shakshuka.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async">'+
-    '<div class="welcome-bar"><div class="home-wordmark">'+icon('ChefHat')+'Mealday<span>.</span></div>'+
-    button('Sign in','account-login','welcome-login','UserRound','aria-label="Sign in / Create account"')+'</div></div>'+
-    '<div class="welcome-panel"><h1 id="home-headline">Plan your week</h1>'+
-    '<p>Meals that fit your taste, schedule and grocery budget.</p>'+
-    button('Personalise my week'+icon('right'),'uae-filters','green home-primary')+
-    '<div class="welcome-shortcuts">'+shortcuts+'</div></div></section></div>';
+  const logo='<span class="entry-brand">mealday<span>.</span><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M15 17Q-1 18 1 3Q15 2 15 17M17 17Q18 0 33 1Q32 15 17 17" fill="currentColor"/></svg></span>';
+  if(splashPending){
+    if(!splashTimer)splashTimer=setTimeout(dismissSplash,1800);
+    return '<button type="button" class="entry-splash" data-action="skip-splash" aria-label="Open Mealday">'+logo+'<span>Let’s get cooking.</span></button>';
+  }
+  const city=entryCity||(places.includes(state.profile.city)?state.profile.city:places[0]);
+  return `<div class="entry-welcome">
+    <div class="entry-sun">
+      <div class="entry-dish">
+        <div class="entry-pan"><img src="/recipes/arab-shakshuka.webp" alt="Shakshuka" fetchpriority="high"></div>
+        <label class="entry-city">${icon('MapPin')}<span>${city} 🇦🇪</span>${icon('ChevronDown')}
+          <select aria-label="Emirate" id="entry-city">${places.map(place=>'<option'+(place===city?' selected':'')+'>'+place+'</option>').join('')}</select>
+        </label>
+        <button class="entry-more" data-action="entry-options" aria-label="More options">•••</button>
+        <div class="entry-sticker"><b>7 days</b>one plan</div>
+      </div>
+      <div class="entry-logo">${logo}</div>
+      <div><h1>Your week,<br>served up.</h1><p>Plan meals and shop for groceries within your budget.</p></div>
+    </div>
+    <div class="entry-actions">
+      <button data-action="uae-filters">Get started</button>
+      <button data-action="account-login">I already have an account</button>
+    </div>
+  </div>`;
 }
 function beginWizard(edit){
   clearPendingSetup();setupAccountMode='choice';error='';
   editing=edit;step=0;wizardStory=null;previousWizardStep=-1;error='';wizardDraft=JSON.parse(JSON.stringify(state.profile));
+  if(!edit&&entryCity)wizardDraft.city=entryCity;
   if(!edit&&!state.result)wizardDraft.shop='Any supermarket';
   allergiesReviewed=false;
   wizardDraft.name??='';
@@ -2074,7 +2108,9 @@ function leaveFilters(){
 function showFilters(){
     if(busy||filterPage)return;
     if(location.hash!=='#filters')history.pushState({mealdayFilters:true},'','#filters');
-    filterPage=openUaeFilters({onClose:leaveFilters,onSaved:removeFilters,profile:state.profile,icon,
+    const draft=view==='welcome'&&entryCity&&entryCity!==state.profile.city
+      ? {...state.profile,city:entryCity,neighbourhood:''} : state.profile;
+    filterPage=openUaeFilters({onClose:leaveFilters,onSaved:removeFilters,profile:draft,icon,
       async preview(profile){
         const {pantry}=await allocated(state.pantry);
         const res=await fetch('/api/filters/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile,pantry,seed:state.seed+1}),signal:AbortSignal.timeout(15000)});
@@ -2123,7 +2159,7 @@ function openLinkedRecipe(){
     if(target===recipeOrigin)window.scrollTo(0,recipeScroll);
   }
 }
-setView(location.hash==='#home'?'home':location.hash==='#pantry'?'pantry':location.hash==='#shopping'?'shopping':location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
+setView(location.hash==='#welcome'?'welcome':location.hash==='#home'?'home':location.hash==='#pantry'?'pantry':location.hash==='#shopping'?'shopping':location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
 openLinkedRecipe();
 window.addEventListener('hashchange',openLinkedRecipe);
 window.mealdayStarted=true;
