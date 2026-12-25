@@ -63,6 +63,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Get started' }).click();
   assert.equal(new URL(page.url()).hash, '#filters');
+  await next();
   assert.equal(await root.locator('select option:checked').innerText(),'Sharjah');
   assert.equal(await page.locator('#main').isVisible(), false);
   for (const width of [320, 360, 390, 430, 768]) {
@@ -74,7 +75,7 @@ try {
   await root.waitFor({ state: 'detached' });
   await page.locator('#main').waitFor();
   await page.goForward();
-  await root.locator('#close').click();
+  await root.locator('#back').click();
   await root.waitFor({ state: 'detached' });
   assert.equal(await page.locator('#entry-city').inputValue(),'Sharjah');
   await page.selectOption('#entry-city','Dubai');
@@ -82,11 +83,21 @@ try {
   const title = root.locator('h1');
   for (let n = 0; n < 14; n++) {
     console.log(n, await title.innerText());
-    if (n === 0) await root.locator('[data-area]').first().click();
-    if (n === 1) await pick(2);
+    if(n===0){
+      await root.locator('[aria-label="Increase Children"]').click();
+      await root.locator('[aria-label="Increase Cats"]').click();
+      assert.match(await root.locator('.note').innerText(),/3 servings/);
+    }
+    if (n === 1) await root.locator('[data-area]').first().click();
+    if (n === 2) await pick(2);
     if (n === 3) await pick(0);
     if (n === 5) await pick(4);
-    if (n === 9) await pick(2);
+    if (n === 9){
+      await pick(2);
+      await root.locator('#ingredient').fill('carrot');
+      await root.locator('[data-food="carrot"]').click();
+      await root.locator('#ingredient').fill('');
+    }
     if (n === 10) await pick(0);
     if (n === 13) {
       await root.locator('#usual').fill('320');
@@ -103,6 +114,10 @@ try {
       await root.locator('#usual').fill('320');
     }
     await snap(n);
+    assert.equal(await root.locator('main').evaluate(e=>getComputedStyle(e).display),'flex');
+    await page.setViewportSize({width:320,height:568});
+    assert(await root.locator('section').evaluate(e=>e.scrollWidth<=e.clientWidth));
+    await page.setViewportSize({width:390,height:844});
     assert(
       await root
         .locator('section')
@@ -111,6 +126,17 @@ try {
     await next();
   }
   await root.locator('#delta').waitFor();
+  await next();
+  await root.locator('#google').waitFor();
+  await root.locator('#back').click();
+  await root.locator('[data-step="2"]').click();
+  assert.equal(await root.locator('output').nth(1).innerText(),'1');
+  await next();
+  await root.locator('#delta').waitFor();
+  await snap('review');
+  await next();
+  await root.locator('#google').waitFor();
+  await snap('account');
   await next();
   await page
     .waitForSelector('.uae-difference', { timeout: 35000 })
@@ -122,6 +148,9 @@ try {
   const state = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('mealday.android.v1')),
   );
+  assert.equal(state.profile.people,3);
+  assert.equal(state.profile.household.Cats,1);
+  assert.deepEqual(state.profile.dislikedIngredients,['carrot']);
   assert.deepEqual(state.profile.foodRules, ['pork']);
   assert.deepEqual(state.profile.ramadanMeals, ['iftar']);
   assert.equal(state.profile.shop, 'Carrefour');
@@ -131,6 +160,7 @@ try {
   assert.equal(state.result.meals.length, 5);
   await page.reload();
   await page.locator('.uae-difference').click();
+  await next();
   assert.equal(await root.locator('#area').inputValue(), 'Dubai Marina');
   assert.deepEqual(errors, []);
   console.log('UAE plan, estimate, savings and reload passed');

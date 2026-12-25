@@ -1314,7 +1314,7 @@ document.addEventListener('click',async event=>{
   else if(action==='rate-app'||action==='request-feature')openFeedback(action==='rate-app'?'rating':'feature');
   else if(action==='contact')openFeedback('support');
   else if(action==='subscription')openDialog('Manage subscription','No billing is connected to this version.','<p>This Mealday preview does not sell or manage paid subscriptions. No subscription can be cancelled or changed here.</p>'+button('Done','close','green wide'));
-  else if(action==='terms')openDialog('Terms of service','Mealday preview information','<div class="privacy-copy"><p>Mealday helps you plan meals and organise a grocery list. Prices and nutrition totals are estimates; recipe photographs are representative.</p><p>Check ingredients, allergens and food labels before cooking. Store availability, ordering and payments are not included in this preview.</p><p>Your kitchen is stored on your device unless you sign in to a connected backup server. See Privacy policy for details. There is no paid subscription on this version.</p></div>'+button('Done','close','green wide'));
+  else if(action==='terms')showTerms();
   else if(action==='reset-suggestions')openDialog('Reset suggested meal history?','Start fresh with your next suggestions.','<p>This clears previous plan suggestions. Your current plan, favourites, ratings, notes and cooking history are kept.</p>'+button('Cancel','close')+' '+button('Reset suggestions','confirm-suggestions','danger'));
   else if(action==='confirm-suggestions'){state.planHistory=[];state.suggestionsReset=true;persist();dialog.close();notify('Suggested meal history cleared. Rebuild your plan for fresh suggestions.');}
   else if(action==='delete-account'){
@@ -2082,6 +2082,7 @@ function sharePlan(){
   if(window.MealdayAndroid){window.MealdayAndroid.share('My Mealday plan\n\n'+text);return;}
   openDialog('Share your plan','Select the text to copy it.','<textarea class="control" rows="12" cols="40" readonly>'+esc(text)+'</textarea>');
 }
+function showTerms(){openDialog('Terms of service','Mealday preview information','<div class="privacy-copy"><p>Mealday helps you plan meals and organise a grocery list. Prices and nutrition totals are estimates; recipe photographs are representative.</p><p>Check ingredients, allergens and food labels before cooking. Store availability, ordering and payments are not included in this preview.</p><p>Your kitchen is stored on your device unless you sign in to a connected backup server. See Privacy policy for details. There is no paid subscription on this version.</p></div>'+button('Done','close','green wide'));}
 function showPrivacy(){
   openDialog('Privacy policy','Mealday Android','<div class="privacy-copy"><p>Mealday stores your cooking preferences, plans, pantry, shopping checkmarks, saved recipes, cooking history, recipe ratings and notes on this device. Cooking history is stored separately from the current plan. Weekly planning checks your grocery needs against retailer pack prices on the Mealday server. Google verifies sign-ins; Mealday session cookies are HttpOnly. When you sign in to a connected backup server, your kitchen data is sent to that server and stored in its MongoDB database. Guest data is imported only when you choose Import guest kitchen. Signing out restores the guest kitchen; pending account changes are retained locally for later sign-in.</p><p>App ratings, feature requests and support messages are stored in a private database for the Mealday team. If you provide a reply email in Contact us, the team can use it to respond. Submissions are independent of your Mealday account.</p><p>Plan sharing uses Android sharing or a copyable text view. Calendar reminders are downloaded as a file for you to open and save in your calendar. A downloaded backup contains your kitchen data; keep it private. External recipe source links open in your browser.</p><p>Use Reset this kitchen in Settings to clear data stored by Mealday.</p></div>');
 }
@@ -2110,7 +2111,10 @@ function showFilters(){
     if(location.hash!=='#filters')history.pushState({mealdayFilters:true},'','#filters');
     const draft=view==='welcome'&&entryCity&&entryCity!==state.profile.city
       ? {...state.profile,city:entryCity,neighbourhood:''} : state.profile;
-    filterPage=openUaeFilters({onClose:leaveFilters,onSaved:removeFilters,profile:draft,icon,
+    filterPage=openUaeFilters({onClose:leaveFilters,onSaved:removeFilters,profile:draft,icon,showTerms,showPrivacy,
+      ingredients:async()=>{options??=await request('/api/options');return options.pantry;},
+      offerAccount:()=>!state.result&&!cloudBackup.info().account,
+      signIn:(element,done)=>mountGoogleSignIn(element,{onSuccess:async()=>{await cloudBackup.init();done();}}),
       async preview(profile){
         const {pantry}=await allocated(state.pantry);
         const res=await fetch('/api/filters/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile,pantry,seed:state.seed+1}),signal:AbortSignal.timeout(15000)});
