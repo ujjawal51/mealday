@@ -38,6 +38,12 @@ try {
     errors.push(e.message);
     console.log(e.message);
   });
+  let previewProfile;
+  page.on('request', req => {
+    const path = new URL(req.url()).pathname;
+    if (req.method()==='POST' && path==='/api/filters/preview')
+      previewProfile = req.postDataJSON().profile;
+  });
   const root = page.locator('#uae-filters');
   const next = () => root.locator('footer button').first().click();
   const pick = (i) => root.locator('[data-i="' + i + '"]').click();
@@ -84,9 +90,9 @@ try {
   for (let n = 0; n < 14; n++) {
     console.log(n, await title.innerText());
     if(n===0){
-      await root.locator('[aria-label="Increase Children"]').click();
-      await root.locator('[aria-label="Increase Cats"]').click();
-      assert.match(await root.locator('.note').innerText(),/3 servings/);
+      assert.equal(await root.locator('output').count(),1);
+      await root.getByRole('button',{name:'One more'}).click();
+      assert.equal(await root.locator('output').innerText(),'3');
     }
     if (n === 1) await root.locator('[data-area]').first().click();
     if (n === 2) await pick(2);
@@ -94,9 +100,7 @@ try {
     if (n === 5) await pick(4);
     if (n === 9){
       await pick(2);
-      await root.locator('#ingredient').fill('carrot');
-      await root.locator('[data-food="carrot"]').click();
-      await root.locator('#ingredient').fill('');
+      assert.equal(await root.locator('#ingredient').count(),0);
     }
     if (n === 10) await pick(0);
     if (n === 13) {
@@ -130,7 +134,7 @@ try {
   await root.locator('#google').waitFor();
   await root.locator('#back').click();
   await root.locator('[data-step="2"]').click();
-  assert.equal(await root.locator('output').nth(1).innerText(),'1');
+  assert.equal(await root.locator('output').innerText(),'3');
   await next();
   await root.locator('#delta').waitFor();
   await snap('review');
@@ -148,20 +152,34 @@ try {
   const state = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('mealday.android.v1')),
   );
-  assert.equal(state.profile.people,3);
-  assert.equal(state.profile.household.Cats,1);
-  assert.deepEqual(state.profile.dislikedIngredients,['carrot']);
-  assert.deepEqual(state.profile.foodRules, ['pork']);
-  assert.deepEqual(state.profile.ramadanMeals, ['iftar']);
-  assert.equal(state.profile.shop, 'Carrefour');
-  assert.equal(state.profile.neighbourhood, 'Dubai Marina');
-  assert.equal(state.profile.routine, 'office');
-  assert.equal(state.profile.usualWeeklySpend, 320);
+  // The plan engine runs in the browser. Verify the entire saved UAE profile.
+  assert.deepEqual(state.profile,{
+    name:'',city:'Dubai',neighbourhood:'Dubai Marina',shop:'Carrefour',people:3,
+    routine:'office',days:[0,1,2,3,4],mealTypes:['dinner'],ramadanMeals:['iftar'],
+    planGoals:['everyday'],priorities:['Everyday'],cuisines:['UAE mix'],cuisine:'UAE mix',
+    diet:'Any',foodRules:['pork'],allergies:[],minutes:30,appliances:['Hob'],
+    budget:150,usualWeeklySpend:320,filtersVersion:1,
+  });
+  // The estimate is cached before the usual spend is entered. Savings update locally.
+  assert.deepEqual(previewProfile,{...state.profile,usualWeeklySpend:''});
   assert.equal(state.result.meals.length, 5);
+  await page.evaluate(()=>{
+    const key='mealday.android.v1';
+    const saved=JSON.parse(localStorage.getItem(key));
+    saved.profile.household={Adults:2,Children:1,Cats:1,Dogs:0};
+    saved.profile.dislikedIngredients=['carrot'];
+    localStorage.setItem(key,JSON.stringify(saved));
+  });
   await page.reload();
   await page.locator('.uae-difference').click();
   await next();
   assert.equal(await root.locator('#area').inputValue(), 'Dubai Marina');
+  await root.locator('#steps').click();
+  await root.locator('[data-step="13"]').click();
+  await root.locator('#delta').waitFor();
+  assert.deepEqual(previewProfile.dislikedIngredients,['carrot']);
+  assert.equal('household' in previewProfile,false);
+  assert.equal(previewProfile.people,3);
   assert.deepEqual(errors, []);
   console.log('UAE plan, estimate, savings and reload passed');
 } finally {
