@@ -49,6 +49,20 @@ try {
   };
   await page.goto(origin);
   await page.getByRole('button', { name: 'Personalise my week' }).click();
+  assert.equal(new URL(page.url()).hash, '#filters');
+  assert.equal(await page.locator('#main').isVisible(), false);
+  for (const width of [320, 360, 390, 430, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.deepEqual(await root.boundingBox(), { x: 0, y: 0, width, height: 844 });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goBack();
+  await root.waitFor({ state: 'detached' });
+  await page.locator('#main').waitFor();
+  await page.goForward();
+  await root.locator('#close').click();
+  await root.waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Personalise my week' }).click();
   const title = root.locator('h1');
   for (let n = 0; n < 14; n++) {
     console.log(n, await title.innerText());

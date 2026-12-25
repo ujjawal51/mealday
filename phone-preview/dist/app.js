@@ -1197,20 +1197,7 @@ document.addEventListener('click',async event=>{
   if(b.dataset.calorie){await calorieTracker?.click(b);return;}
   const {action,id,index}=b.dataset;
   if(action==='uae-filters'){
-    if(busy||document.querySelector('#uae-filters'))return;
-    openUaeFilters({profile:state.profile,icon,
-      async preview(profile){
-        const {pantry}=await allocated(state.pantry);
-        const res=await fetch('/api/filters/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile,pantry,seed:state.seed+1}),signal:AbortSignal.timeout(15000)});
-        const data=await res.json();
-        if(!res.ok||!Number.isFinite(data.total))throw Error(data.error||'Estimate unavailable.');
-        return data;
-      },
-      async save(profile,estimate){
-        await generate(profile,null,estimate);
-        if(state.profile!==profile)throw Object.assign(Error(error||'Please try again.'),{retryEstimate:!!planRetry});
-      }
-    });
+    showFilters();
     return;
   }
   if(action==='md-home'){setView('home');return;}
@@ -2106,7 +2093,37 @@ function resetKitchen(){
   state={profile:JSON.parse(JSON.stringify(defaults)),pantry:{},result:null,checked:[],favorites:[],seed:0};
   error='';persist();setView('welcome',false);
 }
+let filterPage=null;
+function removeFilters(){
+  filterPage?.();
+  filterPage=null;
+}
+function leaveFilters(){
+  if(history.state?.mealdayFilters)history.back();
+  else {
+    history.replaceState(null,'','#'+view);
+    removeFilters();
+  }
+}
+function showFilters(){
+    if(busy||filterPage)return;
+    if(location.hash!=='#filters')history.pushState({mealdayFilters:true},'','#filters');
+    filterPage=openUaeFilters({onClose:leaveFilters,onSaved:removeFilters,profile:state.profile,icon,
+      async preview(profile){
+        const {pantry}=await allocated(state.pantry);
+        const res=await fetch('/api/filters/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile,pantry,seed:state.seed+1}),signal:AbortSignal.timeout(15000)});
+        const data=await res.json();
+        if(!res.ok||!Number.isFinite(data.total))throw Error(data.error||'Estimate unavailable.');
+        return data;
+      },
+      async save(profile,estimate){
+        await generate(profile,null,estimate);
+        if(state.profile!==profile)throw Object.assign(Error(error||'Please try again.'),{retryEstimate:!!planRetry});
+      }
+    });
+}
 window.mealdayBack=()=>{
+  if(filterPage){if(!busy)leaveFilters();return true;}
   if(dialog.open){if(!deletingAccount)dialog.close();return true;}
   if(view==='add-grocery'||view==='shop-share'||view==='shop-week'){setView('shopping',false);return true;}
   if(view==='calories'&&calorieTracker?.back())return true;
@@ -2122,6 +2139,12 @@ if(persistHistory()&&Object.hasOwn(state,'cooked')){delete state.cooked;persist(
 cloudApplying=false;
 initNavigation();
 function openLinkedRecipe(){
+  if(location.hash==='#filters'){showFilters();return;}
+  if(filterPage){
+    removeFilters();
+    const target=location.hash.slice(1);
+    if(target!==view&&(Object.hasOwn(labels,target)||target==='welcome'))setView(target,false);
+  }
   const match=/^#(recipe|ingredients)\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,149})$/.exec(location.hash);
   if(match){
     if(Number.isInteger(history.state?.mealdayOrigin?.day))day=history.state.mealdayOrigin.day;

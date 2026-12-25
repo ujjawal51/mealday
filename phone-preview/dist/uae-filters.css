@@ -15,26 +15,19 @@
     15px 'DM Sans',
     Arial;
   color: #271f1b;
-  background: #f3ebe2;
+  background: var(--bg);
   letter-spacing: -0.3px;
 }
 main {
   height: 100dvh;
-  max-width: 452px;
+  width: 100%;
+  max-width: 560px;
   margin: auto;
   display: flex;
   flex-direction: column;
   background: var(--bg);
   overflow: hidden;
   position: relative;
-}
-@media (min-width: 600px) {
-  main {
-    height: min(94dvh, 900px);
-    margin: 3dvh auto;
-    border-radius: 36px;
-    box-shadow: 0 24px 65px #6c37181c;
-  }
 }
 button,
 select,

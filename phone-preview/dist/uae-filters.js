@@ -32,25 +32,19 @@ const styles = [
   'Fresh',
   'Comfort',
 ];
-export function openUaeFilters({ profile: p, icon, preview, save }) {
-  const host = document.createElement('dialog');
+export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSaved }) {
+  const host = document.createElement('div');
   host.id = 'uae-filters';
   host.setAttribute('aria-label', 'Weekly plan preferences');
   document.body.appendChild(host);
-  const root = host
-    .appendChild(document.createElement('div'))
-    .attachShadow({ mode: 'open' });
+  document.body.classList.add('uae-filter-page');
+  const root = host.attachShadow({ mode: 'open' });
   root.innerHTML =
     '<link rel="stylesheet" href="/uae-filters.css"><main><nav><button id=close aria-label="Close filters">×</button><button id=back aria-label="Back" >' +
     icon('ArrowLeft') +
     '</button><button id=steps aria-label="All filters">Mealday<span style="color:var(--o)">.</span></button><button id=wallet aria-label="Savings">' +
     icon('Wallet') +
     ' AED</button></nav><div id=rail></div><section></section><footer></footer></main>';
-  host.addEventListener('close', () => {
-    cancelAnimationFrame(frame);
-    host.remove();
-  });
-  host.showModal();
   const steps = [
     [
       'Location',
@@ -345,7 +339,7 @@ export function openUaeFilters({ profile: p, icon, preview, save }) {
     el.textContent = 'Estimating groceries…';
     try {
       const data = await preview(draft);
-      if (id !== version || !host.open) return;
+      if (id !== version || !host.isConnected) return;
       cacheKey = key;
       quote = data;
       showQuote(data);
@@ -691,9 +685,10 @@ export function openUaeFilters({ profile: p, icon, preview, save }) {
     version++;
     if (s === 13 || s === 14) estimate();
   }
-  host.addEventListener('cancel', (e) => {
-    if (saving) e.preventDefault();
-  });
+  function escape(e) {
+    if (e.key === 'Escape' && !saving) onClose();
+  }
+  window.addEventListener('keydown', escape);
   root.addEventListener('input', (e) => {
     const t = e.target;
     if (t.id === 'usual') money();
@@ -721,7 +716,7 @@ export function openUaeFilters({ profile: p, icon, preview, save }) {
     if (b.id !== 'close' && $('#usual') && !$('#usual').reportValidity())
       return;
     const d = b.dataset;
-    if (b.id === 'close') host.close();
+    if (b.id === 'close') onClose();
     else if (b.id === 'back') back();
     else if (b.id === 'wallet') wallet();
     else if (b.id === 'steps' || b.classList.contains('over')) jump();
@@ -753,7 +748,7 @@ export function openUaeFilters({ profile: p, icon, preview, save }) {
       b.textContent = 'Building your week…';
       try {
         await save(profile(), d.estimate === 'true');
-        host.close();
+        if (host.isConnected) onSaved();
       } catch (err) {
         const msg = $('#problem');
         msg.textContent = err.message;
@@ -771,4 +766,10 @@ export function openUaeFilters({ profile: p, icon, preview, save }) {
     }
   });
   draw();
+  return () => {
+    window.removeEventListener('keydown', escape);
+    cancelAnimationFrame(frame);
+    host.remove();
+    document.body.classList.remove('uae-filter-page');
+  };
 }

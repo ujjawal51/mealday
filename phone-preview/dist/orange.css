@@ -155,9 +155,9 @@ body .account-shell .account-continue{background:var(--orange);color:white;borde
 @media(max-width:360px){#screen .settings-profile .settings-profile-badge{display:none}}
 
 #screen .recipe-servings:empty{display:none}
-body:has(#uae-filters[open]){overflow:hidden}
-body dialog#uae-filters{position:fixed;inset:0;padding:0;margin:auto;border:none;width:100%;max-width:452px;max-height:100dvh;height:100dvh;border-radius:0;background:#fffcf8;overflow:hidden}
-#uae-filters::backdrop{background:#271f1b90}
+body.uae-filter-page{margin:0!important;padding:0!important;max-width:none!important;overflow:hidden!important;background:#fffcf8!important}
+body.uae-filter-page #main,body.uae-filter-page .nav{display:none!important}
+body.uae-filter-page #uae-filters{width:100%;height:100dvh;background:#fffcf8;overflow:hidden}
 body #screen .uae-difference{display:flex;gap:12px;align-items:center;width:100%;background:#e2f3e9;color:#104d40;border:0;border-radius:17px;text-align:left;padding:14px;margin:12px 0;font-size:14px}
 .uae-difference span{flex:1}.uae-difference small{display:block;font-size:12px;margin-top:4px}.uae-difference svg{width:21px;height:21px}
 body #screen .home-secondary{flex-wrap:wrap;gap:0 10px}
