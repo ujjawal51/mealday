@@ -22,12 +22,12 @@ try {
  await page.waitForFunction(()=>{const hero=document.querySelector('.home-hero-art');return hero?.complete&&hero.naturalWidth>0;});
  await page.evaluate(()=>document.fonts.load('800 30px "DM Sans"','Mealday'));
  assert.match(await headline.evaluate(el=>getComputedStyle(el).fontFamily),/^"DM Sans"/);
- assert.equal(await page.locator('.home-wordmark').innerText(),'Mealday.');
+ assert.equal(await page.locator('.home-wordmark').textContent(),'Mealday.');
  for (const [width,height] of [[320,640],[390,844],[768,900]]){
   await page.setViewportSize({width,height});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert((await signin.boundingBox()).y<height,'Sign in should be visible without scrolling');
-  assert((await page.locator('.home-previews').boundingBox()).y>=height-1);
+  assert.equal(await page.locator('.home-previews').count(),0);
  }
  await page.setViewportSize({width:390,height:844});
  if(process.env.HOME_SCREENSHOT)await page.screenshot({path:process.env.HOME_SCREENSHOT});

@@ -28,6 +28,7 @@ let previousWizardStep=-1;
 let wizardStory=null,storyCardsPaused=false;
 const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const ICONS = {
+  bolt:'<path d="M13.5 2 4 14h7l-.5 8L20 10h-7z"/>',
   camera:'<rect x="2.5" y="6.5" width="19" height="14" rx="3"/><path d="M7 6.5l2-3h6l2 3"/><circle cx="12" cy="13.5" r="3.25"/>',
   week:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-14 5h2m4 0h2"/>',
   recipes:'<path d="M4 4h7c2 0 3 1 3 3v14c0-2-1-3-3-3H4zm16 0h-3c-2 0-3 1-3 3v14c0-2 1-3 3-3h3z"/>',
@@ -1677,7 +1678,20 @@ function wizardChoices(field,choices,multi=true){
 }
 function wizardSection(title,content){return '<fieldset class="quick-section"><legend>'+esc(title)+'</legend>'+content+'</fieldset>';}
 function welcome(){
-  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline"><div class="home-hero"><div class="home-wordmark">Mealday<span>.</span></div><img class="home-hero-art" src="/recipes/arab-shakshuka.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async"></div><h1 id="home-headline">Plan your week</h1><p class="home-first-plan">Plan your meals, use what’s in your kitchen and shop within budget.</p><div class="home-start">'+button('Personalise my week','uae-filters','green home-primary','right')+'<div class="home-secondary">'+button('Sign in / Create account','account-login','home-signin')+button('Quick start','quick-start','home-signin')+button('Guided setup','start-setup','home-signin')+button('Explore meals','md-home','home-signin')+''+button('Calorie tracker','open-calories','home-signin')+'</div></div></section></div>';
+  const shortcuts=[
+    ['Quick start','quick-start','bolt'],
+    ['Guided setup','start-setup','SlidersHorizontal'],
+    ['Explore meals','md-home','CookingPot'],
+    ['Calorie tracker','open-calories','Flame']
+  ].map(([label,action,symbol])=>button('<span>'+icon(symbol)+'</span><strong>'+label+'</strong>',action,'welcome-link')).join('');
+  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline">'+
+    '<div class="home-hero"><img class="home-hero-art" src="/recipes/arab-shakshuka.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async">'+
+    '<div class="welcome-bar"><div class="home-wordmark">'+icon('ChefHat')+'Mealday<span>.</span></div>'+
+    button('Sign in','account-login','welcome-login','UserRound','aria-label="Sign in / Create account"')+'</div></div>'+
+    '<div class="welcome-panel"><h1 id="home-headline">Plan your week</h1>'+
+    '<p>Meals that fit your taste, schedule and grocery budget.</p>'+
+    button('Personalise my week'+icon('right'),'uae-filters','green home-primary')+
+    '<div class="welcome-shortcuts">'+shortcuts+'</div></div></section></div>';
 }
 function beginWizard(edit){
   clearPendingSetup();setupAccountMode='choice';error='';
