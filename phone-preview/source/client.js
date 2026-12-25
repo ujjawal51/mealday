@@ -2112,6 +2112,7 @@ function showFilters(){
     const draft=view==='welcome'&&entryCity&&entryCity!==state.profile.city
       ? {...state.profile,city:entryCity,neighbourhood:''} : state.profile;
     filterPage=openUaeFilters({onClose:leaveFilters,onSaved:removeFilters,profile:draft,icon,showTerms,showPrivacy,
+      ingredients:async()=>{options??=await request('/api/options');return options.pantry;},
       offerAccount:()=>!state.result&&!cloudBackup.info().account,
       signIn:(element,done)=>mountGoogleSignIn(element,{onSuccess:async()=>{await cloudBackup.init();done();}}),
       async preview(profile){

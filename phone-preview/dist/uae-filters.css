@@ -85,7 +85,7 @@ p{margin:0 auto clamp(24px,5svh,44px);max-width:330px;text-align:center;font-siz
 .note,.center{margin:14px auto;color:#63584b;text-align:center}
 footer{padding:12px 13% max(21px,env(safe-area-inset-bottom));background:var(--bg)}
 footer button{height:50px;background:var(--o);color:white;flex:1;border-radius:36px;font-size:17px;font-weight:650}
-.member,.choice,.row,.preset,.pick{color:inherit;border:1px solid #f2eee6;background:white;border-radius:15px;box-shadow:0 3px 10px #865c1205}
+.member,.choice,.row,.preset,.chip,.pick{color:inherit;border:1px solid #f2eee6;background:white;border-radius:15px;box-shadow:0 3px 10px #865c1205}
 .member,.goals .choice,.list .choice{display:flex;align-items:center;justify-content:flex-start;width:100%;padding:8px 13px;gap:10px;min-height:55px;margin-bottom:10px;font-weight:550;text-align:left}
 .member{height:62px}
 .counter{background:#c9eef7;margin-left:auto;display:flex;align-items:center;border-radius:28px}
@@ -104,10 +104,12 @@ footer button{height:50px;background:var(--o);color:white;flex:1;border-radius:3
 .goals [aria-pressed=true] i,.list [aria-pressed=true] i,.tiles [aria-pressed=true],.pills [aria-pressed=true],.chips [aria-pressed=true]{background:var(--g);color:white;border-color:var(--g)}
 .goals [aria-pressed=true],.list [aria-pressed=true]{border-color:var(--g)}
 .chips{margin-bottom:20px}
-.pills .choice,.chips button{min-height:40px;padding:8px 12px;font-size:14px;border-radius:25px;font-weight:550}
+.pills .choice,.chip,.chips button{min-height:40px;padding:8px 12px;font-size:14px;border-radius:25px;font-weight:550}
 .pills i{border:0;width:auto;font-size:18px;line-height:1}
 .pills svg{width:17px;height:17px}
 .portrait,.cake{display:grid;place-items:center;width:clamp(68px,12vh,100px);aspect-ratio:1;margin:0 auto 18px;border-radius:50%;object-fit:cover;background:var(--o);font-size:48px}
+.search{margin:20px 0 0}
+.search input[type=search]{border-radius:32px;text-align:center;max-width:265px;margin:0 auto 14px;font-size:15px;padding:12px}
 .coach{display:flex;align-items:center;justify-content:center}
 .coach img{width:82px;height:86px;object-fit:contain}
 .coach span{background:#c9eef7;border-radius:18px 18px 18px 3px;padding:12px;max-width:210px;font-size:14px}
@@ -297,6 +299,7 @@ footer [data-estimate] {
 }
 [hidden]{display:none!important} h1:focus{outline:none}
 .wordmark{font-weight:1000;font-size:44px;letter-spacing:-3px;transform:rotate(-5deg);text-align:center;color:var(--o);margin:12px 0 22px}
+.search input[type=search]{border:1px solid #eee5d7}
 .row b,.row span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:350px){
   article{padding-inline:11px}
