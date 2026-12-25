@@ -48,6 +48,15 @@ try {
       });
   };
   await page.goto(origin);
+  assert.equal(await page.locator('.home-previews, .preview-carousel').count(), 0);
+  for (const [width, height] of [[320,568],[360,640],[390,844],[430,932]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => document.fonts.ready);
+    await snap('home'+width);
+    const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
+    assert.deepEqual(size, [width, height]);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Personalise my week' }).click();
   assert.equal(new URL(page.url()).hash, '#filters');
   assert.equal(await page.locator('#main').isVisible(), false);

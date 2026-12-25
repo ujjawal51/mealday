@@ -28,7 +28,7 @@ body .nav button.active{color:#ed5117}
 body .nav button:is(.active,:not(.active)) svg{background:none;color:inherit;padding:0;width:22px;height:22px;stroke-width:1.85;fill:none}
 body .nav button span{font-size:inherit;color:inherit}
 body[data-view] main{padding-inline:clamp(16px,5.65vw,22px)}
-body[data-view=home] main,body[data-view=welcome] main{padding:0 0 90px}
+body[data-view=home] main{padding:0 0 90px}
 body[data-view=home] #screen{background:#fff;padding:0}
 .md-hero{height:clamp(335px,94vw,440px);isolation:isolate;position:relative;overflow:hidden;color:white;background:#56250f}
 .md-hero-photo,.md-hero:after,.md-card img,.md-card>button:first-child:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
@@ -71,14 +71,15 @@ body #screen .md-save{position:absolute;right:11px;top:11px;background:white;col
 .md-save[aria-pressed=true] svg{fill:var(--orange);color:var(--orange)}
 .md-sheet>.wide{margin-bottom:10px}
 body[data-view=welcome] .mealday-home,body[data-view=welcome] .home-intro{background:white;align-items:stretch;color:var(--ink);text-align:left}
-body .home-hero{height:clamp(239px,55svh,540px);background:#43200d}
+body[data-view=welcome] main{padding:0}
+body .home-hero{height:clamp(150px,min(47svh,100svh - 342px),410px);background:#43200d}
 body .home-hero-art{height:100%;object-fit:cover;object-position:center;margin:0}
 .home-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 28%,#1f0d04cf)}
 body .home-wordmark{position:absolute;left:22px;bottom:60px;font-size:clamp(48px,15vw,68px);line-height:1;margin:0;color:white}
 .home-wordmark span{color:var(--orange)}
-body #screen .home-intro h1{position:relative;margin:-34px 0 0;padding:30px 22px 0;border-radius:34px 34px 0 0;background:white;text-align:left;font-size:29px}
+body #screen .home-intro h1{position:relative;margin:-34px 0 0;padding:22px 22px 0;border-radius:34px 34px 0 0;background:white;text-align:left;font-size:29px}
 body #screen .home-first-plan{margin:12px 22px 0;text-align:left;font-size:15px;color:#716861;line-height:1.55;max-width:none;padding:0}
-body .home-start{margin:22px auto 0;width:calc(100% - 44px)}
+body .home-start{margin:16px auto 0;padding-bottom:max(8px,env(safe-area-inset-bottom));width:calc(100% - 44px)}
 body .home-secondary{gap:0 16px}
 body #screen .home-start .home-signin{color:var(--rust);font-size:14px;font-weight:650}
 body #screen .home-start .home-signin:first-child{width:100%}
@@ -160,6 +161,12 @@ body.uae-filter-page #main,body.uae-filter-page .nav{display:none!important}
 body.uae-filter-page #uae-filters{width:100%;height:100dvh;background:#fffcf8;overflow:hidden}
 body #screen .uae-difference{display:flex;gap:12px;align-items:center;width:100%;background:#e2f3e9;color:#104d40;border:0;border-radius:17px;text-align:left;padding:14px;margin:12px 0;font-size:14px}
 .uae-difference span{flex:1}.uae-difference small{display:block;font-size:12px;margin-top:4px}.uae-difference svg{width:21px;height:21px}
-body #screen .home-secondary{flex-wrap:wrap;gap:0 10px}
+body #screen .home-secondary{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
 body #screen .home-secondary .home-signin{padding-inline:1px;font-size:13px}
-body #screen .home-secondary .home-signin:first-child{width:100%}
+body #screen .home-secondary .home-signin:first-child{grid-column:1/-1}
+body #screen .home-secondary .home-signin:not(:first-child){background:#fff4ee;border-radius:14px;color:#853514}
+@media(max-height:640px){
+  body #screen .home-intro h1{padding-top:15px;font-size:25px}
+  body #screen .home-first-plan{margin-top:6px;line-height:1.35;font-size:14px}
+  body .home-start{margin-top:12px}
+}

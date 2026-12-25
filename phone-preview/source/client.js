@@ -12,7 +12,6 @@ import {mountGoogleSignIn} from './google-signin.js';
 import {createOnboardingMotion} from './onboarding-motion.js';
 import {savingsComparison} from './savings.js';
 const settingsToolsUrl='/settings-tools.js';
-import {createPreviewSlideshow} from './preview-slideshow.js';
 import {createCloudBackup} from './cloud-backup.js';
 import {createCookingTimer,timerText} from './cooking-timer.js';
 import {COOKING_HISTORY_KEY,emptyHistory,loadHistory,hasCooked,recordCook,undoCookedMark,historyEntries} from './cooking-history.js';
@@ -340,7 +339,6 @@ function render(){
     else screen.innerHTML='<section class="recipe-loading">'+button('Back','recipe-back','ghost','back')+
       (recipeLoadError?'<h1>Couldn’t open this recipe</h1><p role="alert">'+esc(recipeLoadError)+'</p>'+button('Try again','retry-recipe','green'):'<p role="status">Opening recipe…</p>')+'</section>';
   }
-  if(view==='welcome')previewSlideshow.start();else {previewSlideshow.stop();previewHovered=false;}
 }
 function heading(title,description){return '<div class="page-head"><h1>'+title+'</h1><p>'+description+'</p></div>';}
 function mealSlot(meal){
@@ -1278,8 +1276,6 @@ document.addEventListener('click',async event=>{
   else if(action==='quick-more-time'){if(!busy&&quickDraft.minutes<30){quickDraft={...quickDraft,minutes:30};await generate(quickDraft);}}
   else if(action==='start-setup'){beginWizard(false);}
   else if(action==='review-setup'){beginWizard(true);}
-  else if(action==='preview-slide'){selectSlide(Number(id));}
-  else if(action==='preview-toggle'){previewAutoplayPaused=!previewAutoplayPaused;previewSlideshow.setPaused(previewAutoplayPaused);updatePreviewSlides();}
   else if(action==='edit-setup'){setView('plan');}
   else if(action==='back-step'){backWizard();}
   else if(action==='next-step'){await nextWizard();}
@@ -1592,7 +1588,7 @@ const foodTypes=[['Any','🍴','Any'],['Vegetarian','🥕','Vegetarian (with egg
 const allergyOptions=[['None','🚫','None'],['Gluten','🌾','Gluten free'],['Milk','🥛','Dairy free'],['Egg','🥚','Egg free'],['Peanuts','🥜','Peanut free'],['Tree nuts','🌰','Tree nut free'],['Fish','🐟','Fish free'],['Shellfish','🦐','Shellfish free'],['Sesame','🌰','Sesame free'],['Soy','🫘','Soy free'],['Mustard','🌱','Mustard free']];
 const appliances=[['Microwave','microwave'],['Hob','hob'],['Air fryer','fryer'],['Oven','oven']];
 const styles=[['UAE mix','','UAE favourites'],['Emirati'],['Arab','','Arab / Middle Eastern'],['South Asian','','South Asian / Desi'],['Turkish']];
-let wizardDraft=null,step=0,editing=false,previewSlide=2;
+let wizardDraft=null,step=0,editing=false;
 
 const pendingSetupKey='mealday.pending-setup.v1';
 let setupAccountMode='choice',setupAccountEmail='',setupAccountBusy=false;
@@ -1680,53 +1676,9 @@ function wizardChoices(field,choices,multi=true){
   }).join('')+'</div>';
 }
 function wizardSection(title,content){return '<fieldset class="quick-section"><legend>'+esc(title)+'</legend>'+content+'</fieldset>';}
-const productPreviews=[
-  {title:'Your week',description:'See the meals and groceries for your week',
-    body:'<div class="mini-heading">My week</div><div class="mini-highlight">Grocery estimate<span>AED 150 budget</span></div><div class="mini-meal"><img src="/bowls.jpg" alt=""><span><b>Monday</b>Chicken rice bowl</span></div><div class="mini-meal"><img src="/hero.jpg" alt=""><span><b>Tuesday</b>Roasted garden bowl</span></div><div class="mini-meal"><img src="/table.jpg" alt=""><span><b>Wednesday</b>Lemon chickpea salad</span></div>'},
-  {title:'Recipe details',description:'Open a recipe with ingredients and cooking steps',
-    body:'<img class="mini-photo" src="/bowls.jpg" alt=""><div class="mini-heading">Chicken rice bowl</div><div class="mini-stats"><span><b>30 min</b>Cook time</span><span><b>2</b>Serves</span></div><div class="mini-heading">Ingredients</div><div class="mini-ingredient">🍗 Chicken</div><div class="mini-ingredient">🌾 Rice</div><div class="mini-ingredient">🍋 Lemon</div>'},
-  {title:'Recipe library',description:'Explore recipes by cuisine',
-    body:'<div class="mini-heading">Explore by cuisine</div><div class="mini-cuisines"><div><img src="/recipes/arab-mujadara.webp" alt="">Emirati<small>Rice · Grills · Seafood</small></div><div><img src="/recipes/arab-ful.webp" alt="">Middle Eastern<small>Mezze · Beans · Flatbreads</small></div><div><img src="/recipes/mealday-aloo-egg-curry-complete.webp" alt="">South Asian<small>Curry · Rice · Biryani</small></div><div><img src="/recipes/arab-shakshuka.webp" alt="">Mediterranean<small>Fresh · Colourful · Simple</small></div><div><img src="/recipes/draft-hummus-chicken-bowl-complete.webp" alt="">UAE favourites<small>Meals for your week</small></div></div><div class="mini-nav" aria-hidden="true"><span>▤</span><span>♥</span><span>☷</span><span>⚙</span></div>'},
-];
-function previewAutoplayIcon(){return '<svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor" aria-hidden="true">'+(previewAutoplayPaused?'<path d="M6 3l11 7-11 7z"/>':'<path d="M5 3h3v14H5zm7 0h3v14h-3z"/>')+'</svg>';}
 function welcome(){
-  const previews=productPreviews.map((item,index)=>{
-    const position=index===previewSlide?'center':index===(previewSlide+2)%3?'left':'right';
-    return '<button type="button" class="preview-phone '+position+'" data-action="preview-slide" data-id="'+index+'" tabindex="-1" aria-label="'+esc(item.description)+'"><span class="preview-device">'+item.body+'</span></button>';
-  }).join('');
-  const dots=productPreviews.map((item,index)=>'<button type="button" class="preview-dot" data-action="preview-slide" data-id="'+index+'" aria-label="'+esc(item.title)+'" aria-pressed="'+(index===previewSlide)+'"></button>').join('');
-  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline"><div class="home-hero"><div class="home-wordmark">Mealday<span>.</span></div><img class="home-hero-art" src="/recipes/arab-shakshuka.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async"></div><h1 id="home-headline">Plan your week</h1><p class="home-first-plan">Plan your meals, use what’s in your kitchen and shop within budget.</p><div class="home-start">'+button('Personalise my week','uae-filters','green home-primary','right')+'<div class="home-secondary">'+button('Sign in / Create account','account-login','home-signin')+button('Quick start','quick-start','home-signin')+button('Guided setup','start-setup','home-signin')+button('Explore meals','md-home','home-signin')+'</div></div></section><section class="home-previews" aria-label="Explore Mealday"><div class="preview-carousel" aria-label="Mealday feature previews">'+previews+'</div><div class="preview-controls"><div class="preview-dots">'+dots+'</div>'+button(previewAutoplayIcon(),'preview-toggle','preview-autoplay','','aria-label="'+(previewAutoplayPaused?'Play slideshow':'Pause slideshow')+'" aria-pressed="'+previewAutoplayPaused+'"')+'</div><div class="wizard-footer"><div class="welcome-account-links">'+button('Calorie tracker','open-calories')+'</div></div></section></div>';
+  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline"><div class="home-hero"><div class="home-wordmark">Mealday<span>.</span></div><img class="home-hero-art" src="/recipes/arab-shakshuka.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async"></div><h1 id="home-headline">Plan your week</h1><p class="home-first-plan">Plan your meals, use what’s in your kitchen and shop within budget.</p><div class="home-start">'+button('Personalise my week','uae-filters','green home-primary','right')+'<div class="home-secondary">'+button('Sign in / Create account','account-login','home-signin')+button('Quick start','quick-start','home-signin')+button('Guided setup','start-setup','home-signin')+button('Explore meals','md-home','home-signin')+''+button('Calorie tracker','open-calories','home-signin')+'</div></div></section></div>';
 }
-let previewAutoplayPaused=Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),previewHovered=false;
-const previewSlideshow=createPreviewSlideshow({count:productPreviews.length,initial:previewSlide,
-  canAdvance:()=>view==='welcome'&&!document.hidden&&!dialog.open&&!previewHovered&&swipeStart==null&&!document.activeElement?.closest?.('.preview-carousel, .preview-dots'),
-  onChange:index=>{previewSlide=index;updatePreviewSlides();}});
-previewSlideshow.setPaused(previewAutoplayPaused);
-function updatePreviewSlides(){
-  if(view!=='welcome')return;
-  screen.querySelectorAll('.preview-phone').forEach((node,index)=>{
-    node.classList.toggle('center',index===previewSlide);
-    node.classList.toggle('left',index===(previewSlide+productPreviews.length-1)%productPreviews.length);
-    node.classList.toggle('right',index!==(previewSlide+productPreviews.length-1)%productPreviews.length&&index!==previewSlide);
-  });
-  screen.querySelectorAll('.preview-dot').forEach((node,index)=>node.setAttribute('aria-pressed',String(index===previewSlide)));
-  const control=screen.querySelector('[data-action="preview-toggle"]');
-  if(control){control.innerHTML=previewAutoplayIcon();control.setAttribute('aria-label',previewAutoplayPaused?'Play slideshow':'Pause slideshow');control.setAttribute('aria-pressed',String(previewAutoplayPaused));}
-}
-function selectSlide(index){previewSlideshow.select(index);}
-screen.addEventListener('mouseover',event=>{if(event.target.closest('.preview-carousel'))previewHovered=true;});
-screen.addEventListener('mouseout',event=>{if(event.target.closest('.preview-carousel')&&!event.relatedTarget?.closest?.('.preview-carousel'))previewHovered=false;});
-
-let swipeStart;
-screen.addEventListener('touchstart',event=>{
-  swipeStart=event.target.closest('.preview-carousel')?event.changedTouches[0].clientX:null;
-},{passive:true});
-screen.addEventListener('touchend',event=>{
-  if(swipeStart===null||swipeStart===undefined)return;
-  const delta=event.changedTouches[0].clientX-swipeStart;
-  swipeStart=null;
-  if(Math.abs(delta)>36)selectSlide((previewSlide+(delta<0?1:2))%3);
-},{passive:true});
 function beginWizard(edit){
   clearPendingSetup();setupAccountMode='choice';error='';
   editing=edit;step=0;wizardStory=null;previousWizardStep=-1;error='';wizardDraft=JSON.parse(JSON.stringify(state.profile));
