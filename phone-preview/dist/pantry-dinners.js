@@ -93,7 +93,7 @@ export function openPantryDinners({dialog,openDialog,esc,context,state,save}){
 export function openKitchenDinners({dialog,openDialog,esc,state,marked,disliked,save}) {
   openPantryDinners({dialog,openDialog,esc,state,save,context:()=>{
     const {profile:p,pantry}=state();
-    return {pantry,marked:marked(),profile:{people:p.people,diet:p.diet,allergies:p.allergies||[],minutes:p.minutes,
+    return {pantry,marked:marked(),profile:{foodRules:p.foodRules||[],people:p.people,diet:p.diet,allergies:p.allergies||[],minutes:p.minutes,
       appliances:p.appliances||[],cuisines:p.cuisines?.length?p.cuisines:[p.cuisine||'UAE mix'],dislikedIngredients:disliked()}};
   }});
 }

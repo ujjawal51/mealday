@@ -1,3 +1,4 @@
+import {allowedIngredient,foodRules} from '../dist/uae-rules.js';
 import {createIngredientIndex} from './ingredient-index.mjs';
 import {measure} from '../dist/shop-week-model.js';
 
@@ -69,7 +70,7 @@ function eligible(r,profile,stock,index,disliked){
   if(!profile.cuisines.includes('UAE mix')&&!profile.cuisines.includes(r.cuisine))return false;
   const kinds=new Set();
   for(const [id] of r.items){
-    const i=stock[id]; if(disliked.has(index.byId[id].key))return false;
+    const i=stock[id]; if(!allowedIngredient(i,profile.foodRules)||disliked.has(index.byId[id].key))return false;
     const allergens=new Set([i.allergen,...(i.allergens||[])]);
     if(i.kind==='egg')allergens.add('Egg');
     if(i.kind==='dairy')allergens.add('Milk');
@@ -89,7 +90,7 @@ export function findPantryDinners(snapshot,input){
   const {query='',pantry={},marked=[],profile:p}=input||{};
   if(typeof query!=='string'||query.length>600||!pantry||typeof pantry!=='object'||Array.isArray(pantry)||Object.keys(pantry).length>100||!Array.isArray(marked)||marked.length>100)invalid('Enter up to 600 characters and 100 pantry items.');
   if(!p||!Number.isInteger(p.people)||p.people<1||p.people>12||!Number.isFinite(p.minutes)||p.minutes<=0||
-    ![p.appliances,p.allergies,p.cuisines,p.dislikedIngredients].every(a=>Array.isArray(a)&&a.length<=100&&a.every(x=>typeof x==='string'))||typeof p.diet!=='string')invalid('Check your dinner preferences.');
+    (p.foodRules!==undefined&&(!Array.isArray(p.foodRules)||p.foodRules.some(r=>!foodRules.includes(r))))||![p.appliances,p.allergies,p.cuisines,p.dislikedIngredients].every(a=>Array.isArray(a)&&a.length<=100&&a.every(x=>typeof x==='string'))||typeof p.diet!=='string')invalid('Check your dinner preferences.');
   const stock=snapshot.ingredients,index=createIngredientIndex(stock),names=lexicon(stock,index),home=new Map(),unknown=[];
   for(const key of marked)if(typeof key==='string'&&Object.hasOwn(index.byId,key))home.set(index.byId[key].key,null);
   for(const [key,qty] of Object.entries(pantry))if(Object.hasOwn(index.byId,key)&&Number.isFinite(qty)&&qty>0){

@@ -1,3 +1,4 @@
+import {openUaeFilters} from './uae-filters.js';
 import {orangeIcons} from './orange-icons.js';
 import {recipeNeedsCorrection,currentRecipeRevision} from './recipe-corrections.js';
 import {recipeOnHold,planHasHeldRecipe} from './recipe-hold.js';
@@ -183,7 +184,7 @@ function home(){
  catalogueNotice()+'<div class="md-title"><h2>Recipe picks</h2>'+button('See all','md-meal','text')+'</div>'+
  (picks.length?'<div class="md-rail">'+picks.map(homeCard).join('')+'</div>':!featured.length?'<p role="status" id="md-loading">Finding recipes…</p>':'<p>Try another preference to see more recipes.</p>')+
  '<div class="md-title"><h2>Your kitchen</h2>'+button('Saved recipes','md-saved','text')+'</div>'+
- button('Cook from your pantry','go-pantry','ghost wide','Refrigerator')+button(state.result?'View weekly plan':'Plan your week',state.result?'go-week':'quick-start','green wide','CalendarDays')+'</div>';
+ button('Cook from your pantry','go-pantry','ghost wide','Refrigerator')+button(state.result?'View weekly plan':'Plan your week',state.result?'go-week':'uae-filters','green wide','CalendarDays')+'</div>';
 }
 async function loadHome(){
  const token=++homeRequest;
@@ -342,6 +343,20 @@ function render(){
   if(view==='welcome')previewSlideshow.start();else {previewSlideshow.stop();previewHovered=false;}
 }
 function heading(title,description){return '<div class="page-head"><h1>'+title+'</h1><p>'+description+'</p></div>';}
+function mealSlot(meal){
+ const flags=state.profile.ramadanMeals||[];
+ return meal==='breakfast'&&flags.includes('suhoor')?'Suhoor':meal==='dinner'&&flags.includes('iftar')?'Iftar':cap(meal);
+}
+function weeklyComparison(p,result){
+ if(!p.filtersVersion||p.usualWeeklySpend==null||p.usualWeeklySpend==='')return '';
+ const usual=Number(p.usualWeeklySpend);
+ const retail=result?.pricingMode==='qualityfood';
+ if(retail&&state.extraGroceries?.length)return '';
+ const cost=retail?result.qualityFoodSubtotal:result?.total;
+ if(!Number.isFinite(cost)||!Number.isFinite(usual)||usual<0||cost<0)return '';
+ const diff=Math.round(usual*100)-Math.round(cost*100);
+ return '<button class="uae-difference" data-action="uae-filters">'+icon('Wallet')+'<span><strong>'+(diff===0?'Same as usual':(diff>0?'Est. weekly savings':'Est. extra this week')+' · AED '+priceMoney(Math.abs(diff)/100))+'</strong><small>Usual AED '+priceMoney(usual)+' · '+(retail?'Product subtotal':'Estimate')+' AED '+priceMoney(cost)+'</small></span>'+icon('right')+'</button>';
+}
 function week(){
   const result=state.result,p=state.profile;
   const perDay=new Map(), seenDays=new Set();
@@ -352,7 +367,7 @@ function week(){
     const tag=hasCooked(cookingHistory,m.id)?'Cooked':selected?.[2]||m.cuisine;
     const cost=Number.isFinite(m.ingredientCost)?'<span title="Estimated cost of ingredients used">AED '+money(m.ingredientCost*p.people)+'</span>':'';
     const dayLabel=first?button(DAYS[m.day],'open-day','meal-day','','data-id="'+m.day+'" aria-label="View '+DAYS[m.day]+' meal plan"'):'';
-    return '<article class="meal-row'+(first?'':' meal-row-continuation')+'">'+dayLabel+'<button class="meal-open" type="button" data-action="recipe" data-id="'+esc(m.id)+'"><img loading="lazy" src="'+photo(m)+'" alt=""><div class="meal-body"><h3 class="meal-name">'+esc(recipeLabel(m.id,m.componentNames?.[0]||m.name))+'</h3>'+(perDay.get(m.day)>1?'<p class="planned-meal-type">'+esc(cap(m.meal))+'</p>':'')+mealComponents(m)+(tag?'<span class="meal-tag">'+esc(tag)+'</span>':'')+'<div class="meta"><span>'+icon('time')+m.minutes+' min</span><span>'+icon('people')+p.people+'</span>'+cost+'</div>'+(m.recommendationReason?'<p class="meal-recommendation">'+esc(m.recommendationReason)+'</p>':'')+'</div></button>'+button('','swaps','ghost plan-meal-swap','swap','data-index="'+index+'" aria-label="Swap '+esc(DAYS[m.day]+' '+m.meal)+'" title="Swap meal" '+(busy?'disabled':''))+'</article>';
+    return '<article class="meal-row'+(first?'':' meal-row-continuation')+'">'+dayLabel+'<button class="meal-open" type="button" data-action="recipe" data-id="'+esc(m.id)+'"><img loading="lazy" src="'+photo(m)+'" alt=""><div class="meal-body"><h3 class="meal-name">'+esc(recipeLabel(m.id,m.componentNames?.[0]||m.name))+'</h3>'+((perDay.get(m.day)>1||p.ramadanMeals?.length)?'<p class="planned-meal-type">'+esc(mealSlot(m.meal))+'</p>':'')+mealComponents(m)+(tag?'<span class="meal-tag">'+esc(tag)+'</span>':'')+'<div class="meta"><span>'+icon('time')+m.minutes+' min</span><span>'+icon('people')+p.people+'</span>'+cost+'</div>'+(m.recommendationReason?'<p class="meal-recommendation">'+esc(m.recommendationReason)+'</p>':'')+'</div></button>'+button('','swaps','ghost plan-meal-swap','swap','data-index="'+index+'" aria-label="Swap '+esc(DAYS[m.day]+' '+m.meal)+'" title="Swap meal" '+(busy?'disabled':''))+'</article>';
   }).join('');
   const items=result?.items.filter(item=>item.packs>0)||[];
   const extras=state.extraGroceries||[],total=items.length+extras.length;
@@ -366,7 +381,7 @@ function week(){
     '<div class="overview-card week-shopping"><button class="grocery-link" type="button" data-action="go-shopping"><strong>Grocery list</strong><small>'+bought+'/'+total+' items bought</small></button>'+
     (bought<total?button('Shop ingredients','shop-week','week-shop','shopping','aria-label="Shop ingredients at '+esc(selectedReviewStore())+'"'):'')+'</div></section>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>'+planRecovery():'')+
-    '<div class="md-days">'+[...perDay.keys()].map(d=>button(DAYS[d].slice(0,3),'open-day','ghost','','data-id="'+d+'"')).join('')+'</div>'+
+    weeklyComparison(p,result)+'<div class="md-days">'+[...perDay.keys()].map(d=>button(DAYS[d].slice(0,3),'open-day','ghost','','data-id="'+d+'"')).join('')+'</div>'+
     '<section class="meal-list" aria-label="Planned meals">'+(rows||'<div class="empty">Generate your first plan.</div>')+'</section>'+
     '<div class="week-bottom">'+button(busy?'Planning…':'Rebuild plan','generate','green wide','refresh',busy?'disabled':'')+button('','go-plan','ghost icon-only','settings','aria-label="Plan preferences"')+'</div>'+
     '<div class="week-extras">'+pantryUsedSummary(result)+(rows?button('Share plan','share-plan','week-share-link','share'):'')+'</div>';
@@ -375,7 +390,7 @@ function dayPlan(){
  const meals=(state.result?.meals||[]).map((meal,index)=>({meal,index})).filter(({meal})=>meal.day===day);
  return '<div class="day-plan">'+button('My week','go-week','ghost day-back','back')+
   '<header class="day-heading"><h1 tabindex="-1">'+esc(DAYS[day])+' · Meal plan</h1>'+button('Share plan','share-plan','week-share','share',!meals.length?'disabled':'')+'</header>'+
-  (meals.length?meals.map(({meal,index})=>'<article class="day-meal surface-card"><button class="meal-open" type="button" data-action="recipe" data-id="'+esc(meal.id)+'"><img src="'+photo(meal)+'" alt=""><span><small>'+esc(cap(meal.meal))+'</small><strong>'+esc(recipeLabel(meal.id,meal.name))+'</strong><span class="meta">'+icon('time')+esc(meal.minutes)+' min · '+state.profile.people+' servings</span></span></button>'+mealComponents(meal)+'<div class="day-actions">'+button('View recipe','recipe','ghost small','','data-id="'+esc(meal.id)+'"')+button('Swap '+cap(meal.meal),'swaps','ghost small','swap','data-index="'+index+'" aria-label="Swap '+esc(DAYS[day]+' '+meal.meal)+'"')+'</div></article>').join(''):'<p class="empty">No meals are planned for this day.</p>')+
+  (meals.length?meals.map(({meal,index})=>'<article class="day-meal surface-card"><button class="meal-open" type="button" data-action="recipe" data-id="'+esc(meal.id)+'"><img src="'+photo(meal)+'" alt=""><span><small>'+esc(mealSlot(meal.meal))+'</small><strong>'+esc(recipeLabel(meal.id,meal.name))+'</strong><span class="meta">'+icon('time')+esc(meal.minutes)+' min · '+state.profile.people+' servings</span></span></button>'+mealComponents(meal)+'<div class="day-actions">'+button('View recipe','recipe','ghost small','','data-id="'+esc(meal.id)+'"')+button('Swap '+mealSlot(meal.meal),'swaps','ghost small','swap','data-index="'+index+'" aria-label="Swap '+esc(DAYS[day]+' '+meal.meal)+'"')+'</div></article>').join(''):'<p class="empty">No meals are planned for this day.</p>')+
   button('Grocery list','go-shopping','green wide','shopping')+'</div>';
 }
 function isPlanLocked(){
@@ -562,7 +577,7 @@ function syncCuisineTiles(){
 function recipeRestriction(){
  if(!library.respectPreferences)return {};
  const planDiet=state.profile.diet||'Any',avoid=(state.profile.allergies||[]).join(',');
- return {planDiet,avoid};
+ return {planDiet,avoid,foodRules:(state.profile.foodRules||[]).join(',')};
 }
 function restrictionsHint(){
  const active=(state.profile.diet&&state.profile.diet!=='Any')||state.profile.allergies?.length;
@@ -1028,7 +1043,7 @@ let swapRequest=0;
 async function swaps(index){
   const source=state.result, slot=source?.plan?.[index];
   if(busy||!Number.isInteger(index)||!slot)return;
-  const title='Choose your meal', description=DAYS[slot.day]+' · '+cap(slot.meal);
+  const title='Choose your meal', description=DAYS[slot.day]+' · '+mealSlot(slot.meal);
   swapIndex=index;
   const attempt=++swapRequest;
   const show=body=>{
@@ -1083,7 +1098,7 @@ function placeRecipe(){
  }
  openDialog('Add to my plan',recipeLabel(detail.id,detail.name),
   '<p>Choose a meal to replace. Your cooking preferences, allergies and budget still apply.</p><div class="placement-days">'+
-  slots.map(({slot,i})=>'<div><span><strong>'+esc(DAYS[slot.day]+' · '+cap(slot.meal))+'</strong><small>'+esc(recipeLabel(state.result.meals[i]?.id,state.result.meals[i]?.name||'Planned meal'))+'</small></span>'+button('Preview','preview-placement','ghost small','','data-index="'+i+'" aria-label="'+esc('Preview '+DAYS[slot.day]+' '+slot.meal)+'"')+'</div>').join('')+
+  slots.map(({slot,i})=>'<div><span><strong>'+esc(DAYS[slot.day]+' · '+mealSlot(slot.meal))+'</strong><small>'+esc(recipeLabel(state.result.meals[i]?.id,state.result.meals[i]?.name||'Planned meal'))+'</small></span>'+button('Preview','preview-placement','ghost small','','data-index="'+i+'" aria-label="'+esc('Preview '+DAYS[slot.day]+' '+slot.meal)+'"')+'</div>').join('')+
   '</div><p id="placement-error" class="notice" role="alert" hidden></p>');
 }
 async function previewPlacement(index,control){
@@ -1098,7 +1113,7 @@ async function previewPlacement(index,control){
   confirmRecipeVersions(previous,result);
   placementPreview={previous,profile,pantry,recipe,result};
   const impact=result.swapImpact;
-  openDialog('Review plan change',DAYS[slot.day]+' · '+cap(slot.meal),
+  openDialog('Review plan change',DAYS[slot.day]+' · '+mealSlot(slot.meal),
    '<p>Replace <strong>'+esc(previous.meals[index]?.name||'your current meal')+'</strong> with <strong>'+esc(recipeLabel(recipe.id,recipe.name))+'</strong>.</p>'+
    '<div class="surface-card carryover-card">'+swapEstimate(impact)+swapChangeRows(impact)+boughtSwapNote(previous,result)+'</div>'+
    button('Confirm this meal','confirm-placement','green wide','check')+button('Choose a different day','place-recipe','ghost wide'));
@@ -1181,6 +1196,23 @@ document.addEventListener('click',async event=>{
   if(b.dataset.view){setView(b.dataset.view);if(b.dataset.view==='calories'){if(calorieTracker)void calorieTracker.enter();return;}$('#main').focus({preventScroll:true});return;}
   if(b.dataset.calorie){await calorieTracker?.click(b);return;}
   const {action,id,index}=b.dataset;
+  if(action==='uae-filters'){
+    if(busy||document.querySelector('#uae-filters'))return;
+    openUaeFilters({profile:state.profile,icon,
+      async preview(profile){
+        const {pantry}=await allocated(state.pantry);
+        const res=await fetch('/api/filters/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile,pantry,seed:state.seed+1}),signal:AbortSignal.timeout(15000)});
+        const data=await res.json();
+        if(!res.ok||!Number.isFinite(data.total))throw Error(data.error||'Estimate unavailable.');
+        return data;
+      },
+      async save(profile,estimate){
+        await generate(profile,null,estimate);
+        if(state.profile!==profile)throw Object.assign(Error(error||'Please try again.'),{retryEstimate:!!planRetry});
+      }
+    });
+    return;
+  }
   if(action==='md-home'){setView('home');return;}
   if(action==='md-slide'){
     slide=Number(id);screen.querySelector('.md-hero').outerHTML=homeHero();return;
@@ -1478,6 +1510,9 @@ document.addEventListener('submit',async event=>{
       if(profile.priorities.length>3){notify('Choose up to 3 meal styles.');return;}
       if(profile.cuisines.includes('UAE mix')&&profile.cuisines.length>1)profile.cuisines=profile.cuisines.filter(x=>x!=='UAE mix');
       profile.cuisine=profile.cuisines[0];
+      if(profile.city!==state.profile.city)profile.neighbourhood='';
+      if(profile.ramadanMeals)profile.ramadanMeals=profile.ramadanMeals.filter(x=>profile.mealTypes.includes(x==='iftar'?'dinner':'breakfast'));
+      if(profile.planGoals&&profile.priorities.join()!==state.profile.priorities?.join())profile.planGoals=[...profile.priorities.map(x=>x.toLowerCase()),...profile.planGoals.filter(x=>['economy','packed','pantry'].includes(x))].slice(0,3);
       await generate(profile,null,event.submitter?.dataset.estimate==='true');
     }
   } finally {if(submit)submit.disabled=false;}
@@ -1673,7 +1708,7 @@ function welcome(){
     return '<button type="button" class="preview-phone '+position+'" data-action="preview-slide" data-id="'+index+'" tabindex="-1" aria-label="'+esc(item.description)+'"><span class="preview-device">'+item.body+'</span></button>';
   }).join('');
   const dots=productPreviews.map((item,index)=>'<button type="button" class="preview-dot" data-action="preview-slide" data-id="'+index+'" aria-label="'+esc(item.title)+'" aria-pressed="'+(index===previewSlide)+'"></button>').join('');
-  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline"><div class="home-hero"><div class="home-wordmark">Mealday<span>.</span></div><img class="home-hero-art" src="/recipes/arab-shakshuka.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async"></div><h1 id="home-headline">Plan your week</h1><p class="home-first-plan">Plan your meals, use what’s in your kitchen and shop within budget.</p><div class="home-start">'+button('Quick start','quick-start','green home-primary','right')+'<div class="home-secondary">'+button('Sign in / Create account','account-login','home-signin')+button('Guided setup','start-setup','home-signin')+button('Explore meals','md-home','home-signin')+'</div></div></section><section class="home-previews" aria-label="Explore Mealday"><div class="preview-carousel" aria-label="Mealday feature previews">'+previews+'</div><div class="preview-controls"><div class="preview-dots">'+dots+'</div>'+button(previewAutoplayIcon(),'preview-toggle','preview-autoplay','','aria-label="'+(previewAutoplayPaused?'Play slideshow':'Pause slideshow')+'" aria-pressed="'+previewAutoplayPaused+'"')+'</div><div class="wizard-footer"><div class="welcome-account-links">'+button('Calorie tracker','open-calories')+'</div></div></section></div>';
+  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline"><div class="home-hero"><div class="home-wordmark">Mealday<span>.</span></div><img class="home-hero-art" src="/recipes/arab-shakshuka.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async"></div><h1 id="home-headline">Plan your week</h1><p class="home-first-plan">Plan your meals, use what’s in your kitchen and shop within budget.</p><div class="home-start">'+button('Personalise my week','uae-filters','green home-primary','right')+'<div class="home-secondary">'+button('Sign in / Create account','account-login','home-signin')+button('Quick start','quick-start','home-signin')+button('Guided setup','start-setup','home-signin')+button('Explore meals','md-home','home-signin')+'</div></div></section><section class="home-previews" aria-label="Explore Mealday"><div class="preview-carousel" aria-label="Mealday feature previews">'+previews+'</div><div class="preview-controls"><div class="preview-dots">'+dots+'</div>'+button(previewAutoplayIcon(),'preview-toggle','preview-autoplay','','aria-label="'+(previewAutoplayPaused?'Play slideshow':'Pause slideshow')+'" aria-pressed="'+previewAutoplayPaused+'"')+'</div><div class="wizard-footer"><div class="welcome-account-links">'+button('Calorie tracker','open-calories')+'</div></div></section></div>';
 }
 let previewAutoplayPaused=Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),previewHovered=false;
 const previewSlideshow=createPreviewSlideshow({count:productPreviews.length,initial:previewSlide,
@@ -1942,7 +1977,7 @@ function planSettings(){
   const group=(title,name,values,selected)=>'<fieldset class="surface-card plan-section pref-choices"><legend>'+esc(title)+'</legend>'+chips(name,values,selected||[])+'</fieldset>';
   return '<header class="utility-heading preferences-heading"><div><h1>Preferences</h1></div>'+button('Scan a meal','open-calories','ghost preference-camera','camera')+'</header>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>'+planRecovery():'')+
-    '<form id="plan-form" class="plan-form">'+group('Cooking days','days',DAYS.map((x,i)=>[i,x.slice(0,3)]),p.days)+
+    button('14 filters & savings','uae-filters','green wide','SlidersHorizontal')+'<form id="plan-form" class="plan-form">'+group('Cooking days','days',DAYS.map((x,i)=>[i,x.slice(0,3)]),p.days)+
     '<div class="surface-card plan-section"><label class="field">Household servings<input class="control" name="people" type="number" min="1" max="12" required value="'+esc(p.people)+'"></label><label class="field">Weekly budget (AED)<input class="control" name="budget" type="number" min="20" max="5000" step=".01" required value="'+esc(p.budget)+'"></label><label class="field">Maximum cooking time'+dropdown('minutes',[15,20,30,45,60,90,120,240,1440],p.minutes)+'</label></div>'+
     group('Meals to plan','mealTypes',[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner']],p.mealTypes)+
     preferenceCards('Dietary needs','','diet',foodTypes,p.diet,true)+
@@ -1952,7 +1987,7 @@ function planSettings(){
     '<div class="setting-list">'+settingRow('Kitchen pantry','go-pantry','Manage ingredients you already have')+'</div><button class="button green wide" '+(busy?'disabled':'')+'>'+icon('refresh')+(busy?'Building your plan…':'Apply & rebuild plan')+'</button></form>';
 }
 function settingRow(label,action,note=''){
-  const symbols={'md-saved':'Heart','go-plan':'SlidersHorizontal','contact':'MessageCircle','share-app':'Share2','terms':'Lock','rate-app':'Star','request-feature':'MessageCircle','delete-account':'Trash2','open-calories':'ScanLine','edit-name':'people','edit-setup':'leaf','open-recipes':'recipes','go-history':'week','go-pantry':'pantry','go-home':'hob','review-setup':'check','language':'globe','weekly-reminder':'bell','cloud-account':'cloud','export-backup':'download','share-plan':'share','privacy':'shield','clear-saved':'heart','settings-reset':'refresh'};
+  const symbols={'uae-filters':'SlidersHorizontal','md-saved':'Heart','go-plan':'SlidersHorizontal','contact':'MessageCircle','share-app':'Share2','terms':'Lock','rate-app':'Star','request-feature':'MessageCircle','delete-account':'Trash2','open-calories':'ScanLine','edit-name':'people','edit-setup':'leaf','open-recipes':'recipes','go-history':'week','go-pantry':'pantry','go-home':'hob','review-setup':'check','language':'globe','weekly-reminder':'bell','cloud-account':'cloud','export-backup':'download','share-plan':'share','privacy':'shield','clear-saved':'heart','settings-reset':'refresh'};
   const disabled=(action==='share-plan'&&!state.result)||(action==='delete-account'&&deletingAccount);
   return '<button type="button" class="setting-row '+(['clear-saved','settings-reset'].includes(action)?'setting-destructive':'')+'" data-action="'+action+'" '+(disabled?'disabled':'')+'><span class="setting-symbol" aria-hidden="true">'+icon(symbols[action]||'gear')+'</span><span class="setting-label"><strong>'+esc(label)+'</strong>'+(note?'<small>'+esc(note)+'</small>':'')+'</span><span class="setting-chevron" aria-hidden="true">›</span></button>';
 }
@@ -1969,7 +2004,7 @@ function settings(){
  const reminder=state.reminder,account=cloudBackup.info().account;
  return '<div class="phone-settings simple-settings"><header class="settings-heading"><h1>My profile</h1></header>'+
  '<div class="settings-profile"><span class="md-avatar">'+esc((state.profile.name||'M').trim().slice(0,1).toUpperCase())+'</span><div><h2>'+esc(state.profile.name?'Hi, '+state.profile.name:'Your kitchen')+'</h2><p>Shopping at '+esc(state.profile.shop||'your preferred supermarket')+'</p></div>'+button('','edit-name','ghost icon-only','edit','aria-label="Edit your name"')+'<span class="settings-profile-badge">'+(account?'Signed in':'Guest')+'</span></div>'+
- section('Your activity',settingRow('Saved recipes','md-saved')+settingRow('Cooking history','go-history'))+
+ section('Your activity',settingRow('14 filters & savings','uae-filters')+settingRow('Saved recipes','md-saved')+settingRow('Cooking history','go-history'))+
  section('Preferences',settingRow('Plan preferences','go-plan')+settingRow('Recipe library','open-recipes')+settingRow('Scan a meal','open-calories')+settingRow('Rate Mealday','rate-app')+settingRow('Request a feature','request-feature')+settingRow('Language','language','English')+settingRow('Reset saved meals','clear-saved')+settingRow('Reset suggested meal history','reset-suggestions'))+
  section('Notifications','<button class="setting-row reminder-row" type="button" data-action="weekly-reminder"><span class="setting-label"><strong>Weekly plan reminder</strong><small>'+(reminder?DAYS[reminder.day]+' at '+reminder.time:'Sunday at 10:00')+' — download a calendar reminder</small></span><span class="reminder-toggle" aria-hidden="true"><span></span></span></button>')+
  section('Support',settingRow('Share Mealday','share-app')+settingRow('Contact us','contact','Send a private message'))+

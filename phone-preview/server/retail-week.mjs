@@ -64,13 +64,19 @@ export async function planRetailWeek({profile,have,slots,pools,candidates},input
   const extraLines=extras.map(({name,requiredLabel,need,unit})=>requiredLabel==null?{name,need,unit}:{name,requiredLabel});
   const limit=Math.round(profile.budget*100), products=new Map(), failed=new Set();
   const ingredients=new Map(),signals=preferenceSignals(input.signals);
+  const goals=profile.planGoals||[];
+  const timeLimit=profile.routine==='shifts'?20:['office','hybrid'].includes(profile.routine)?30:0;
   const ranked=new Map(candidates.map(recipe=>{
     for (const line of recipe.lines) ingredients.set(line.key,line);
     const needed=recipe.lines.filter(line=>line.required>(have[line.key]||0));
-    return [recipe.id,{...recipe,preference:preferenceScore(recipe.id,signals)+tieBreak(recipe.id,input.seed),
+    return [recipe.id,{...recipe,preference:preferenceScore(recipe.id,signals)+tieBreak(recipe.id,input.seed)
+      +(recipe.minutes<=timeLimit?3:0)+(goals.includes('pantry')?recipe.lines.length-needed.length:0),
       unknown:needed.filter(line=>!hasReviewedMatch(term(line.name))).length,needed:needed.length}];
   }));
-  const byMeal=Object.fromEntries(Object.entries(pools).map(([meal,ids])=>[meal,ids.map(id=>ranked.get(id))
+  const byMeal=Object.fromEntries(Object.entries(pools).map(([meal,ids])=>[meal,ids.map(id=>{
+      const r=ranked.get(id);
+      return meal==='lunch'&&goals.includes('packed')&&r.minutes<=20?{...r,preference:r.preference+6}:r;
+    })
     .sort((a,b)=>a.unknown-b.unknown || b.preference-a.preference || a.needed-b.needed)]));
   const longest=Math.max(...Object.values(byMeal).map(recipes=>recipes.length));
   const linesFor=quantities=>groceryLines(quantities,ingredients,have,extraLines);

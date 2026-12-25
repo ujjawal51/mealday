@@ -1,0 +1,110 @@
+import { fixturePacks } from './retail-browser-fixture.mjs';
+// Fresh guest on the production entrypoint, with the published catalogue and no external writes.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { chromium } from 'playwright';
+import { createApp } from './app.mjs';
+import { catalogueDocuments } from './recipe-catalogue.mjs';
+const rows = catalogueDocuments();
+const server = createServer();
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const origin = 'http://127.0.0.1:' + server.address().port;
+server.on(
+  'request',
+  createApp({
+    qualityFood: fixturePacks,
+    origin,
+    store: {
+      publishedRecipes: async () => rows,
+      storePriceRecords: async () => [],
+    },
+  }),
+);
+const browser = await chromium.launch({
+  ...(process.env.CHROMIUM_PATH
+    ? { executablePath: process.env.CHROMIUM_PATH }
+    : {}),
+});
+try {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+  });
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  page.on('pageerror', (e) => {
+    errors.push(e.message);
+    console.log(e.message);
+  });
+  const root = page.locator('#uae-filters');
+  const next = () => root.locator('footer button').first().click();
+  const pick = (i) => root.locator('[data-i="' + i + '"]').click();
+  const snap = async (n) => {
+    if (process.env.MEALDAY_SCREEN_DIR)
+      await page.screenshot({
+        path: process.env.MEALDAY_SCREEN_DIR + '/real' + n + '.png',
+      });
+  };
+  await page.goto(origin);
+  await page.getByRole('button', { name: 'Personalise my week' }).click();
+  const title = root.locator('h1');
+  for (let n = 0; n < 14; n++) {
+    console.log(n, await title.innerText());
+    if (n === 0) await root.locator('[data-area]').first().click();
+    if (n === 1) await pick(2);
+    if (n === 3) await pick(0);
+    if (n === 5) await pick(4);
+    if (n === 9) await pick(2);
+    if (n === 10) await pick(0);
+    if (n === 13) {
+      await root.locator('#usual').fill('320');
+      await root
+        .locator('#delta')
+        .waitFor({ timeout: 30000 })
+        .catch(async (e) => {
+          console.log(await root.locator('#estimate').innerText());
+          throw e;
+        });
+      assert.match(await root.locator('#what').innerText(), /SAVINGS/i);
+      await root.locator('#usual').fill('1');
+      assert.match(await root.locator('#what').innerText(), /EXTRA/i);
+      await root.locator('#usual').fill('320');
+    }
+    await snap(n);
+    assert(
+      await root
+        .locator('section')
+        .evaluate((e) => e.scrollWidth <= e.clientWidth),
+    );
+    await next();
+  }
+  await root.locator('#delta').waitFor();
+  await next();
+  await page
+    .waitForSelector('.uae-difference', { timeout: 35000 })
+    .catch(async (e) => {
+      console.log((await root.innerText()).slice(0, 220));
+      throw e;
+    });
+  await snap('week');
+  const state = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('mealday.android.v1')),
+  );
+  assert.deepEqual(state.profile.foodRules, ['pork']);
+  assert.deepEqual(state.profile.ramadanMeals, ['iftar']);
+  assert.equal(state.profile.shop, 'Carrefour');
+  assert.equal(state.profile.neighbourhood, 'Dubai Marina');
+  assert.equal(state.profile.routine, 'office');
+  assert.equal(state.profile.usualWeeklySpend, 320);
+  assert.equal(state.result.meals.length, 5);
+  await page.reload();
+  await page.locator('.uae-difference').click();
+  assert.equal(await root.locator('#area').inputValue(), 'Dubai Marina');
+  assert.deepEqual(errors, []);
+  console.log('UAE plan, estimate, savings and reload passed');
+} finally {
+  await browser.close();
+  server.close();
+}

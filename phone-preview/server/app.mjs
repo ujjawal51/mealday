@@ -2,7 +2,7 @@ import {createIngredientIndex} from './ingredient-index.mjs';
 import {findPantryDinners} from './pantry-dinners.mjs';
 import {planRetailWeek} from './retail-week.mjs';
 // Isolate the planning snapshot from the bundled catalogue used for imports.
-import {installLiveCatalogue,retailWeekInputs} from '../dist/api.js?retail-planner';
+import {installLiveCatalogue,previewFilters,retailWeekInputs} from '../dist/api.js?retail-planner';
 import {quoteWeek} from './shop-week-quote.mjs';
 import {createQualityFood} from './qualityfood.mjs';
 import {priceRequest,quoteStorePrices,shops,planningStorePacks} from './store-prices.mjs';
@@ -65,6 +65,23 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
           if(req.method!=='POST')return send(405,{error:'Method not allowed.'},{Allow:'POST'});
           const input=await body(16384,'Pantry request is too large.');
           return send(200,findPantryDinners(await liveCatalogue(store),input));
+        }
+        if(path==='/api/filters/preview'){
+          if(req.method!=='POST')return send(405,{error:'POST required.'},{Allow:'POST'});
+          const input=await body(32768,'Filter request is too large.');
+          if(!input?.profile)return send(400,{error:'Choose your preferences.'});
+          const snapshot=await liveCatalogue(store);
+          const {shop,city}=input.profile;
+          let pricing;
+          if(store.storePriceRecords&&shops.includes(shop)&&shop!=='QualityFood'){
+            const scope=priceRequest({shop,city,items:[]});
+            const records=await store.storePriceRecords(shop,city,Object.keys(snapshot.ingredients));
+            pricing=planningStorePacks(scope,records,snapshot.ingredients,createIngredientIndex(snapshot.ingredients),Date.now());
+          }
+          // No awaits between installing this catalogue and computing the estimate.
+          if(snapshot.revision!==plannerRevision){installLiveCatalogue(snapshot);plannerRevision=snapshot.revision;}
+          try{return send(200,previewFilters(input,pricing));}
+          catch(error){return send(422,{error:error.message});}
         }
         if(path==='/api/shop-week/plan'){
           if(req.method!=='POST')return send(405,{error:'Method not allowed.'},{Allow:'POST'});

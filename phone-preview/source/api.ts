@@ -1,3 +1,4 @@
+import {foodRules,routines,goals,allowedIngredient} from '../dist/uae-rules.js';
 import {correctedCatalogue,correctionIngredients} from '../dist/recipe-corrections.js';
 import backup from './catalogue-backup.json';
 import {matchedMealStyles} from './meal-styles.mjs';
@@ -56,7 +57,16 @@ function profile(x: any): Profile {
   valid(Array.isArray(x.days) && x.days.length >= 1 && x.days.length <= 7 &&
     x.days.every((n: number) => Number.isInteger(n) && inRange(n,0,6)) &&
     new Set(x.days).size === x.days.length,'Select at least one planning day.');
+  const rules=selected(x.foodRules??[],foodRules,'food preferences',false);
+  const aims=selected(x.planGoals??[],goals,'planning goals',false);
+  valid(aims.length<=3 && (x.routine===undefined || routines.includes(x.routine)), 'Choose a routine and up to three priorities.');
+  valid(x.neighbourhood===undefined || (typeof x.neighbourhood==='string' && x.neighbourhood.length<=48),'Check your neighbourhood.');
+  const labels=selected(x.ramadanMeals??[],['suhoor','iftar'],'Ramadan meals',false);
+  valid(labels.every(l=>Array.isArray(x.mealTypes)&&x.mealTypes.includes(l==='suhoor'?'breakfast':'dinner')),'Check Ramadan meal slots.');
+  const blocked=rules.length?Object.keys(stock).filter(key=>!allowedIngredient(stock[key],rules)):[];
+  const dislikes=x.dislikedIngredients===undefined?[]:selected(x.dislikedIngredients,Object.keys(pantryCatalog),'ingredients to leave out',false);
   return {
+    planGoals:aims,routine:x.routine,foodRuleExclusions:blocked,
     ...initialProfile, people:x.people,budget:x.budget,minutes:x.minutes,diet:x.diet,cuisine:x.cuisine,
     city:x.city,shop:x.shop,days:[...x.days].sort(),mealTypes:selected(x.mealTypes,meals,'meal types'),
     appliances:selected(x.appliances,appliances,'appliances',false),allergies:selected(x.allergies,allergies,'ingredient exclusions',false),
@@ -64,7 +74,7 @@ function profile(x: any): Profile {
     preferredStyles: x.priorities ? selected(x.priorities,['Everyday','Quick','Family','Comfort','Fresh','Protein'],'priorities',false) : [],
     mealStyleRecipeIds: styleRecipeIds(x.priorities||[]),
     completeMealRecipeIds:[...catalog.values()].filter(r=>r.mealComplete===true).map(r=>r.id),
-    dislikedIngredients:x.dislikedIngredients===undefined?[]:selected(x.dislikedIngredients,Object.keys(pantryCatalog),'ingredients to leave out',false),
+    dislikedIngredients:dislikes,
     allowRepeats:true,
   };
 }
@@ -77,7 +87,7 @@ function pantry(x: any) {
 // Capture plain recipe vectors before any asynchronous retailer work begins.
 export function retailWeekInputs(input:any){
   const p=profile(input.profile), have=normalizePantry(pantry(input.pantry));
-  const candidates=new Map<string,{id:string,family:string,lines:{key:string,name:string,unit:string,required:number}[]}>();
+  const candidates=new Map<string,{id:string,family:string,minutes:number,lines:{key:string,name:string,unit:string,required:number}[]}>();
   const slots=p.days.flatMap(day=>p.mealTypes!.map(meal=>({day,meal})));
   const pools:Record<string,string[]>={};
   for(const meal of p.mealTypes!){
@@ -88,7 +98,7 @@ export function retailWeekInputs(input:any){
     for(const recipe of choices){
       if(candidates.has(recipe.id))continue;
       const lines=basket([{day:0,recipeId:recipe.id}],p).map(({key,name,unit,required})=>({key,name,unit,required}));
-      candidates.set(recipe.id,{id:recipe.id,family:dishKey(recipe),lines});
+      candidates.set(recipe.id,{id:recipe.id,family:dishKey(recipe),minutes:recipeTotalMinutes(recipe),lines});
     }
   }
   return {profile:p,have,slots,pools,candidates:[...candidates.values()]};
@@ -169,9 +179,23 @@ async function readBody(request:Request) {
 function browsingMatch(url:URL){
  const diet=url.searchParams.get('planDiet')||'Any',avoid=(url.searchParams.get('avoid')||'').split(',').filter(Boolean);
  if(!diets.includes(diet)||avoid.some(item=>!allergies.includes(item)))throw new InputError('Choose valid recipe filters.');
- if(diet==='Any'&&!avoid.length)return (_r:Recipe)=>true;
+ const rules=selected((url.searchParams.get('foodRules')||'').split(',').filter(Boolean),foodRules,'food preferences',false);
+ if(diet==='Any'&&!avoid.length&&!rules.length)return (_r:Recipe)=>true;
  const p={...initialProfile,diet,allergies:avoid,minutes:1440,appliances};
- return (r:Recipe)=>compatible(r,p);
+ return (r:Recipe)=>compatible(r,p)&&r.items.every(([id])=>allowedIngredient(stock[id],rules));
+}
+export function previewFilters(input:any,pricing?:{packs:Record<string,GroceryPackReference>;locationName:string|null}){
+  const p=profile(input.profile),have=pantry(input.pantry);
+  const spend=input.profile.usualWeeklySpend;
+  valid(spend==null||spend===''||(typeof spend==='number'&&inRange(spend,0,50000)),'Check usual spending in AED.');
+  if(pricing){p.groceryPacks=pricing.packs;p.groceryLocation=pricing.locationName;}
+  const plan=generateDayPlan(p,have,Number.isSafeInteger(input.seed)?input.seed:0);
+  assertPlanPreferences(plan,p);
+  assertWithinBudget(plan,p,have);
+  const cost=Math.round(total(plan,p,have)*100);
+  const reviewed=basket(plan,p,have).filter(item=>item.packs>0&&item.storeReference).length;
+  return {currency:'AED',total:cost/100,portions:plan.length*p.people,reviewed,
+    difference:spend==null||spend===''?null:(Math.round(spend*100)-cost)/100};
 }
 export async function api(request:Request,url:URL,pricing?:{packs:Record<string,GroceryPackReference>;locationName:string|null}) {
   const path=url.pathname,method=request.method;

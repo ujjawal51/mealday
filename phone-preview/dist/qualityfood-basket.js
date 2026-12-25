@@ -145,7 +145,7 @@ export function extraLines(extras) {
 }
 
 export async function buildStoreWeek(request,profile,pantry,seed,signals,extras,availablePantry=pantry) {
-  const fields=['people','budget','minutes','diet','cuisine','cuisines','city','shop','days','mealTypes','appliances','allergies','priorities','dislikedIngredients'];
+  const fields=['people','budget','minutes','diet','cuisine','cuisines','city','shop','days','mealTypes','appliances','allergies','priorities','foodRules','routine','planGoals','ramadanMeals','dislikedIngredients'];
   const kitchen=Object.fromEntries(fields.map(key=>[key,profile[key]]));
   const unavailable='QualityFood prices are temporarily unavailable for this plan.';
   let response;

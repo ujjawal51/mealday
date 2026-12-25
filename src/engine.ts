@@ -37,11 +37,12 @@ r('cheese-wrap','Crispy cheese & spinach wraps',15,['Hob'],'vegetarian',[['wraps
 r('simple-rice','Chickpea & spinach rice',25,['Hob'],'vegan',[['rice',60],['chickpeas',120],['spinach',60],['onion',30],['oil',5]],['Rinse rice, spinach and drained chickpeas. Dice the onion.','Soften onion in the oil. Add rice and cook with water according to the rice packet.','When rice is almost ready, fold in the chickpeas and spinach. Cover and heat through.','Check that the rice is tender. Rest for a few minutes, fluff and serve.'],['Family','Comfort'],0)
 ];
 export type GroceryPackReference={pack:number;price:number;unit:string;checkedAt:string;validUntil:string};
-export type Profile={name:string;people:number;days:number[];budget:number;diet:string;allergies:string[];minutes:number;appliances:string[];city:string;mood:string;source:string;shop:string;availableIngredients?:string[];dislikedIngredients?:string[];preferredStyles?:string[];mealStyleRecipeIds?:string[];completeMealRecipeIds?:string[];fullDay?:boolean;mealTypes?:string[];mealDefaults?:Record<string,string>;packedLunch?:boolean;lowCook?:boolean;cuisine?:string;cuisines?:string[];enabledDraftIds?:string[];repeatDays?:number;allowRepeats?:boolean;ingredientSchemaVersion?:number; groceryPacks?:Record<string,GroceryPackReference>; groceryLocation?:string|null};
+export type Profile={foodRuleExclusions?:string[];routine?:string;planGoals?:string[];name:string;people:number;days:number[];budget:number;diet:string;allergies:string[];minutes:number;appliances:string[];city:string;mood:string;source:string;shop:string;availableIngredients?:string[];dislikedIngredients?:string[];preferredStyles?:string[];mealStyleRecipeIds?:string[];completeMealRecipeIds?:string[];fullDay?:boolean;mealTypes?:string[];mealDefaults?:Record<string,string>;packedLunch?:boolean;lowCook?:boolean;cuisine?:string;cuisines?:string[];enabledDraftIds?:string[];repeatDays?:number;allowRepeats?:boolean;ingredientSchemaVersion?:number; groceryPacks?:Record<string,GroceryPackReference>; groceryLocation?:string|null};
 export type Slot={day:number;recipeId:string;cooked?:boolean;meal?:string;mode?:string};
 export const initialProfile:Profile={name:'',people:2,days:[0,1,2,3,4],budget:150,diet:'Any',allergies:[],minutes:30,appliances:['Hob'],city:'Dubai',mood:'Everyday',source:'',shop:'',cuisine:'UAE mix',fullDay:true,mealTypes:['dinner'],ingredientSchemaVersion:1};
 const ingredientKinds:Record<string,'plant'|'dairy'|'egg'|'meat'|'fish'>={salt:'plant',blackpepper:'plant',garlic:'plant',butter:'dairy',water:'plant',rice:'plant',pasta:'plant',chickpeas:'plant',lentils:'plant',bread:'plant',wraps:'plant',tomato:'plant',cucumber:'plant',onion:'plant',pepper:'plant',spinach:'plant',potato:'plant',carrot:'plant',yogurt:'dairy',cheese:'dairy',egg:'egg',chicken:'meat',tuna:'fish',oil:'plant',lemon:'plant',oats:'plant'};
 export function compatible(r:Recipe,p:Profile){
+ if(p.foodRuleExclusions?.length&&r.items.some(([key])=>p.foodRuleExclusions!.includes(key)))return false;
  const excluded=new Set((p.dislikedIngredients||[]).map(canonicalIngredientId));if(r.items.some(([key])=>excluded.has(canonicalIngredientId(key))))return false;
  if(!withinTime(r,p.minutes)||!r.appliances.every(a=>p.appliances.includes(a))||!r.items.length)return false;
  const kinds=[];for(const [key,amount] of r.items){const ingredient=stock[key],kind=ingredient?.kind||ingredientKinds[key];if(!ingredient||!kind||!Number.isFinite(amount)||amount<=0||[ingredient.allergen,...(ingredient.allergens||[]),...(kind==='dairy'?['Milk']:kind==='egg'?['Egg']:kind==='fish'?(/shellfish|prawn|shrimp|crab|crayfish|crawfish|lobster|mussel|clam|oyster|scallop|squid|octopus|cuttlefish/i.test(ingredient.name)?['Shellfish']:['Fish']):[])].some(a=>a&&p.allergies.includes(a)))return false;kinds.push(kind);const labels=[ingredient.allergen,...(ingredient.allergens||[])];if(labels.includes('Egg'))kinds.push('egg');if(labels.includes('Milk'))kinds.push('dairy');}
@@ -144,7 +145,10 @@ function canFillUnique(pools: readonly string[][], used: ReadonlySet<string>){
 }
 function mealPreferenceBonus(r:Recipe,p:Profile,pantry:Record<string,number>){
  const styles=p.preferredStyles??[p.mood];
- return styles.filter(style=>r.tags.includes(style)).length*2+Math.min(3,pantryMatch(r,p,pantry).length);
+ const aims=p.planGoals||[];
+ const speed=p.routine==='shifts'?20:['office','hybrid'].includes(p.routine||'')?30:0;
+ const easy=speed&&withinTime(r,speed)?3:0;
+ return easy+styles.filter(style=>r.tags.includes(style)).length*2+Math.min(3,pantryMatch(r,p,pantry).length)*(aims.includes('pantry')?3:1);
 }
 function varietyPlan(slots:Slot[],pools:Recipe[][],families:string[][],p:Profile,pantry:Record<string,number>,seed:number,memory:PlanMemory):Slot[]{
  const result:Slot[]=[],used=new Set<string>(),recent=new Map<string,number>();
@@ -156,7 +160,8 @@ function varietyPlan(slots:Slot[],pools:Recipe[][],families:string[][],p:Profile
    let hash=2166136261;
    for(const c of r.id+':'+seed+':'+day+':'+meal)hash=Math.imul(hash^c.charCodeAt(0),16777619);
    const rating=memory.ratings?.[r.id]??3;
-   const score=total([...result,{...slot,recipeId:r.id}],p,pantry)-mealPreferenceBonus(r,p,pantry)+(meal==='dinner'&&!r.appliances.length?20:0)-(memory.favorites?.includes(r.id)?4:0)-Math.max(0,rating-3)*2+(hash>>>0)%100/10;
+   const packed=meal==='lunch'&&p.planGoals?.includes('packed')&&withinTime(r,20)?6:0;
+   const score=total([...result,{...slot,recipeId:r.id}],p,pantry)*(p.planGoals?.includes('economy')?3:1)-packed-mealPreferenceBonus(r,p,pantry)+(meal==='dinner'&&!r.appliances.length?20:0)-(memory.favorites?.includes(r.id)?4:0)-Math.max(0,rating-3)*2+(hash>>>0)%100/10;
    return {r,score,rating,recent:recent.get(r.id)||0};
   }).sort((a,b)=>Number(a.rating<=2)-Number(b.rating<=2)||a.recent-b.recent||a.score-b.score);
   const remaining=families.slice(index+1).filter(pool=>pool.length);
