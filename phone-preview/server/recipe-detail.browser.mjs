@@ -16,7 +16,7 @@ try{
  assert.equal(await page.locator('.nav').isVisible(),false);
  assert.equal(await page.locator('.macro-value').count(),4);
  assert.equal(new URL(page.url()).hash,'#recipe/arab-shakshuka');
- assert.match(await page.locator('.recipe-cook-entry').innerText(),/30 min total/);
+ assert.match(await page.locator('.md-stats').innerText(),/30 min/);
  await page.getByRole('button',{name:'Start cooking',exact:true}).click();
  assert.match(await page.locator('.guided-cook > .recipe-kicker').innerText(),/STEP 1 OF/);
  assert.equal(await page.locator('.guided-title').evaluate(el=>el===document.activeElement),true);
@@ -92,8 +92,8 @@ try{
  await page.getByRole('button',{name:'Mark as cooked',exact:true}).click();await page.getByRole('button',{name:'Undo cooked mark',exact:true}).waitFor();
  await page.getByRole('button',{name:'Undo cooked mark',exact:true}).click();await page.getByRole('button',{name:'Mark as cooked',exact:true}).waitFor();
  await page.locator('#recipe-note').fill('Add lemon next time.');
- await page.getByRole('button',{name:'Instructions',exact:true}).click();await page.locator('.recipe-instructions').waitFor();
- assert.equal(await page.getByRole('button',{name:'Instructions',exact:true}).getAttribute('aria-pressed'),'true');
+ await page.getByRole('button',{name:'Method',exact:true}).click();await page.locator('.recipe-instructions').waitFor();
+ assert.equal(await page.getByRole('button',{name:'Method',exact:true}).getAttribute('aria-pressed'),'true');
  await page.getByRole('button',{name:'Start cooking',exact:true}).click();await page.locator('.guided-cook').waitFor();
  assert.equal(await page.locator('.guided-cook details[open]').count(),1);
  await page.getByRole('button',{name:'Report a recipe issue',exact:true}).click();
@@ -137,7 +137,7 @@ try{
  await chilla.goto(origin+'/#recipe/mealday-quick-besan-chilla');
  await chilla.getByRole('heading',{name:'Pepper besan chilla with cucumber yogurt'}).waitFor();
  assert.match(await chilla.locator('.notice').innerText(),/packaged offline/);
- assert.match(await chilla.locator('.recipe-cook-entry').innerText(),/20 min total/);
+ assert.match(await chilla.locator('.md-stats').innerText(),/20 min/);
  await chilla.goto(origin+'/#ingredients/target-desi-recheado-fish-rice');
  const vinegar=chilla.locator('.poster-note').filter({hasText:'White vinegar'});
  await vinegar.waitFor();

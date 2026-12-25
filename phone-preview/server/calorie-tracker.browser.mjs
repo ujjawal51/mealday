@@ -20,7 +20,7 @@ const makeContext=async()=>{
 };
 try{
  const ctx=await makeContext(),page=await ctx.newPage();await page.goto(origin);
- await button(page,'Preferences').click();await button(page,'Scan a meal').click();await heading(page,'Food log').waitFor();
+ await button(page,'Profile').click();await page.locator('.setting-row[data-action=go-plan]').click();await button(page,'Scan a meal').click();await heading(page,'Food log').waitFor();
  await page.getByText('Automatic photo estimates are off.',{exact:false}).waitFor();
  await button(page,'Scan a meal').click();
  const bad=await fileChooser(page,'Choose photo');
@@ -73,7 +73,7 @@ try{
  await button(page,'Log meal').click();assert.match(await page.locator('.journal-meals').innerText(),/Recipe estimate/);
  const stored=await page.evaluate(()=>localStorage.getItem('mealday.calories.v1:guest'));assert(!stored.includes('blob:')&&!stored.includes('base64'));
  for(const width of [320,390]){await page.setViewportSize({width,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
- await button(page,'Settings').click();await page.getByRole('button',{name:/^Plan preferences/}).click();await heading(page,'Preferences').waitFor();
+ await button(page,'Profile').click();await page.getByRole('button',{name:/^Plan preferences/}).click();await heading(page,'Preferences').waitFor();
  const newGuest=await browser.newContext({viewport:{width:320,height:740},isMobile:true,hasTouch:true});
  const emptyGuest=await newGuest.newPage();await emptyGuest.goto(origin);
  await button(emptyGuest,'Calorie tracker').click();await heading(emptyGuest,'Food log').waitFor();

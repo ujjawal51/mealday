@@ -1,0 +1,157 @@
+/* Orange Kitchen • MagicPath screen tokens. Keep the retailer and dietary states intact. */
+:root,body{
+ --orange:#fa5c20;--ink:#261e19;--quiet:#7f746c;--paper:#fff;--peach:#fff1e7;--warm:#faf6f2;
+ --rust:#c7420c;--line:#eee5dd;--green:var(--rust);--forest:var(--ink);--lime:var(--orange);
+ --meal-green:var(--orange);--meal-border:var(--line);--meal-bg:white;--muted:var(--quiet);--soft:var(--warm);
+ --display:var(--app-font);--setup-bg:#fff;
+}
+html body,html body[data-view]{background:white;color:var(--ink);font:400 14px/1.4 var(--app-font);letter-spacing:-.25px}
+body :is(button,input,textarea,select,h1,h2,h3,legend,strong,b){font-family:var(--app-font)!important}
+body :is(button,input,textarea,select){accent-color:var(--orange)}
+body #screen :is(h1,.page-head h1){font-size:clamp(24px,7.45vw,29px);line-height:1.14;letter-spacing:-1.2px;font-weight:700;color:var(--ink);text-transform:none}
+body #screen h2,dialog h2{font-weight:700;color:var(--ink);letter-spacing:-.65px}
+body #screen .page-head h2,body #screen .settings-section h2{font-size:20px;text-transform:none}
+body #screen :is(.green,.primary,.week-shop,.grocery-shop-week,.generate-button,.cal-primary,.sw-primary,.home-primary),
+body dialog :is(.green,.primary),body .account-shell .primary{
+ background:var(--orange)!important;border:0!important;border-radius:16px!important;color:white!important;
+ font-weight:650;font-size:15px;line-height:1.3;letter-spacing:-.25px;box-shadow:none!important;text-transform:none;
+}
+body #screen .button.green:not(.small,.icon-only),dialog .button.green{min-height:49px;padding:13px 16px}
+body #screen .button:is(.green,.primary,.week-shop) svg{background:transparent;color:inherit}
+body :is(.button,.control,select,input:not([type=checkbox],[type=radio],[type=range]),textarea){border-radius:15px}
+body #screen .ghost:not(.selected,.active,[aria-pressed=true],.week-lock){color:var(--ink);border-color:var(--line);background:var(--warm);box-shadow:none}
+body :is(button,a,input,select,summary,textarea):focus-visible{outline:3px solid #e1521a!important;outline-offset:2px}
+body :is(.control,.kitchen-search,.filter-row select){background:var(--warm);border:1px solid var(--line);color:var(--ink);box-shadow:none;min-height:44px}
+body .nav:not([hidden]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:white;border:0;border-top:1px solid var(--line);padding:8px 4px max(10px,env(safe-area-inset-bottom));box-shadow:0 -8px 21px #45220005;border-radius:0;gap:0}
+body .nav button,body .nav button.active{font-size:11.5px!important;line-height:1.25;letter-spacing:-.15px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;font-weight:600;background:none!important;color:var(--quiet);min-height:50px;padding:0;box-shadow:none}
+body .nav button.active{color:#ed5117}
+body .nav button:is(.active,:not(.active)) svg{background:none;color:inherit;padding:0;width:22px;height:22px;stroke-width:1.85;fill:none}
+body .nav button span{font-size:inherit;color:inherit}
+body[data-view] main{padding-inline:clamp(16px,5.65vw,22px)}
+body[data-view=home] main,body[data-view=welcome] main{padding:0 0 90px}
+body[data-view=home] #screen{background:#fff;padding:0}
+.md-hero{height:clamp(335px,94vw,440px);isolation:isolate;position:relative;overflow:hidden;color:white;background:#56250f}
+.md-hero-photo,.md-hero:after,.md-card img,.md-card>button:first-child:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.md-hero:after,.md-card>button:first-child:after{content:"";background:linear-gradient(#1e100a85,transparent 55%,#1c100950),linear-gradient(90deg,#1e0f09a6,transparent 90%);z-index:-1}
+.md-hero-top{display:flex;gap:10px;padding:24px 22px 0;align-items:center}
+body #screen .md-hero .location{display:grid;gap:4px;justify-items:start;color:white;text-align:left;background:none;border:0;padding:0;margin-right:auto;box-shadow:none}
+.md-hero .location small{font-size:12px;color:white;opacity:.9}
+.md-hero .location strong{display:flex;gap:5px;align-items:center;font-size:15px;font-weight:650}
+.md-hero .location svg{width:15px;height:15px}
+body #screen .md-hero .glass,body #screen .md-save{width:39px;height:39px;min-width:39px;min-height:39px;border-radius:50%;border:1px solid #ffffff4a;color:white;padding:0;background:#ffffff20;backdrop-filter:blur(12px);box-shadow:none}
+body #screen .md-hero .glass svg{width:20px;height:20px}
+.md-copy{position:absolute;left:22px;right:22px;bottom:86px}
+body #screen .md-copy h1{color:white;max-width:242px;font-size:34px;letter-spacing:-1px;line-height:1.13;margin:0}
+body #screen .md-copy p{color:white;font-size:14px;margin:12px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+body #screen .md-copy .button.green{padding:12px 18px;min-height:43px;border-radius:14px!important;font-size:14px}
+.md-dots{position:absolute;bottom:42px;left:0;right:0;display:flex;justify-content:center}
+.md-dots button{width:24px;height:26px;background:none;border:0;display:grid;place-items:center;padding:0}
+.md-dots button:after{content:"";width:7px;height:7px;border-radius:10px;background:#ffffffbb}
+.md-dots button[aria-pressed=true]:after{width:23px;background:var(--orange)}
+.md-sheet{position:relative;margin-top:-35px;border-radius:34px 34px 0 0;background:white;padding:22px}
+.md-cats,.md-title{display:flex;align-items:center;justify-content:space-between}
+.md-cats button{display:grid;justify-items:center;gap:9px;font-size:13px;font-weight:550;color:var(--ink);background:none;border:0;padding:0}
+.md-cats span{width:clamp(54px,16.4vw,64px);aspect-ratio:1;display:grid;place-items:center;background:#fff4eb;border-radius:50%}
+.md-cats img{width:76%;height:76%;object-fit:cover;border-radius:50%}
+.md-cats button:last-child span{background:var(--orange);color:white}
+.md-cats svg{width:25px;height:25px}
+.md-title{margin:19px 0 9px}
+body #screen .md-title h2{font-size:20px;margin:0}
+body #screen .md-title .text{color:var(--rust);font-size:13px;background:none;border:0;box-shadow:none;padding:7px 0;min-height:36px}
+.md-rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:22px;margin:0 -22px;padding:0 22px;scrollbar-width:none}
+.md-card{position:relative;flex:none;width:clamp(195px,58vw,243px);height:194px;scroll-snap-align:start;border-radius:21px;overflow:hidden}
+.md-card>button:first-child{position:absolute;inset:0;width:100%;text-align:left;border:0;background:none;color:white;isolation:isolate;padding:0}
+.md-card>button:first-child:after{background:linear-gradient(transparent 17%,#1f0d04dc)}
+.md-badge{display:flex;gap:4px;align-items:center;position:absolute;top:13px;left:12px;background:#fffcf6f2;padding:5px 9px;border-radius:20px;color:var(--ink);font-size:12px;font-weight:650}
+.md-badge svg{width:14px;height:14px;color:#ffa600;fill:currentColor}
+.md-card strong{position:absolute;bottom:15px;left:15px;right:13px;font-size:18px;line-height:1.2}
+.md-card small{margin-top:7px;display:flex;gap:6px;font-size:12px;font-weight:500;align-items:center;color:white}
+.md-card small svg{width:14px;height:14px}
+body #screen .md-save{position:absolute;right:11px;top:11px;background:white;color:var(--ink);min-width:34px;min-height:34px;width:34px;height:34px}
+.md-save[aria-pressed=true] svg{fill:var(--orange);color:var(--orange)}
+.md-sheet>.wide{margin-bottom:10px}
+body[data-view=welcome] .mealday-home,body[data-view=welcome] .home-intro{background:white;align-items:stretch;color:var(--ink);text-align:left}
+body .home-hero{height:clamp(239px,55svh,540px);background:#43200d}
+body .home-hero-art{height:100%;object-fit:cover;object-position:center;margin:0}
+.home-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 28%,#1f0d04cf)}
+body .home-wordmark{position:absolute;left:22px;bottom:60px;font-size:clamp(48px,15vw,68px);line-height:1;margin:0;color:white}
+.home-wordmark span{color:var(--orange)}
+body #screen .home-intro h1{position:relative;margin:-34px 0 0;padding:30px 22px 0;border-radius:34px 34px 0 0;background:white;text-align:left;font-size:29px}
+body #screen .home-first-plan{margin:12px 22px 0;text-align:left;font-size:15px;color:#716861;line-height:1.55;max-width:none;padding:0}
+body .home-start{margin:22px auto 0;width:calc(100% - 44px)}
+body .home-secondary{gap:0 16px}
+body #screen .home-start .home-signin{color:var(--rust);font-size:14px;font-weight:650}
+body #screen .home-start .home-signin:first-child{width:100%}
+
+
+/* Recipe photography and sheet */
+body[data-view=recipe] #screen{padding:0 20px 44px}
+#screen .recipe-page{display:flex;flex-direction:column;min-width:0}
+#screen .recipe-visual{margin:0 -20px}
+#screen .md-detail-title{position:absolute;inset:0 0 auto;z-index:1;padding:24px 0 32px;background:linear-gradient(#1a0d0180,transparent);color:white;text-align:center;font-size:17px;font-weight:650;pointer-events:none}
+#screen .recipe-gallery>.button{top:15px;margin-inline:9px;background:#35261e66!important;backdrop-filter:blur(12px);color:white!important;border:1px solid #fff5!important}
+#screen .recipe-gallery:has(.recipe-cover-ingredients[aria-hidden=false]) .md-detail-title{visibility:hidden}
+#screen .gallery-dots{position:relative;margin-top:-63px;margin-bottom:37px;z-index:1}
+#screen .gallery-dots button:after{background:#fffc;box-shadow:0 1px 3px #0003}
+#screen .gallery-dots button[aria-pressed=true]:after{background:var(--orange)}
+body #screen .recipe-page>h1{position:relative;margin:-28px -20px 17px;padding:24px 20px 0;text-align:left;background:white;border-radius:32px 32px 0 0}
+#screen .md-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.md-stats>*{display:flex;min-width:0;flex-direction:column;align-items:flex-start;justify-content:start;background:var(--warm);padding:13px 10px;border-radius:16px;gap:3px;font-size:12px;color:var(--quiet);font-weight:500}
+.md-stats svg{width:21px;height:21px;color:var(--rust);margin-bottom:7px}
+.md-stats strong,#screen .md-stats input.control{font-size:14px;line-height:21px;font-weight:650;color:var(--ink);overflow-wrap:anywhere}
+#screen .md-stats input.control{width:100%;padding:0;margin:0;height:23px;min-height:0;background:none;border:none;border-radius:0;border-bottom:1px solid #e8c5ae}
+body #screen .recipe-cook-entry,body #screen .recipe-plan-entry{margin:4px 0}
+body #screen .recipe-cook-entry .button{width:100%}
+body #screen .recipe-plan-entry .green{background:var(--peach)!important;color:var(--rust)!important}
+#screen .recipe-actions{order:2}
+#screen .recipe-page>:is(.recipe-quality,[data-action=report-recipe]){order:3}
+body #screen :is(.recipe-tabs,.kitchen-tabs){width:100%;display:flex;justify-content:space-around;background:white;border-radius:0;border:0;border-bottom:1px solid var(--line);padding:0;margin:14px 0}
+body #screen :is(.recipe-tab,.kitchen-tab){flex:1;font-size:14px;padding:10px 2px;color:var(--quiet);border:0;border-radius:0;background:white;box-shadow:none}
+body #screen :is(.recipe-tab,.kitchen-tab)[aria-pressed=true]{border-bottom:3px solid var(--orange);color:var(--rust);font-weight:700}
+body #screen .recipe-ingredients li{border-color:var(--line);background:white;padding:11px 0}
+body #screen .recipe-ingredients li strong{font-size:15px;font-weight:550}
+body #screen .recipe-ingredients small{color:var(--quiet);font-size:14px}
+/* Kitchen, account and weekly planning */
+.md-pantry{background:linear-gradient(90deg,#20130afe,#281608af 54%,transparent),url('/recipes/arab-shakshuka.webp') center/cover;color:white;padding:19px;border-radius:23px;margin-top:15px}
+body #screen .md-pantry .kitchen-summary{padding:0;background:none;color:white;max-width:75%;margin:0 0 15px}
+#screen .md-pantry .kitchen-summary svg{display:none}
+#screen .md-pantry .kitchen-summary strong{color:white;font-size:21px;line-height:1.15}
+#screen .md-pantry .kitchen-summary p{color:#fff;font-size:13px}
+body #screen .md-pantry .button.green.wide{width:auto;min-height:42px;padding:9px 15px}
+#screen .simple-settings .setting-symbol,.md-avatar{display:grid;place-items:center;background:var(--peach);color:var(--rust);border-radius:12px}
+#screen .simple-settings .setting-row{gap:12px;display:flex;align-items:center;padding:11px 3px;border-color:var(--line)}
+#screen .simple-settings .setting-label{flex:1}
+#screen .simple-settings .setting-list{border:0;box-shadow:none}
+#screen .simple-settings .settings-profile{display:flex;align-items:center;gap:10px;background:var(--warm);border:0;padding:17px 12px;border-radius:22px;margin-bottom:24px}
+#screen .settings-profile>div{flex:1}
+#screen .settings-profile-badge{background:white;color:var(--rust)}
+.md-avatar{flex:none;width:46px;height:46px;font-weight:750;font-size:22px;background:var(--orange);color:white;border-radius:50%}
+#screen .md-days{display:flex;gap:5px;margin:20px 0 10px}
+body #screen .md-days .ghost{min-width:0;max-width:62px;flex:1;padding:10px 0;font-size:13px;border-radius:14px}
+body #screen .overview-card{background:var(--peach);border:0;border-radius:17px}
+body #screen .week-shopping{background:var(--warm)}
+body #screen .meal-row{border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding-inline:0}
+body #screen .meal-row>.meal-day{border:none;box-shadow:none;color:var(--rust);background:var(--peach);font-weight:650}
+body #screen .meal-row .meal-name{font-size:16px;letter-spacing:-.35px}
+body #screen .meal-row>.plan-meal-swap{color:var(--rust);background:var(--peach);border-radius:50%}
+body #screen :is(fieldset,.surface-card,.recipe-panel,.wizard-choice,.setting-list){box-shadow:none;border:1px solid var(--line);border-radius:18px}
+body #screen fieldset{min-width:0;padding:14px}
+body #screen :is(.wizard-choice.selected,.wizard-choice[aria-pressed=true],fieldset button[aria-pressed=true],fieldset label:has(input:checked)){background:var(--peach);color:var(--rust);border-color:var(--orange);border-radius:13px}
+body #screen .wizard-body h1{text-align:center;font-size:25px}
+body #screen .wizard-progress{accent-color:var(--orange)}
+body .account-shell h1{font-size:32px;letter-spacing:-1.5px}
+body .account-shell :is(input,button){border-radius:16px}
+
+
+body[data-view=recipe] main#main{padding:0}
+#screen .recipe-gallery[data-active=ingredients] .md-detail-title{display:none}
+#screen .recipe-gallery[data-active=ingredients] + .gallery-dots{margin:0 0 30px}
+#screen .recipe-gallery[data-active=ingredients] + .gallery-dots button[aria-pressed=false]:after{background:var(--line)}
+body #screen .meal-tag{background:var(--warm);color:var(--rust)}
+body .account-shell .account-continue{background:var(--orange);color:white;border-radius:16px}
+#screen .settings-profile .md-avatar{font-size:21px;color:white;background:var(--orange)}
+#screen .simple-settings .settings-profile{flex-wrap:nowrap}
+#screen .settings-profile .settings-profile-badge{flex:none;font-size:11px}
+@media(max-width:360px){#screen .settings-profile .settings-profile-badge{display:none}}
+
+#screen .recipe-servings:empty{display:none}

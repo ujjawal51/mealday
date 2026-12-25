@@ -24,7 +24,7 @@ try{
   if(process.env.COMPLETE_MEAL_SCREENSHOT==='1')console.log('COMPLETE_MEAL_SCREENSHOT_'+cuisine.replace(' ','_')+' '+(await page.screenshot()).toString('base64'));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   const ingredientCount=await page.locator('.recipe-ingredients li').count();assert(ingredientCount>2);
-  await page.getByRole('button',{name:'Instructions',exact:true}).click();assert((await page.locator('.recipe-instructions li').count())>=2);
+  await page.getByRole('button',{name:'Method',exact:true}).click();assert((await page.locator('.recipe-instructions li').count())>=2);
   await page.getByRole('button',{name:'Back from recipe',exact:true}).click();
   await page.getByRole('button',{name:/^Grocery list/}).click();assert((await page.locator('.priced-grocery-item').count())>2);await page.getByRole('button',{name:'Back to my week',exact:true}).click();
  }

@@ -22,7 +22,7 @@ async function boot(stored=null,{fetch:fetcher=async()=>new Response('{}',{statu
  return {screen,buttons,context,storage,events,dialog};
 }
 test('Fresh phone boots the shipped classic bundle without module loading or modern hasOwn/structuredClone APIs',async()=>{
- const {screen,buttons,context}=await boot();assert.equal(context.mealdayStarted,true);assert.match(screen.innerHTML,/Quick start/);assert.match(screen.innerHTML,/<h1[^>]*>Plan your week<\/h1>/);assert.match(screen.innerHTML,/class="home-hero-art" src="\/mealday-welcome-chef\.webp" alt=""/);assert.match(screen.innerHTML,/Pause slideshow/);assert.ok(buttons.every(b=>b.innerHTML.includes('<svg')));
+ const {screen,buttons,context}=await boot();assert.equal(context.mealdayStarted,true);assert.match(screen.innerHTML,/Quick start/);assert.match(screen.innerHTML,/<h1[^>]*>Plan your week<\/h1>/);assert.match(screen.innerHTML,/class="home-hero-art" src="\/recipes\/arab-shakshuka\.webp" alt=""/);assert.match(screen.innerHTML,/Pause slideshow/);assert.ok(buttons.every(b=>b.innerHTML.includes('<svg')));
 });
 test('Existing kitchen survives the new entrypoint and renders its plan',async()=>{
  const state={profile:{name:'Chef',days:[0],people:1,mealTypes:['dinner'],shop:'LuLu',budget:100},pantry:{},checked:[],favorites:[],result:{meals:[],items:[],total:0}};
@@ -68,7 +68,7 @@ test('Settings actions open real controls and saved-meal reset preserves notes a
  const {screen,events,dialog,storage}=await boot({profile:{name:'Chef',city:'Dubai',shop:'LuLu',days:[0],people:1,budget:100,mealTypes:['dinner']},pantry:{},favorites:[{id:'rice'}],recipeJournal:{rice:{rating:5,note:'Keep'}},checked:[],result:null});
  const click=async(action)=>events.click({target:{closest:()=>({dataset:{action}})}});
  await events.click({target:{closest:()=>({dataset:{view:'settings'}})}});
- assert.match(screen.innerHTML,/<h1>Settings<\/h1>/);assert.match(screen.innerHTML,/Download kitchen backup/);
+ assert.match(screen.innerHTML,/<h1>My profile<\/h1>/);assert.match(screen.innerHTML,/Download kitchen backup/);
  await click('weekly-reminder');assert.match(dialog.innerHTML,/id="reminder-form"/);assert.match(dialog.innerHTML,/type="time"/);assert.match(dialog.innerHTML,/Download calendar reminder/);
  await click('close');await click('language');assert.match(dialog.innerHTML,/Active language/);
  await click('close');await click('edit-name');assert.match(dialog.innerHTML,/id="name-form"/);

@@ -15,13 +15,13 @@ try{
  const page=await context.newPage();await page.goto(origin);
  await page.getByRole('heading',{name:'My week',exact:true}).waitFor();
  const font=await page.evaluate(async()=>{
-  const faces=await document.fonts.load('650 14px "Exo 2"','Classic Shakshuka');
+  const faces=await document.fonts.load('650 14px "DM Sans"','Classic Shakshuka');
   return {loaded:faces.some(face=>face.status==='loaded'),title:getComputedStyle(document.querySelector('.meal-name')).fontFamily,button:getComputedStyle(document.querySelector('.week-bottom .green')).fontFamily};
  });
  assert.equal(font.loaded,true);
- assert.match(font.title,/^"Exo 2"/);
- assert.match(font.button,/^"Exo 2"/);
- const asset=await page.request.get(origin+'/fonts/exo-2-latin.woff2');
+ assert.match(font.title,/^"DM Sans"/);
+ assert.match(font.button,/^"DM Sans"/);
+ const asset=await page.request.get(origin+'/fonts/dm-sans.woff2');
  assert.equal(asset.status(),200);
  assert.equal(asset.headers()['content-type'],'font/woff2');
  assert.equal(await page.locator('.overview-cost').innerText(),'AED 0.00');
@@ -39,7 +39,7 @@ try{
  await page.waitForFunction(()=>[...document.querySelectorAll('.meal-open img')].every(i=>i.complete&&i.naturalWidth>0));
  if(process.env.MEALDAY_PLAN_PREVIEW)await page.screenshot({path:process.env.MEALDAY_PLAN_PREVIEW});
  if(process.env.PLAN_SCREENSHOT==='1')console.log('PLAN_SCREENSHOT '+(await page.screenshot()).toString('base64'));
- await page.getByRole('button',{name:/^Grocery list/}).click();await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();assert.match(await page.locator('body').evaluate(node=>getComputedStyle(node).fontFamily),/^"Exo 2"/);assert.equal(await page.locator('.grocery-done').innerText(),'2/2 done');
+ await page.getByRole('button',{name:/^Grocery list/}).click();await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();assert.match(await page.locator('body').evaluate(node=>getComputedStyle(node).fontFamily),/^"DM Sans"/);assert.equal(await page.locator('.grocery-done').innerText(),'2/2 done');
  await page.getByRole('button',{name:'Shop or share',exact:true}).click();
  await page.getByRole('heading',{name:'Shop or share',exact:true}).waitFor();
  await page.getByRole('button',{name:'Carrefour',exact:true}).click();
@@ -67,9 +67,9 @@ try{
   // between Playwright resolving a locator and evaluating its computed style.
   await p.waitForFunction(selector=>{
    const node=document.querySelector(selector);
-   return node?.isConnected&&getComputedStyle(node).fontFamily.startsWith('"Exo 2"');
+   return node?.isConnected&&getComputedStyle(node).fontFamily.startsWith('"DM Sans"');
   },selector,{timeout:5000});
-  assert.equal(await p.evaluate(async()=>(await document.fonts.load('650 14px "Exo 2"','Mealday')).some(face=>face.status==='loaded')),true);
+  assert.equal(await p.evaluate(async()=>(await document.fonts.load('650 14px "DM Sans"','Mealday')).some(face=>face.status==='loaded')),true);
   for(const width of [320,390]){
    await p.setViewportSize({width,height:844});
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),selector+' at '+width);
@@ -80,11 +80,11 @@ try{
  // The initial search field is replaced when ingredient options arrive.
  await page.locator('#kitchen-results [data-kitchen-item]').first().waitFor();
  await checkType(page,'#kitchen-search');
- await page.locator('.nav [data-view=plan]').click();await checkType(page,'.preferences-heading h1');
+ await page.locator('.nav [data-view=settings]').click();await page.locator('.setting-row[data-action=go-plan]').click();await checkType(page,'.preferences-heading h1');
  await page.locator('.nav [data-view=shopping]').click();await checkType(page,'#screen h1');
  await page.locator('.nav [data-view=settings]').click();await checkType(page,'.setting-row');
  await page.locator('[data-action=open-recipes]').click();await checkType(page,'#screen h1');
- await page.locator('.nav [data-view=plan]').click();
+ await page.locator('.nav [data-view=settings]').click();await page.locator('.setting-row[data-action=go-plan]').click();
  await page.locator('.preference-camera').click();await page.getByRole('heading',{name:'Food log',exact:true}).waitFor();await checkType(page,'#screen h1');
  const welcome=await browser.newPage({viewport:{width:390,height:844}});
  await welcome.goto(origin);

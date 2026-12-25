@@ -20,9 +20,9 @@ try {
  const signin=page.getByRole('button',{name:'Sign in / Create account',exact:true});
  await headline.waitFor();
  await page.waitForFunction(()=>{const hero=document.querySelector('.home-hero-art');return hero?.complete&&hero.naturalWidth>0;});
- await page.evaluate(()=>document.fonts.load('800 30px "Exo 2"','Mealday'));
- assert.match(await headline.evaluate(el=>getComputedStyle(el).fontFamily),/^"Exo 2"/);
- assert.equal(await page.locator('.home-wordmark').innerText(),'mealday');
+ await page.evaluate(()=>document.fonts.load('800 30px "DM Sans"','Mealday'));
+ assert.match(await headline.evaluate(el=>getComputedStyle(el).fontFamily),/^"DM Sans"/);
+ assert.equal(await page.locator('.home-wordmark').innerText(),'Mealday.');
  for (const [width,height] of [[320,640],[390,844],[768,900]]){
   await page.setViewportSize({width,height});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -59,7 +59,7 @@ try {
  assert.equal(new Set(saved.result.meals.map(m=>m.id)).size,5);
  for(const meal of saved.result.meals){assert.equal(meal.cuisine,'South Asian');assert.equal(meal.mealComplete,true);assert(meal.minutes<=30);}
  await page.locator('[data-store-quote]').getByText('AED '+saved.result.qualityFoodSubtotal.toFixed(2),{exact:true}).waitFor();
- await page.getByRole('button',{name:'Settings',exact:true}).click();
+ await page.getByRole('button',{name:'Profile',exact:true}).click();
  assert.equal(await page.getByRole('button',{name:'Manage subscription'}).count(),0);
  await page.getByRole('button',{name:/Contact us/}).click();
  const support=page.getByRole('dialog',{name:'Contact us'});

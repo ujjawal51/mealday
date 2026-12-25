@@ -1,3 +1,4 @@
+import {orangeIcons} from './orange-icons.js';
 import {recipeNeedsCorrection,currentRecipeRevision} from './recipe-corrections.js';
 import {recipeOnHold,planHasHeldRecipe} from './recipe-hold.js';
 import {loadCalorieTracker} from './lazy-calories.js';
@@ -59,7 +60,8 @@ const ICONS = {
   gear:'<path d="M10 3h4l.6 2.5 1.6.9 2.5-.7 2 3.4-1.9 1.8v2.2l1.9 1.8-2 3.4-2.5-.7-1.6.9L14 21h-4l-.6-2.5-1.6-.9-2.5.7-2-3.4 1.9-1.8v-2.2L3.3 9.1l2-3.4 2.5.7 1.6-.9L10 3Z"/><circle cx="12" cy="12" r="3"/>',
 };
 Object.assign(ICONS,{cloud:'<path d="M6 18a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 1 1 0 9Z"/>',download:'<path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/>',bell:'<path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5Zm5 3h4"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18m0-18c5 5 5 13 0 18"/>',share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4m-6 8 6 4"/>',shield:'<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/>'});
-const labels = {week:'My week',recipes:'Meals',shopping:'Shopping',pantry:'Kitchen',plan:'Preferences',calories:'Camera',settings:'Settings',history:'Cooking history',day:'Day plan','shop-share':'Shop or share','shop-week':'Shop ingredients'};
+Object.assign(ICONS,orangeIcons);
+const labels = {home:'Home',week:'My week',recipes:'Meals',shopping:'Shopping',pantry:'Kitchen',plan:'Preferences',calories:'Camera',settings:'Settings',history:'Cooking history',day:'Day plan','shop-share':'Shop or share','shop-week':'Shop ingredients'};
 function icon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[name]||'')+'</svg>';}
 const esc = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const money = amount => new Intl.NumberFormat('en-AE',{minimumFractionDigits:0,maximumFractionDigits:2}).format(amount);
@@ -151,9 +153,58 @@ function photo(meal){
   return publicImage((image==='/recipe-image-unavailable.svg'||!image)&&illustratedPhotoIds.has(meal.id)?'/recipes/'+meal.id+'.webp':image);
 }
 function meta(meal){return '<div class="meta"><span>'+icon('time')+esc(meal.minutes)+' min</span><span>'+esc(meal.cuisine)+'</span><span>'+esc(cap(meal.diet))+'</span></div>';}
+// Home uses the same catalogue, restrictions and favourite IDs as the library.
+let featured=[], slide=0, homeRequest=0;
+const navStyle={home:['House','Home'],week:['CalendarDays','Plan'],pantry:['Refrigerator','Kitchen'],shopping:['ShoppingBag','Shop'],settings:['UserRound','Profile']};
+function homeHero(){
+ const r=featured[slide];
+ const city=state.profile.city||'Dubai';
+ const title=r?recipeLabel(r.id,r.componentNames?.[0]||r.name):'';
+ return '<section class="md-hero">'+
+ '<img class="md-hero-photo" src="'+(r?esc(photo(r)):'/recipes/arab-shakshuka.webp')+'" alt="">'+
+ '<div class="md-hero-top">'+button('<small>Location</small><strong>'+icon('MapPin')+esc(city)+', UAE '+icon('ChevronDown')+'</strong>','go-plan','location')+
+ button('','md-search','glass','Search','aria-label="Search recipes"')+button('','weekly-reminder','glass','Bell','aria-label="Weekly reminder"')+'</div>'+
+ '<div class="md-copy"><h1>'+(!r?'Find your next meal':r.meals?.includes('breakfast')?'A little spice for breakfast':r.meals?.includes('lunch')?'A fresh idea for lunch':'Tonight’s dinner')+'</h1>'+
+ (r?'<p>'+esc(title)+' · '+esc(r.minutes)+' min</p>'+button('View recipe','recipe','green','','data-id="'+esc(r.id)+'"'):button('Browse recipes','md-search','green'))+'</div>'+
+ '<div class="md-dots">'+featured.slice(0,3).map((_,i)=>'<button data-action="md-slide" data-id="'+i+'" aria-label="Recipe '+(i+1)+'" aria-pressed="'+(i===slide)+'"></button>').join('')+'</div></section>';
+}
+function homeCard(r){
+ const saved=state.favorites.some(x=>x.id===r.id), attrs='data-id="'+esc(r.id)+'"';
+ const rating=state.recipeJournal?.[r.id]?.rating;
+ return '<article class="md-card"><button '+attrs+' data-action="recipe"><img src="'+esc(photo(r))+'" alt="">'+
+ '<span class="md-badge">'+(rating?icon('Star')+esc(rating):esc(r.cuisine))+'</span>'+
+ '<strong>'+esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))+'<small>'+icon('Clock')+esc(r.minutes)+' min · '+esc(cap(r.diet))+'</small></strong></button>'+
+ button('','md-save','md-save','Heart',attrs+' aria-label="'+(saved?'Unsave':'Save')+' recipe" aria-pressed="'+saved+'"')+'</article>';
+}
+function home(){
+ const picks=featured.slice(1,9);
+ return homeHero()+'<div class="md-sheet"><div class="md-cats">'+['Breakfast','Lunch','Dinner','More'].map((v,i)=>
+ '<button data-action="md-meal" data-id="'+(i<3?v.toLowerCase():'')+'"><span>'+(i===3?icon('LayoutGrid'):'<img alt="" src="/recipes/'+['mealday-whole-wheat-pancakes','chicken-rice','tomato-pasta'][i]+'.webp">')+'</span>'+v+'</button>').join('')+'</div>'+
+ catalogueNotice()+'<div class="md-title"><h2>Recipe picks</h2>'+button('See all','md-meal','text')+'</div>'+
+ (picks.length?'<div class="md-rail">'+picks.map(homeCard).join('')+'</div>':!featured.length?'<p role="status" id="md-loading">Finding recipes…</p>':'<p>Try another preference to see more recipes.</p>')+
+ '<div class="md-title"><h2>Your kitchen</h2>'+button('Saved recipes','md-saved','text')+'</div>'+
+ button('Cook from your pantry','go-pantry','ghost wide','Refrigerator')+button(state.result?'View weekly plan':'Plan your week',state.result?'go-week':'quick-start','green wide','CalendarDays')+'</div>';
+}
+async function loadHome(){
+ const token=++homeRequest;
+ try{
+  const data=await request('/api/recipes?'+new URLSearchParams({featured:'1',...recipeRestriction()}));
+  if(view!=='home'||token!==homeRequest)return;
+  featured=data.recipes;slide=0;screen.innerHTML=home();
+  if(!featured.length)$('#md-loading').textContent='No matches. Check your food preferences.';
+ }catch(e){
+  if(view==='home'&&token===homeRequest&&$('#md-loading'))$('#md-loading').textContent='Recipes unavailable. Open the recipe library to try again.';
+ }
+}
+function saveRecipe(r){
+ const found=state.favorites.some(x=>x.id===r.id);
+ state.favorites=found?state.favorites.filter(x=>x.id!==r.id):[...state.favorites,{id:r.id,name:r.name,minutes:r.minutes,cuisine:r.cuisine,diet:r.diet}];
+ persist();return !found;
+}
 function initNavigation(){
   for(const b of document.querySelectorAll('.nav button')) {
     const name=b.dataset.view;
+    if(navStyle[name]){b.innerHTML=icon(navStyle[name][0])+'<span>'+navStyle[name][1]+'</span>';continue;}
     b.innerHTML=icon(name==='calories'?'camera':name==='plan'?'plate':name==='settings'?'gear':name==='recipes'?'plate':name)+'<span>'+labels[name]+'</span>';
   }
 }
@@ -247,10 +298,11 @@ function render(){
   document.body.dataset.view=view;
   $('.nav').hidden=['welcome','quick-start','setup','recipe','account','add-grocery','shop-week'].includes(view);
   for(const b of document.querySelectorAll('.nav button')){
-    const active=b.dataset.view===view||(b.dataset.view==='week'&&view==='day')||(b.dataset.view==='shopping'&&view==='shop-share')||(b.dataset.view==='plan'&&view==='calories')||(b.dataset.view==='settings'&&view==='history');b.classList.toggle('active',active);
+    const active=b.dataset.view===view||(b.dataset.view==='week'&&view==='day')||(b.dataset.view==='shopping'&&view==='shop-share')||(b.dataset.view==='settings'&&['plan','calories'].includes(view))||(b.dataset.view==='home'&&view==='recipes')||(b.dataset.view==='settings'&&view==='history');b.classList.toggle('active',active);
     if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   }
   screen.setAttribute('aria-busy',String(busy&&view!=='setup'));
+  if(view==='home'){screen.innerHTML=home();void loadHome();}
   if(view==='welcome')screen.innerHTML=welcome();
   if(view==='quick-start')screen.innerHTML=quickStart();
   if(view==='setup'){
@@ -314,6 +366,7 @@ function week(){
     '<div class="overview-card week-shopping"><button class="grocery-link" type="button" data-action="go-shopping"><strong>Grocery list</strong><small>'+bought+'/'+total+' items bought</small></button>'+
     (bought<total?button('Shop ingredients','shop-week','week-shop','shopping','aria-label="Shop ingredients at '+esc(selectedReviewStore())+'"'):'')+'</div></section>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>'+planRecovery():'')+
+    '<div class="md-days">'+[...perDay.keys()].map(d=>button(DAYS[d].slice(0,3),'open-day','ghost','','data-id="'+d+'"')).join('')+'</div>'+
     '<section class="meal-list" aria-label="Planned meals">'+(rows||'<div class="empty">Generate your first plan.</div>')+'</section>'+
     '<div class="week-bottom">'+button(busy?'Planning…':'Rebuild plan','generate','green wide','refresh',busy?'disabled':'')+button('','go-plan','ghost icon-only','settings','aria-label="Plan preferences"')+'</div>'+
     '<div class="week-extras">'+pantryUsedSummary(result)+(rows?button('Share plan','share-plan','week-share-link','share'):'')+'</div>';
@@ -525,7 +578,7 @@ function recentRecipes(){
 }
 function renderRecipes(snapshot=false){
   if(!snapshot){
-    screen.innerHTML=heading('Recipe library','Find something you’ll enjoy making at home.')+
+    screen.innerHTML=heading(library.saved?'Saved recipes':library.meal?cap(library.meal):'Explore recipes','')+(library.meal?button('All recipes','md-meal','ghost small','back'):'')+
       '<div class="filter-row"><input class="control" type="search" id="search" aria-label="Search recipes" placeholder="Search recipes" value="'+esc(library.q)+'">'+
       '<select class="control" id="cuisine" aria-label="Filter cuisine"><option value="">All cuisines</option>'+['Emirati','Arab','South Asian','Turkish'].map(c=>'<option '+(c===library.cuisine?'selected':'')+'>'+c+'</option>').join('')+'</select>'+
       '<select class="control" id="diet" aria-label="Filter diet"><option value="">All diets</option>'+['Vegan','Vegetarian','Pescatarian','Non-vegetarian'].map(d=>'<option '+(d===library.diet?'selected':'')+'>'+d+'</option>').join('')+'</select>'+
@@ -554,7 +607,7 @@ async function loadRecipes(append=false){
   if(!append){library.rows=[];library.next=null;library.recent=[];}
   renderRecipes(true);
   try{
-    const q=new URLSearchParams({q:library.q,cuisine:library.cuisine,diet:library.diet,offset:String(append?library.next||0:0),...recipeRestriction()});
+    const q=new URLSearchParams({meal:library.meal||'',q:library.q,cuisine:library.cuisine,diet:library.diet,offset:String(append?library.next||0:0),...recipeRestriction()});
     const ids=(state.recentRecipeIds||[]).slice(0,10);
     const recent=new URLSearchParams({ids:ids.join(','),...recipeRestriction()});
     const [data,history]=await Promise.all([request('/api/recipes?'+q),!append&&ids.length&&!library.q?request('/api/saved-recipes?'+recent).catch(()=>null):null]);
@@ -733,11 +786,11 @@ function pantry(){
   const count=new Set([...Object.keys(state.pantry).filter(id=>state.pantry[id]>0),...markedPantry()]).size;
   const canCarryOver=Boolean(state.result?.plan?.length&&leftoverRows().length);
   const home=kitchenTab==='home';
-  return '<section class="kitchen-page"><header class="kitchen-head"><div>'+heading('Kitchen','Keep track of what you already have.')+'</div>'+
+  return '<section class="kitchen-page"><header class="kitchen-head"><div>'+heading('My kitchen','')+'</div>'+
     (canCarryOver?button('','review-leftovers','ghost icon-only kitchen-rollover','week','aria-label="Update pantry for next week" title="Update pantry for next week"'):'')+'</header>'+
-    '<div class="kitchen-summary">'+icon('pantry')+'<div><strong>'+count+' '+(count===1?'ingredient':'ingredients')+' at home</strong><p>Add amounts to deduct them from your grocery list.</p></div></div>'+
+    '<div class="md-pantry"><div class="kitchen-summary">'+icon('Refrigerator')+'<div><strong>'+count+' '+(count===1?'ingredient':'ingredients')+' at home</strong><p>Add amounts to deduct them from your grocery list.</p></div></div>'+
     (home?button('Find a dinner','pantry-dinners','green wide','plate'):'')+
-    '<div class="kitchen-tabs" role="group" aria-label="Kitchen lists">'+button('At home','kitchen-tab','kitchen-tab','','data-id="home" aria-pressed="'+home+'"')+
+    '</div><div class="kitchen-tabs" role="group" aria-label="Kitchen lists">'+button('At home','kitchen-tab','kitchen-tab','','data-id="home" aria-pressed="'+home+'"')+
     button('Don’t like','kitchen-tab','kitchen-tab','','data-id="dislike" aria-pressed="'+!home+'"')+'</div>'+
     '<p class="kitchen-hint">'+(home?'Select ingredients. Add amounts if you know them.':'Select ingredients to leave out of new plans and swap suggestions.')+'</p>'+
     '<label class="kitchen-search-label" for="kitchen-search">Find an ingredient</label><input class="control kitchen-search" id="kitchen-search" type="search" autocomplete="off" maxlength="100" placeholder="Rice, eggs, tomatoes…" value="'+esc(kitchenQuery)+'">'+
@@ -868,7 +921,7 @@ function recipeVisualMarkup(r,people,isSaved){
   const dots=poster?'<div class="gallery-dots" role="group" aria-label="Choose a recipe image">'+
     '<button type="button" aria-label="Show image 1 of 2: dish"></button>'+
     '<button type="button" aria-label="Show image 2 of 2: ingredients"></button></div>':'';
-  return '<div class="recipe-gallery"><div class="gallery-track" role="region" aria-label="Recipe images"'+(poster?' aria-roledescription="carousel" tabindex="0"':'')+'>'+
+  return '<div class="recipe-gallery"><span class="md-detail-title">Recipe details</span><div class="gallery-track" role="region" aria-label="Recipe images"'+(poster?' aria-roledescription="carousel" tabindex="0"':'')+'>'+
     picture+poster+'</div>'+back+save+'</div>'+dots;
 }
 
@@ -940,12 +993,13 @@ function renderRecipeDetail(r){
     '<section class="guided-cook recipe-panel"><h2 class="recipe-kicker guided-title" tabindex="-1">Step '+(guidedStep+1)+' of '+r.steps.length+'</h2><progress class="guided-progress" max="'+r.steps.length+'" value="'+(guidedStep+1)+'" aria-label="Cooking progress"></progress><p>'+esc(r.steps[guidedStep])+'</p><details '+(guidedStep===0?'open':'')+'><summary>Ingredients for this meal · '+people+' '+(people===1?'serving':'servings')+'</summary>'+ingredientRows+'</details>'+renderCookingTimer()+'<div class="guided-actions">'+button('Previous','guide-prev','ghost','',''+(guidedStep===0?'disabled':''))+button(guidedStep===r.steps.length-1?'Finish':'Next step','guide-next','green')+'</div></section>')+'</div>';
 
   screen.innerHTML=catalogueNotice()+'<article class="recipe-page"><div class="recipe-visual">'+recipeVisualMarkup(r,people,isSaved)+'</div><h1 tabindex="-1">'+esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))+'</h1>'+mealComponents(r)+
-    '<div class="recipe-cook-entry"><strong>'+esc(r.minutes)+' min total</strong>'+button(guidedStep===null?'Start cooking':'Resume cooking','cook-entry','green','right')+'</div>'+
+    '<div class="md-stats"><div>'+icon('Clock')+'Duration<strong>'+esc(r.minutes)+' min</strong></div><div>'+icon('ChefHat')+'Cuisine<strong>'+esc(r.cuisine||'Mixed')+'</strong></div><label for="recipe-servings">'+icon('UsersRound')+'Servings<input id="recipe-servings" aria-label="Recipe servings" class="control" type="number" min="1" max="24" value="'+people+'"></label></div>'+
+    '<div class="recipe-cook-entry">'+button(guidedStep===null?'Start cooking':'Resume cooking','cook-entry','green','right')+'</div>'+
     (index<0?'<div class="recipe-plan-entry">'+button('Add to my plan','place-recipe','green wide','plus')+'</div>':'')+
-    '<div class="recipe-servings"><label for="recipe-servings">Recipe servings</label><input id="recipe-servings" class="control" type="number" min="1" max="24" value="'+people+'">'+(people!==state.profile.people?'<small>Your weekly grocery list still covers '+state.profile.people+' '+(state.profile.people===1?'person':'people')+'.</small>':'')+'</div>'+renderNutrition(r)+
+    '<div class="recipe-servings">'+(people!==state.profile.people?'<small>Your weekly grocery list still covers '+state.profile.people+' '+(state.profile.people===1?'person':'people')+'.</small>':'')+'</div>'+
     '<section class="recipe-panel recipe-actions"><h2 class="recipe-kicker">Recipe notes</h2><div>'+button(cooked?'Cooked':'Mark as cooked','cooked','cook-check'+(cooked?' marked':''),'check','aria-pressed="'+cooked+'" aria-label="'+(cooked?'Undo cooked mark':'Mark as cooked')+'"')+'<div class="recipe-rating" role="group" aria-label="Rate this recipe">'+stars+'</div></div>'+(cooked?'<div class="cooking-record-summary"><p>Last cooked: '+esc(cookingDate(lastCook?.cookedAt))+'</p>'+button('Log another cook','log-cook','ghost small','plus')+'</div>':'')+'</section>'+
-    '<div class="recipe-tabs" role="group" aria-label="Recipe sections">'+['ingredients','instructions'].map(tab=>button(cap(tab),'recipe-tab','recipe-tab','','data-id="'+tab+'" aria-pressed="'+(detailTab===tab)+'"')).join('')+'</div>'+
-    (detailTab==='ingredients'?ingredientRows:instructions)+button('Report a recipe issue','report-recipe','ghost small')+'<details class="recipe-panel recipe-quality"><summary>Kitchen test pending · cooking notes</summary><p>Quantities, cooking time and taste have not been validated by Mealday in a kitchen. The '+esc(r.minutes)+' min total is an estimate; allow extra time on your first cook.</p><p>Ingredient amounts are scaled to '+people+' '+(people===1?'serving':'servings')+'. Check ingredient labels for raw, cooked or drained quantities. Your ratings and cooking history are personal feedback.</p></details>'+(guidedStep===null?renderCookingTimer():'')+'<label class="personal-notes"><span>Your notes</span><textarea id="recipe-note" maxlength="2000" placeholder="Add a note to this recipe…">'+esc(entry.note||'')+'</textarea></label>'+
+    '<div class="recipe-tabs" role="group" aria-label="Recipe sections">'+['ingredients','instructions','nutrition'].map(tab=>button(tab==='instructions'?'Method':cap(tab),'recipe-tab','recipe-tab','','data-id="'+tab+'" aria-pressed="'+(detailTab===tab)+'"')).join('')+'</div>'+
+    (detailTab==='ingredients'?ingredientRows:detailTab==='nutrition'?'':instructions)+'<div class="md-nutrition" '+(detailTab==='nutrition'?'':'hidden')+'>'+(renderNutrition(r)||'Nutrition unavailable for this recipe.')+'</div>'+button('Report a recipe issue','report-recipe','ghost small')+'<details class="recipe-panel recipe-quality"><summary>Kitchen test pending · cooking notes</summary><p>Quantities, cooking time and taste have not been validated by Mealday in a kitchen. The '+esc(r.minutes)+' min total is an estimate; allow extra time on your first cook.</p><p>Ingredient amounts are scaled to '+people+' '+(people===1?'serving':'servings')+'. Check ingredient labels for raw, cooked or drained quantities. Your ratings and cooking history are personal feedback.</p></details>'+(guidedStep===null?renderCookingTimer():'')+'<label class="personal-notes"><span>Your notes</span><textarea id="recipe-note" maxlength="2000" placeholder="Add a note to this recipe…">'+esc(entry.note||'')+'</textarea></label>'+
     (index>=0?button('Swap this meal','swaps','recipe-swap ghost','swap','data-index="'+index+'"'):'')+
     (r.source?'<p class="recipe-source"><a href="'+esc(r.source)+'" target="_blank" rel="noopener noreferrer">'+esc(r.sourceName||'Recipe source')+'</a>'+(r.licence?' · '+esc(r.licence):'')+'</p>':'')+'</article>';
   mountRecipeGallery();
@@ -1127,6 +1181,21 @@ document.addEventListener('click',async event=>{
   if(b.dataset.view){setView(b.dataset.view);if(b.dataset.view==='calories'){if(calorieTracker)void calorieTracker.enter();return;}$('#main').focus({preventScroll:true});return;}
   if(b.dataset.calorie){await calorieTracker?.click(b);return;}
   const {action,id,index}=b.dataset;
+  if(action==='md-home'){setView('home');return;}
+  if(action==='md-slide'){
+    slide=Number(id);screen.querySelector('.md-hero').outerHTML=homeHero();return;
+  }
+  if(action==='md-save'){
+    const r=featured.find(row=>row.id===id);if(!r)return;
+    const saved=saveRecipe(r);b.setAttribute('aria-pressed',String(saved));b.setAttribute('aria-label',saved?'Unsave recipe':'Save recipe');return;
+  }
+  if(['md-search','md-meal','md-saved','open-recipes'].includes(action)){
+    clearTimeout(libraryDelay);++recipeSequence;
+    Object.assign(library,{meal:id||'',q:'',cuisine:'',diet:'',rows:[],recent:[],next:null,saved:action==='md-saved',loading:false});
+    setView('recipes');if(library.saved)await loadRecipes();
+    if(action==='md-search')$('#search')?.focus();
+    return;
+  }
   if(action==='pantry-dinners'){
     const moduleUrl='/pantry-dinners.js';
     try{
@@ -1211,7 +1280,7 @@ document.addEventListener('click',async event=>{
   else if(action==='welcome-back'){if(state.result)setView('week');else window.history.back();}
   else if(action==='log-cook'&&detail){logCook(detail);renderRecipeDetail(detail);notify('Another cook added to your history.');}
   else if(action==='go-plan')setView('plan');
-  else if(action==='open-recipes')setView('recipes');
+
   else if(action==='share-plan')sharePlan();
   else if(action==='share-app')openDialog('Share Mealday','Copy this link to invite someone.','<input class="control" readonly aria-label="Mealday link" value="'+esc(location.origin)+'"><p class="quick-help">Select the link and copy it into your preferred messaging app.</p>');
   else if(action==='privacy')showPrivacy();
@@ -1292,7 +1361,7 @@ document.addEventListener('click',async event=>{
   else if(action==='close'){if(!deletingAccount)dialog.close();}
   else if(action==='refresh-recipes'){if(view==='recipe')openLinkedRecipe();else await loadRecipes();}
   else if(action==='more')await loadRecipes(true);
-  else if(action==='saved'){clearTimeout(libraryDelay);library.saved=!library.saved;renderRecipes();await loadRecipes();}
+  else if(action==='saved'){clearTimeout(libraryDelay);library.meal='';library.saved=!library.saved;renderRecipes();await loadRecipes();}
   else if(action==='clear-recipe-filters'){clearTimeout(libraryDelay);library.q='';library.cuisine='';library.diet='';renderRecipes();await loadRecipes();}
   else if(action==='kitchen-tab'&&['home','dislike'].includes(id)){
     kitchenTab=id;render();screen.querySelector('.kitchen-tab[aria-pressed="true"]')?.focus({preventScroll:true});
@@ -1303,9 +1372,7 @@ document.addEventListener('click',async event=>{
   else if(action==='timer')startTimer();
   else if(action==='timer-cancel'){cookingTimer.cancel();if(detail)renderRecipeDetail(detail);}
   else if(action==='favorite'&&detail){
-    const r=detail,found=state.favorites.some(x=>x.id===r.id);
-    state.favorites=found?state.favorites.filter(x=>x.id!==r.id):[...state.favorites,{id:r.id,name:r.name,minutes:r.minutes,cuisine:r.cuisine,diet:r.diet}];
-    persist();renderRecipeDetail(r);if(view==='recipes'&&library.saved)renderRecipes(true);
+    const r=detail;saveRecipe(r);renderRecipeDetail(r);if(view==='recipes'&&library.saved)renderRecipes(true);
   } else if(action==='cooked'&&detail){
     const r=detail;
     if(hasCooked(cookingHistory,r.id)){cookingHistory=undoCookedMark(cookingHistory,r.id,new Date().toISOString());persistHistory();}
@@ -1606,7 +1673,7 @@ function welcome(){
     return '<button type="button" class="preview-phone '+position+'" data-action="preview-slide" data-id="'+index+'" tabindex="-1" aria-label="'+esc(item.description)+'"><span class="preview-device">'+item.body+'</span></button>';
   }).join('');
   const dots=productPreviews.map((item,index)=>'<button type="button" class="preview-dot" data-action="preview-slide" data-id="'+index+'" aria-label="'+esc(item.title)+'" aria-pressed="'+(index===previewSlide)+'"></button>').join('');
-  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline"><div class="home-hero"><div class="home-wordmark">mealday</div><img class="home-hero-art" src="/mealday-welcome-chef.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async"></div><h1 id="home-headline">Plan your week</h1><p class="home-first-plan">Meal plans and grocery lists, free to try.</p><div class="home-start">'+button('Quick start','quick-start','green home-primary','right')+'<div class="home-secondary">'+button('Sign in / Create account','account-login','home-signin')+button('Guided setup','start-setup','home-signin')+'</div></div></section><section class="home-previews" aria-label="Explore Mealday"><div class="preview-carousel" aria-label="Mealday feature previews">'+previews+'</div><div class="preview-controls"><div class="preview-dots">'+dots+'</div>'+button(previewAutoplayIcon(),'preview-toggle','preview-autoplay','','aria-label="'+(previewAutoplayPaused?'Play slideshow':'Pause slideshow')+'" aria-pressed="'+previewAutoplayPaused+'"')+'</div><div class="wizard-footer"><div class="welcome-account-links">'+button('Calorie tracker','open-calories')+'</div></div></section></div>';
+  return '<div class="phone-welcome reference-welcome mealday-home"><section class="home-intro" aria-labelledby="home-headline"><div class="home-hero"><div class="home-wordmark">Mealday<span>.</span></div><img class="home-hero-art" src="/recipes/arab-shakshuka.webp" alt="" width="880" height="1010" fetchpriority="high" decoding="async"></div><h1 id="home-headline">Plan your week</h1><p class="home-first-plan">Plan your meals, use what’s in your kitchen and shop within budget.</p><div class="home-start">'+button('Quick start','quick-start','green home-primary','right')+'<div class="home-secondary">'+button('Sign in / Create account','account-login','home-signin')+button('Guided setup','start-setup','home-signin')+button('Explore meals','md-home','home-signin')+'</div></div></section><section class="home-previews" aria-label="Explore Mealday"><div class="preview-carousel" aria-label="Mealday feature previews">'+previews+'</div><div class="preview-controls"><div class="preview-dots">'+dots+'</div>'+button(previewAutoplayIcon(),'preview-toggle','preview-autoplay','','aria-label="'+(previewAutoplayPaused?'Play slideshow':'Pause slideshow')+'" aria-pressed="'+previewAutoplayPaused+'"')+'</div><div class="wizard-footer"><div class="welcome-account-links">'+button('Calorie tracker','open-calories')+'</div></div></section></div>';
 }
 let previewAutoplayPaused=Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),previewHovered=false;
 const previewSlideshow=createPreviewSlideshow({count:productPreviews.length,initial:previewSlide,
@@ -1885,7 +1952,7 @@ function planSettings(){
     '<div class="setting-list">'+settingRow('Kitchen pantry','go-pantry','Manage ingredients you already have')+'</div><button class="button green wide" '+(busy?'disabled':'')+'>'+icon('refresh')+(busy?'Building your plan…':'Apply & rebuild plan')+'</button></form>';
 }
 function settingRow(label,action,note=''){
-  const symbols={'open-calories':'camera','edit-name':'people','edit-setup':'leaf','open-recipes':'recipes','go-history':'week','go-pantry':'pantry','go-home':'hob','review-setup':'check','language':'globe','weekly-reminder':'bell','cloud-account':'cloud','export-backup':'download','share-plan':'share','privacy':'shield','clear-saved':'heart','settings-reset':'refresh'};
+  const symbols={'md-saved':'Heart','go-plan':'SlidersHorizontal','contact':'MessageCircle','share-app':'Share2','terms':'Lock','rate-app':'Star','request-feature':'MessageCircle','delete-account':'Trash2','open-calories':'ScanLine','edit-name':'people','edit-setup':'leaf','open-recipes':'recipes','go-history':'week','go-pantry':'pantry','go-home':'hob','review-setup':'check','language':'globe','weekly-reminder':'bell','cloud-account':'cloud','export-backup':'download','share-plan':'share','privacy':'shield','clear-saved':'heart','settings-reset':'refresh'};
   const disabled=(action==='share-plan'&&!state.result)||(action==='delete-account'&&deletingAccount);
   return '<button type="button" class="setting-row '+(['clear-saved','settings-reset'].includes(action)?'setting-destructive':'')+'" data-action="'+action+'" '+(disabled?'disabled':'')+'><span class="setting-symbol" aria-hidden="true">'+icon(symbols[action]||'gear')+'</span><span class="setting-label"><strong>'+esc(label)+'</strong>'+(note?'<small>'+esc(note)+'</small>':'')+'</span><span class="setting-chevron" aria-hidden="true">›</span></button>';
 }
@@ -1900,9 +1967,10 @@ function cookingHistoryPage(){
 function settings(){
  const section=(title,content)=>'<section class="settings-section"><h2>'+title+'</h2><div class="setting-list">'+content+'</div></section>';
  const reminder=state.reminder,account=cloudBackup.info().account;
- return '<div class="phone-settings simple-settings"><header class="settings-heading"><h1>Settings</h1></header>'+
- '<div class="settings-profile"><div><h2>'+esc(state.profile.name?'Hi, '+state.profile.name:'Your kitchen')+'</h2><p>Shopping at '+esc(state.profile.shop||'your preferred supermarket')+'</p></div>'+button('','edit-name','ghost icon-only','edit','aria-label="Edit your name"')+'<span class="settings-profile-badge">'+(account?'Signed in':'Guest')+'</span></div>'+
- section('App',settingRow('Plan preferences','go-plan')+settingRow('Recipe library','open-recipes')+settingRow('Scan a meal','open-calories')+settingRow('Rate Mealday','rate-app')+settingRow('Request a feature','request-feature')+settingRow('Language','language','English')+settingRow('Reset saved meals','clear-saved')+settingRow('Reset suggested meal history','reset-suggestions'))+
+ return '<div class="phone-settings simple-settings"><header class="settings-heading"><h1>My profile</h1></header>'+
+ '<div class="settings-profile"><span class="md-avatar">'+esc((state.profile.name||'M').trim().slice(0,1).toUpperCase())+'</span><div><h2>'+esc(state.profile.name?'Hi, '+state.profile.name:'Your kitchen')+'</h2><p>Shopping at '+esc(state.profile.shop||'your preferred supermarket')+'</p></div>'+button('','edit-name','ghost icon-only','edit','aria-label="Edit your name"')+'<span class="settings-profile-badge">'+(account?'Signed in':'Guest')+'</span></div>'+
+ section('Your activity',settingRow('Saved recipes','md-saved')+settingRow('Cooking history','go-history'))+
+ section('Preferences',settingRow('Plan preferences','go-plan')+settingRow('Recipe library','open-recipes')+settingRow('Scan a meal','open-calories')+settingRow('Rate Mealday','rate-app')+settingRow('Request a feature','request-feature')+settingRow('Language','language','English')+settingRow('Reset saved meals','clear-saved')+settingRow('Reset suggested meal history','reset-suggestions'))+
  section('Notifications','<button class="setting-row reminder-row" type="button" data-action="weekly-reminder"><span class="setting-label"><strong>Weekly plan reminder</strong><small>'+(reminder?DAYS[reminder.day]+' at '+reminder.time:'Sunday at 10:00')+' — download a calendar reminder</small></span><span class="reminder-toggle" aria-hidden="true"><span></span></span></button>')+
  section('Support',settingRow('Share Mealday','share-app')+settingRow('Contact us','contact','Send a private message'))+
  section('Legal',settingRow('Privacy policy','privacy')+settingRow('Terms of service','terms'))+
@@ -2031,7 +2099,7 @@ function openLinkedRecipe(){
     if(target===recipeOrigin)window.scrollTo(0,recipeScroll);
   }
 }
-setView(location.hash==='#pantry'?'pantry':location.hash==='#shopping'?'shopping':location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
+setView(location.hash==='#home'?'home':location.hash==='#pantry'?'pantry':location.hash==='#shopping'?'shopping':location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
 openLinkedRecipe();
 window.addEventListener('hashchange',openLinkedRecipe);
 window.mealdayStarted=true;

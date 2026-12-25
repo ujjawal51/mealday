@@ -190,7 +190,13 @@ export async function api(request:Request,url:URL,pricing?:{packs:Record<string,
       const offset=Math.min(10000,Math.max(0,Number.parseInt(url.searchParams.get('offset')||'0',10)||0));
       const byDiet:Record<string,string>={Vegan:'vegan',Vegetarian:'vegetarian',Pescatarian:'fish','Non-vegetarian':'meat'};
       const match=browsingMatch(url);
-      const matches=[...catalog.values()].filter(r=>match(r)&&(!q||r.name.toLowerCase().includes(q))&&(!cuisine||r.cuisine===cuisine)&&(!diet||r.diet===byDiet[diet]));
+      const meal=url.searchParams.get('meal');
+      const matches=[...catalog.values()].filter(r=>match(r)&&(!meal||r.mealTypes.some(value=>value===meal))&&(!q||r.name.toLowerCase().includes(q))&&(!cuisine||r.cuisine===cuisine)&&(!diet||r.diet===byDiet[diet]));
+      if(url.searchParams.get('featured')==='1'){
+        const ids=['arab-shakshuka','mealday-chicken-tikka','target-desi-prawn-patia','mealday-whole-wheat-pancakes','tomato-pasta','chicken-rice'];
+        const rank=(r:Recipe)=>ids.includes(r.id)?ids.indexOf(r.id):ids.length;
+        matches.sort((a,b)=>rank(a)-rank(b));
+      }
       return json({recipes:matches.slice(offset,offset+18).map(summary), count:matches.length, next:offset+18<matches.length?offset+18:null});
     }
     if (path.startsWith('/api/recipe/') && method==='GET') {
