@@ -92,6 +92,8 @@ footer button{height:50px;background:var(--o);color:white;flex:1;border-radius:3
 .counter button{width:42px;height:40px;color:#142a30;font-size:22px;font-weight:500}
 .counter output{text-align:center;min-width:24px}
 .art{font-size:20px;display:grid;place-items:center}
+.list:has(img) .art{width:64px;flex-shrink:0}
+.list .art img{width:64px;height:37px;object-fit:contain}
 .tiles,.pills,.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .tiles{max-width:335px;margin:auto}
 .tiles .choice{width:calc((100% - 20px)/3);min-height:clamp(90px,25vw,107px);flex-direction:column;padding:10px 4px;gap:9px;font-size:13px;font-weight:550;line-height:1.2;overflow-wrap:anywhere}

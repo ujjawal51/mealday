@@ -92,7 +92,12 @@ try {
       await root.locator('[aria-label="Increase Children"]').click();
       assert.match(await root.locator('.note').innerText(),/3 servings/);
     }
-    if(n===2)await pick(2);
+    if(n===2){
+      const logos=root.locator(".list .art img");
+      assert.equal(await logos.count(),8);
+      await logos.evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+      await pick(2);
+    }
     if(n===3){
       await root.locator('#budget').fill('0');
       assert(await root.locator('footer button').isDisabled());

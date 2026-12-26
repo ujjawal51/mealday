@@ -1,3 +1,4 @@
+const storeLogos = { LuLu:"lulu", Carrefour:"carrefour", "Union Coop":"union-coop", Nesto:"nesto", Spinneys:"spinneys", Waitrose:"waitrose", Choithrams:"choithrams", QualityFood:"qualityfood" };
 const mealKeys = ['breakfast', 'lunch', 'dinner'];
 const photos = ['uae-machboos','emirati-fish-machboos','arab-mujadara','mealday-chicken-tikka','mealday-quick-turkish-bulgur'];
 const cuisineKeys = ['UAE mix', 'Emirati', 'Arab', 'South Asian', 'Turkish'];
@@ -208,7 +209,8 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
     const cards=opts(s).map((label,i)=>{
       const on=a[s].includes(i);
       const glyph=Array.isArray(glyphs[s])?glyphs[s][i]:glyphs[s];
-      const art=s===7?'<img src="/recipes/'+photos[i]+'.webp" alt="">':glyph?line(glyph):'';
+      const logo=s===2 && storeLogos[label];
+      const art=logo?'<img src="/stores/'+logo+'.webp" alt="">':s===7?'<img src="/recipes/'+photos[i]+'.webp" alt="">':glyph?line(glyph):'';
       return `<button class="choice" data-i="${i}" aria-pressed="${on}">${art?'<span class="art">'+art+'</span>':''}${label}${tiles?'':'<i aria-hidden="true">'+(on?'✓':group==='pills'?'+':'')+'</i>'}</button>`;
     }).join('');
     const halal=s===8?`<div class="goals"><button id="halal" class="choice" aria-pressed="${rules.has('halal')}">${icon('check')} Halal meat only<i aria-hidden="true">${rules.has('halal')?'✓':''}</i></button></div>
