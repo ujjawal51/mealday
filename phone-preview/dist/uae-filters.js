@@ -1,4 +1,4 @@
-const storeLogos = { LuLu:"lulu", Carrefour:"carrefour", "Union Coop":"union-coop", Nesto:"nesto", Spinneys:"spinneys", Waitrose:"waitrose", Choithrams:"choithrams", QualityFood:"qualityfood" };
+export const storeLogos = { LuLu:"lulu", Carrefour:"carrefour", "Union Coop":"union-coop", Nesto:"nesto", Spinneys:"spinneys", Waitrose:"waitrose", Choithrams:"choithrams", QualityFood:"qualityfood" };
 const mealKeys = ['breakfast', 'lunch', 'dinner'];
 const photos = ['uae-machboos','emirati-fish-machboos','arab-mujadara','mealday-chicken-tikka','mealday-quick-turkish-bulgur'];
 const cuisineKeys = ['UAE mix', 'Emirati', 'Arab', 'South Asian', 'Turkish'];

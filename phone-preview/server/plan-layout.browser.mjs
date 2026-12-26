@@ -37,6 +37,15 @@ try{
  assert.equal(await page.getByRole('button',{name:'Share plan',exact:true}).isEnabled(),true);
  assert.match(await page.locator('.grocery-link').innerText(),/2\/2 items bought/);
  await page.waitForFunction(()=>[...document.querySelectorAll('.meal-open img')].every(i=>i.complete&&i.naturalWidth>0));
+ for(const width of [320,390,430]){
+  await page.setViewportSize({width,height:844});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const img=await first.locator("img").boundingBox();
+  const swap=await first.locator(".plan-meal-swap").boundingBox();
+  const title=await first.locator(".meal-name").boundingBox();
+  assert(img.width>=80&&swap.width>=44&&swap.x+swap.width<=title.x);
+ }
+ await page.setViewportSize({width:390,height:844});
  if(process.env.MEALDAY_PLAN_PREVIEW)await page.screenshot({path:process.env.MEALDAY_PLAN_PREVIEW});
  if(process.env.PLAN_SCREENSHOT==='1')console.log('PLAN_SCREENSHOT '+(await page.screenshot()).toString('base64'));
  await page.getByRole('button',{name:/^Grocery list/}).click();await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();assert.match(await page.locator('body').evaluate(node=>getComputedStyle(node).fontFamily),/^"DM Sans"/);assert.equal(await page.locator('.grocery-done').innerText(),'2/2 done');

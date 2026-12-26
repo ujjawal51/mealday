@@ -180,3 +180,57 @@ body.uae-filter-page #main,body.uae-filter-page .nav{display:none!important}
 body.uae-filter-page #uae-filters{width:100%;height:100dvh;background:#fff8e9;overflow:hidden}
 body #screen .uae-difference{display:flex;gap:12px;align-items:center;width:100%;background:#e2f3e9;color:#104d40;border:0;border-radius:17px;text-align:left;padding:14px;margin:12px 0;font-size:14px}
 .uae-difference span{flex:1}.uae-difference small{display:block;font-size:12px;margin-top:4px}.uae-difference svg{width:21px;height:21px}
+
+/* Weekly planner */
+html body[data-view=week]{background:#fff8e9;--tomato:#dc3925;--cocoa:#572015}
+body[data-view=week] #main{padding: max(16px,env(safe-area-inset-top)) clamp(12px,4vw,20px) calc(100px + env(safe-area-inset-bottom))}
+#screen .plan-greeting{display:flex;flex-wrap:nowrap;gap:8px;margin:0 0 16px}
+body #screen .plan-greeting h1{margin:0 auto 0 0;font-size:clamp(25px,7.6vw,34px);font-weight:900;letter-spacing:-1.5px;color:var(--cocoa);white-space:nowrap}
+#screen .plan-greeting .button{background:white;border:1px solid #efdfc9;border-radius:30px;min-height:42px;box-shadow:none;color:var(--cocoa);gap:5px;padding:5px 10px}
+#screen .shop-pill{min-width:0;max-width:48%;font-weight:700;font-size:13px}
+#screen .shop-pill img{width:29px;height:26px;object-fit:contain}
+#screen .shop-pill svg:last-child{width:14px;transform:rotate(90deg)}
+#screen .plan-greeting .week-lock{width:42px;padding:0;flex:none}
+#screen .week-lock[aria-pressed=true]{background:var(--cocoa);color:#fff;border-color:var(--cocoa)}
+#screen .plan-overview{background:#ffce58;border-radius:24px;padding:15px 14px 13px;color:var(--cocoa);gap:12px 0;margin:0;grid-template-columns:1fr 1fr}
+body #screen .plan-overview .overview-card{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;min-width:0;background:none;border:0;border-radius:0;padding:0 12px 0 0;color:inherit}
+#screen .overview-card>span{font-size:12px;color:inherit;font-weight:700;line-height:1.2}
+#screen .overview-cost strong{font-size:clamp(19px,5.9vw,27px);letter-spacing:-.9px;font-weight:900;color:inherit}
+#screen .week-budget progress{height:7px;background:#fff2c8}
+#screen .week-budget progress::-webkit-progress-bar{background:#fff2c8}
+#screen .week-budget progress::-webkit-progress-value{background:var(--tomato);border-radius:8px}
+body #screen .plan-overview .week-shopping{padding:0 0 0 12px;border-left:1px solid #d8992d}
+#screen .grocery-link strong{display:flex;align-items:center;gap:4px;font-size:17px;letter-spacing:-.6px}
+#screen .grocery-link svg{width:16px;height:16px}
+#screen .grocery-link small{color:#693d1e;font-size:12px}
+body #screen .week-shopping .week-shop{background:#cd301c!important;border-radius:32px!important;font-size:12px;min-height:39px;font-weight:750;line-height:1.15;padding:6px}
+#screen .plan-overview .uae-difference{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr auto auto;background:#fff2c8;color:#632719;padding:9px 10px;gap:6px;font-size:12px;margin:0;border-radius:13px;flex-wrap:wrap}
+#screen .uae-difference span{text-align:right;white-space:nowrap}
+#screen .uae-difference svg{width:16px;height:16px}
+body #screen .md-days{margin:15px 0 26px;gap:5px;justify-content:center}
+body #screen .md-days .button.ghost:not(.active){background:white;border-radius:24px;border:1px solid #efdfc9;color:var(--cocoa);font-size:13px;max-width:none;font-weight:750;min-height:40px}
+body #screen .md-days .button.ghost:active{background:#ffce58}
+#screen .meal-list{gap:26px}
+body #screen .meal-row{--thumb:clamp(83px,25vw,123px);display:block;position:relative;background:white;border:1px solid #f0e2cc;border-radius:22px;padding:20px 12px 14px;box-shadow:0 4px 12px #6b390509}
+body #screen .meal-row-continuation{margin-top:-16px;padding-top:14px}
+body #screen .meal-row>.meal-day{left:50%;top:0;transform:translate(-50%,-50%);color:#8d291b;background:#ffe5d6;border-radius:18px;min-height:26px;padding:3px 16px;font-size:13px;font-weight:800;letter-spacing:0}
+body #screen .meal-row .meal-open{width:100%;display:flex;align-items:center;gap:15px;padding:0}
+body #screen .meal-row .meal-open img{width:var(--thumb);height:var(--thumb);object-fit:cover;border-radius:17px}
+body #screen .meal-row .meal-name{font-size:clamp(16px,4.5vw,20px);line-height:1.18;font-weight:800;letter-spacing:-.55px;margin:6px 0 0}
+#screen .meal-row .meal-tag{color:#a62e1a;background:#fff1e8;font-size:11.5px;font-weight:700;padding:3px 9px}
+#screen .meal-row .meal-components,#screen .meal-row .meal-recommendation{font-size:12px;color:#716256;margin:4px 0 0}
+body #screen .meal-row .meal-open .meta{margin-top:8px;gap:5px 11px;font-size:13px;color:#685949}
+body #screen .meal-row .meal-open .meta span{border:0;padding:0;gap:3px}
+#screen .meal-row .meta span:nth-child(3){font-weight:750;color:var(--cocoa)}
+body #screen .meal-row>.plan-meal-swap{position:absolute;left:calc(var(--thumb) - 24px);top:calc(50% + var(--thumb) / 2 - 35px);width:44px;height:44px;min-width:44px;padding:0;border:4px solid white;box-shadow:0 2px 6px #58241b20;background:var(--tomato);color:white}
+body #screen .meal-row>.plan-meal-swap svg{width:18px;height:18px;color:white}
+body #screen .week-bottom .green{background:var(--tomato)!important;border-radius:32px!important}
+@media(max-width:365px){
+ #screen .plan-overview{padding:12px 10px}
+ #screen .plan-greeting .shop-pill{font-size:12px;padding:4px 7px}
+ #screen .grocery-link strong{font-size:15px}
+ #screen .plan-overview .uae-difference{grid-template-columns:1fr auto;font-size:11.5px}
+ #screen .week-shop svg,#screen .uae-difference svg{display:none}
+ body #screen .meal-row .meal-open{gap:12px}
+ body #screen .meal-row .meal-open .meta{gap:4px 7px;font-size:12px}
+}

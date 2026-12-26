@@ -1,4 +1,4 @@
-import {openUaeFilters} from './uae-filters.js';
+import {openUaeFilters,storeLogos} from './uae-filters.js';
 import {orangeIcons} from './orange-icons.js';
 import {recipeNeedsCorrection,currentRecipeRevision} from './recipe-corrections.js';
 import {recipeOnHold,planHasHeldRecipe} from './recipe-hold.js';
@@ -28,6 +28,8 @@ let previousWizardStep=-1;
 let wizardStory=null,storyCardsPaused=false;
 const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const ICONS = {
+  locked:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
+  unlocked:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0m-4 8v2"/>',
   bolt:'<path d="M13.5 2 4 14h7l-.5 8L20 10h-7z"/>',
   camera:'<rect x="2.5" y="6.5" width="19" height="14" rx="3"/><path d="M7 6.5l2-3h6l2 3"/><circle cx="12" cy="13.5" r="3.25"/>',
   week:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-14 5h2m4 0h2"/>',
@@ -357,7 +359,8 @@ function weeklyComparison(p,result){
  const diff=Math.round(baseline*100)-Math.round(cost*100);
  const label=hasSpend?(diff===0?'Same as usual':diff>0?'Est. weekly savings':'Est. extra this week')
    :(diff===0?'On budget':diff>0?'Under budget':'Over budget');
- return '<button class="uae-difference" data-action="uae-filters">'+icon('Wallet')+'<span><strong>'+label+(diff?' · AED '+priceMoney(Math.abs(diff)/100):'')+'</strong><small>'+(hasSpend?'Usual':'Budget')+' AED '+priceMoney(baseline)+' · '+(retail?'Product subtotal':'Estimate')+' AED '+priceMoney(cost)+'</small></span>'+icon('right')+'</button>';
+ const detail=(hasSpend?'Usual spend':'Budget')+' AED '+money(baseline);
+ return '<button class="uae-difference" data-action="uae-filters">'+icon('wallet')+'<strong>'+label+(diff?' · AED '+money(Math.abs(diff)/100):'')+'</strong><span>'+detail+'</span>'+icon('right')+'</button>';
 }
 function week(){
   const result=state.result,p=state.profile;
@@ -369,21 +372,38 @@ function week(){
     const tag=hasCooked(cookingHistory,m.id)?'Cooked':selected?.[2]||m.cuisine;
     const cost=Number.isFinite(m.ingredientCost)?'<span title="Estimated cost of ingredients used">AED '+money(m.ingredientCost*p.people)+'</span>':'';
     const dayLabel=first?button(DAYS[m.day],'open-day','meal-day','','data-id="'+m.day+'" aria-label="View '+DAYS[m.day]+' meal plan"'):'';
-    return '<article class="meal-row'+(first?'':' meal-row-continuation')+'">'+dayLabel+'<button class="meal-open" type="button" data-action="recipe" data-id="'+esc(m.id)+'"><img loading="lazy" src="'+photo(m)+'" alt=""><div class="meal-body"><h3 class="meal-name">'+esc(recipeLabel(m.id,m.componentNames?.[0]||m.name))+'</h3>'+((perDay.get(m.day)>1||p.ramadanMeals?.length)?'<p class="planned-meal-type">'+esc(mealSlot(m.meal))+'</p>':'')+mealComponents(m)+(tag?'<span class="meal-tag">'+esc(tag)+'</span>':'')+'<div class="meta"><span>'+icon('time')+m.minutes+' min</span><span>'+icon('people')+p.people+'</span>'+cost+'</div>'+(m.recommendationReason?'<p class="meal-recommendation">'+esc(m.recommendationReason)+'</p>':'')+'</div></button>'+button('','swaps','ghost plan-meal-swap','swap','data-index="'+index+'" aria-label="Swap '+esc(DAYS[m.day]+' '+m.meal)+'" title="Swap meal" '+(busy?'disabled':''))+'</article>';
+    const slot=perDay.get(m.day)>1||p.ramadanMeals?.length?mealSlot(m.meal):'';
+    const badge=slot||tag;
+    return `<article class="meal-row${first?'':' meal-row-continuation'}">
+      ${dayLabel}
+      <button class="meal-open" type="button" data-action="recipe" data-id="${esc(m.id)}">
+        <img loading="${index<3?'eager':'lazy'}" src="${photo(m)}" alt="">
+        <div class="meal-body">
+          ${badge?'<span class="meal-tag">'+esc(badge)+'</span>':''}
+          <h3 class="meal-name">${esc(recipeLabel(m.id,m.componentNames?.[0]||m.name))}</h3>
+          ${mealComponents(m)}
+          <div class="meta"><span>${icon('time')}${m.minutes} min</span><span>${icon('people')}${p.people}</span>${cost}</div>
+          ${m.recommendationReason?'<p class="meal-recommendation">'+esc(m.recommendationReason)+'</p>':''}
+        </div>
+      </button>
+      ${button('','swaps','plan-meal-swap','swap','data-index="'+index+'" aria-label="Swap '+esc(DAYS[m.day]+' '+m.meal)+'" title="Swap meal" '+(busy?'disabled':''))}
+    </article>`;
   }).join('');
   const items=result?.items.filter(item=>item.packs>0)||[];
   const extras=state.extraGroceries||[],total=items.length+extras.length;
   const bought=items.filter(item=>state.checked.includes(item.key)).length+extras.filter(i=>i.checked).length;
   const preferred=p.shop||'Any supermarket';
   const locked=isPlanLocked();
-  const lockControl=result?.plan?.length?button(locked?'Unlock plan':'Lock plan','toggle-plan-lock','ghost week-lock','','aria-pressed="'+locked+'" '+(busy?'disabled':'')):'';
-  return '<header class="plan-greeting"><h1>My week</h1>'+lockControl+
-    button(esc(preferred),'go-plan','shop-pill','shopping','aria-label="Supermarket preferences, '+esc(preferred)+'"')+'</header>'+
+  const lockLabel=locked?'Unlock plan':'Lock plan';
+  const lockControl=result?.plan?.length?button('','toggle-plan-lock','week-lock',locked?'locked':'unlocked','aria-label="'+lockLabel+'" title="'+lockLabel+'" aria-pressed="'+locked+'" '+(busy?'disabled':'')):'';
+  const mark=storeLogos[preferred]?'<img src="/stores/'+storeLogos[preferred]+'.webp" alt="">':icon('shopping');
+  return '<header class="plan-greeting"><h1>My week</h1>'+
+    button(mark+'<span>'+esc(preferred==='Any supermarket'?'Any store':preferred)+'</span>'+icon('right'),'go-plan','shop-pill','','aria-label="Supermarket preferences, '+esc(preferred)+'"')+lockControl+'</header>'+
     '<section class="plan-overview" aria-label="Weekly budget and groceries">'+quoteCard()+
-    '<div class="overview-card week-shopping"><button class="grocery-link" type="button" data-action="go-shopping"><strong>Grocery list</strong><small>'+bought+'/'+total+' items bought</small></button>'+
-    (bought<total?button('Shop ingredients','shop-week','week-shop','shopping','aria-label="Shop ingredients at '+esc(selectedReviewStore())+'"'):'')+'</div></section>'+
+    '<div class="overview-card week-shopping"><button class="grocery-link" type="button" data-action="go-shopping"><strong>Grocery list '+icon('right')+'</strong><small>'+bought+'/'+total+' items bought</small></button>'+
+    (bought<total?button('Shop ingredients','shop-week','week-shop','shopping','aria-label="Shop ingredients at '+esc(selectedReviewStore())+'"'):'')+'</div>'+weeklyComparison(p,result)+'</section>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>'+planRecovery():'')+
-    weeklyComparison(p,result)+'<div class="md-days">'+[...perDay.keys()].map(d=>button(DAYS[d].slice(0,3),'open-day','ghost','','data-id="'+d+'"')).join('')+'</div>'+
+    '<div class="md-days" role="group" aria-label="View day">'+[...perDay.keys()].map(d=>button(DAYS[d].slice(0,3),'open-day','ghost','','data-id="'+d+'"')).join('')+'</div>'+
     '<section class="meal-list" aria-label="Planned meals">'+(rows||'<div class="empty">Generate your first plan.</div>')+'</section>'+
     '<div class="week-bottom">'+button(busy?'Planning…':'Rebuild plan','generate','green wide','refresh',busy?'disabled':'')+button('','go-plan','ghost icon-only','settings','aria-label="Plan preferences"')+'</div>'+
     '<div class="week-extras">'+pantryUsedSummary(result)+(rows?button('Share plan','share-plan','week-share-link','share'):'')+'</div>';
