@@ -58,9 +58,14 @@ try {
  await nav('pantry');
  await page.waitForSelector('[data-kitchen-item]');
  await check('kitchen');
+ await action('go-history').click();
+ await page.getByRole('heading',{name:'Cooking history'}).waitFor();
+ await action('go-pantry').click();
+ await action('kitchen-scan').click();
+ await page.locator('[data-stage=capture]').waitFor();
  await nav('settings');
  await check('profile');
- assert.equal(await page.locator('.profile-page .settings-section .setting-row').count(),14);
+ assert.equal(await page.locator('.profile-page .settings-section .setting-row').count(),16);
  assert.equal(await action('delete-account').count(),0);
  const actions=await page.locator('.profile-page [data-action]').evaluateAll(nodes=>nodes.map(n=>n.dataset.action));
  assert.equal(new Set(actions).size,actions.length);
@@ -82,7 +87,8 @@ try {
   await check('profile'+width);
   assert.equal(await page.locator('#screen').evaluate(el=>el.getBoundingClientRect().width),Math.min(width,await page.locator('main').evaluate(el=>el.getBoundingClientRect().width)));
  }
- await page.locator('#profile-tools summary').click();
+ assert.equal(await page.getByText('Kitchen & backup',{exact:true}).count(),0);
+ assert(await action('settings-reset').isVisible());
  assert(await action('export-backup').isVisible());
  await action('go-plan').click();
  await check('plan');

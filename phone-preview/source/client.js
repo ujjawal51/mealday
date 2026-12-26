@@ -314,7 +314,7 @@ function render(){
   document.body.dataset.view=view;
   $('.nav').hidden=['welcome','quick-start','setup','recipe','account','add-grocery','shop-week'].includes(view);
   for(const b of document.querySelectorAll('.nav button')){
-    const active=b.dataset.view===view||(b.dataset.view==='week'&&view==='day')||(b.dataset.view==='shopping'&&view==='shop-share')||(b.dataset.view==='settings'&&['plan','calories'].includes(view))||(b.dataset.view==='home'&&view==='recipes')||(b.dataset.view==='settings'&&view==='history');b.classList.toggle('active',active);
+    const active=b.dataset.view===view||(b.dataset.view==='week'&&view==='day')||(b.dataset.view==='shopping'&&view==='shop-share')||(b.dataset.view==='settings'&&view==='plan')||(b.dataset.view==='home'&&view==='recipes')||(b.dataset.view==='pantry'&&['history','calories'].includes(view));b.classList.toggle('active',active);
     if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   }
   screen.setAttribute('aria-busy',String(busy&&view!=='setup'));
@@ -911,7 +911,7 @@ function pantry(){
     (canCarryOver?button('','review-leftovers','ghost icon-only kitchen-rollover','week','aria-label="Update pantry for next week" title="Update pantry for next week"'):'')+'</header>'+
     '<div class="md-pantry"><div class="kitchen-summary">'+icon('Refrigerator')+'<div><strong>'+count+' '+(count===1?'ingredient':'ingredients')+' at home</strong><p>Add amounts to deduct them from your grocery list.</p></div></div>'+
     (home?button('Find a dinner','pantry-dinners','green wide','plate'):'')+
-    '</div><div class="kitchen-tabs" role="group" aria-label="Kitchen lists">'+button('At home','kitchen-tab','kitchen-tab','','data-id="home" aria-pressed="'+home+'"')+
+    '</div><div class="kitchen-links">'+button('Scan a meal','kitchen-scan','ghost')+button('Cooking history','go-history','ghost')+'</div><div class="kitchen-tabs" role="group" aria-label="Kitchen lists">'+button('At home','kitchen-tab','kitchen-tab','','data-id="home" aria-pressed="'+home+'"')+
     button('Don’t like','kitchen-tab','kitchen-tab','','data-id="dislike" aria-pressed="'+!home+'"')+'</div>'+
     '<p class="kitchen-hint">'+(home?'Select ingredients. Add amounts if you know them.':'Select ingredients to leave out of new plans and swap suggestions.')+'</p>'+
     '<label class="kitchen-search-label" for="kitchen-search">Find an ingredient</label><input class="control kitchen-search" id="kitchen-search" type="search" autocomplete="off" maxlength="100" placeholder="Rice, eggs, tomatoes…" value="'+esc(kitchenQuery)+'">'+
@@ -1374,6 +1374,15 @@ document.addEventListener('click',async event=>{
   else if(action==='cloud-local'||action==='cloud-remote'){try{await cloudBackup.resolve(action==='cloud-local');dialog.close();}catch(e){notify(e.message);}}
   else if(action==='grocery-add')setView('add-grocery');
   else if(action==='grocery-cancel')setView('shopping');
+  else if(action==='kitchen-scan'){
+    try{
+      const tracker=await openCalories();
+      if(view!=='pantry')return;
+      setView('calories');
+      void tracker.enter();
+      screen.querySelector('[data-calorie="capture"]')?.click();
+    }catch{notify('Could not open the scanner. Please try again.');}
+  }
   else if(action==='open-calories'){setView('calories');}
   else if(action==='retry-plan-prices'||action==='estimate-plan'){
     if(busy||!planRetry||planRetry.state!==state||planRetry.view!==view)return;
@@ -2097,7 +2106,7 @@ function settingRow(label,action,note=''){
 function cookingDate(value){return value?new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)):'Date not recorded';}
 function cookingHistoryPage(){
   const entries=historyEntries(cookingHistory),recipes=new Set(entries.map(e=>e.recipeId));
-  return '<div class="subpage-back">'+button('Back to settings','go-settings','ghost','back')+'</div><header class="utility-heading"><h1>Cooking history</h1><p>Saved independently of your meal plan.</p></header>'+
+  return '<div class="subpage-back">'+button('Back to kitchen','go-pantry','ghost','back')+'</div><header class="utility-heading"><h1>Cooking history</h1><p>Saved independently of your meal plan.</p></header>'+
     '<div class="surface-card cooking-history-summary"><strong>'+entries.length+(entries.length===1?' cook':' cooks')+'</strong><p>'+recipes.size+(recipes.size===1?' recipe':' recipes')+' · Rebuilding your plan keeps this history.</p></div>'+
     (entries.length?'<ul class="cooking-history-list">'+entries.map(e=>'<li class="surface-card"><span class="history-check" aria-hidden="true">'+icon('check')+'</span><div><h2>'+esc(e.name||'Previously cooked recipe')+'</h2><p>'+esc(cookingDate(e.cookedAt))+(e.cookedAt?'':' · imported from your earlier saved marks')+'</p>'+button('View recipe','recipe','ghost small','right','data-id="'+esc(e.recipeId)+'"')+'</div></li>').join('')+'</ul>':'<div class="surface-card empty">No cooked meals yet. Mark a recipe as cooked to start your history.'+button('Browse recipes','open-recipes','ghost small','right')+'</div>');
 }
@@ -2120,9 +2129,7 @@ function settings(){
  ${group('Notifications',row('Weekly plan reminder','weekly-reminder',reminder?DAYS[reminder.day]+' at '+reminder.time+' · Calendar reminder':'Choose a day and time for your calendar'))}
  ${group('Support',row('Share Mealday','share-app')+row('Contact us','contact')+row('Manage subscription','subscription'))}
  ${group('Legal',row('Privacy policy','privacy')+row('Terms of service','terms'))}
- ${group('Account',row(account?'Account & sync':'Sign in','cloud-account')+row('Plan preferences','go-plan')+row('Recipe library','open-recipes')+(account?row(deletingAccount?'Deleting account…':'Delete my account','delete-account'):''))}
- <details id="profile-tools" ${screen.querySelector('#profile-tools[open]')?'open':''}><summary>Kitchen & backup</summary><div class="setting-list">
- ${row('Saved recipes','md-saved')+row('Cooking history','go-history')+row('Scan a meal','open-calories')+row('Download kitchen backup','export-backup')+row('Reset this kitchen','settings-reset')}</div></details>
+ ${group('Account',row(account?'Account & sync':'Sign in','cloud-account')+row('Plan preferences','go-plan')+row('Recipe library','open-recipes')+row('Download kitchen backup','export-backup')+row('Reset this kitchen','settings-reset')+(account?row(deletingAccount?'Deleting account…':'Delete my account','delete-account'):''))}
  </div>`;
 }
 function readFeedbackDraft(){

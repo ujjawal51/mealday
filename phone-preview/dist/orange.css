@@ -341,17 +341,16 @@ body[data-view=settings] #main{max-width:560px}
 #screen .profile-page .account-state{background:#fff3ce;color:var(--dark);font-size:12px;font-weight:750;padding:6px 11px;border-radius:18px}
 #screen .profile-page .settings-section{margin:21px 0 0}
 body #screen .profile-page .settings-section h2{color:var(--dark);font-weight:750;padding:0;margin-bottom:10px}
-#screen .profile-page .setting-list,#profile-tools{background:white;border-radius:21px;border:1px solid #f3dfcd;overflow:hidden}
+#screen .profile-page .setting-list{background:white;border-radius:21px;border:1px solid #f3dfcd;overflow:hidden}
 #screen .profile-page .setting-row{min-height:50px;padding:12px 16px;gap:10px;border-color:#f9e9dc}
-#screen .profile-page .setting-row strong,#profile-tools summary{font-weight:600;font-size:15px;letter-spacing:-.18px;color:#39241c}
+#screen .profile-page .setting-row strong{font-weight:600;font-size:15px;letter-spacing:-.18px;color:#39241c}
 #screen .profile-page .setting-row small{font-size:12px;color:#795f50;margin-top:3px}
 #screen .profile-page .setting-chevron{display:block;color:#946048;font-size:20px}
 #screen .profile-page [data-action=delete-account] strong{color:var(--berry)}
 #screen .profile-page [data-action=delete-account] .setting-chevron{display:none}
-#profile-tools{margin-top:14px}
-#profile-tools summary{padding:15px;cursor:pointer}
-#screen #profile-tools .setting-list{border:0;border-top:1px solid #f9e9dc;border-radius:0}
 .profile-page .reminder-toggle{background:#ddcdbf;width:34px;height:20px;margin-right:3px}
 .profile-page .reminder-toggle>span{top:-1px;left:-1px;border-color:#f4e6da;box-shadow:0 1px 3px #0002}
 .profile-page .scheduled{background:var(--berry)}
 .profile-page .scheduled>span{left:14px}
+.kitchen-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+body #screen .kitchen-links .button{font-size:14px;min-height:44px;padding:8px 4px;margin:0;background:white;color:#562017;border:1px solid #f3dfcd;border-radius:16px}
