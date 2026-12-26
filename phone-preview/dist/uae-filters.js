@@ -239,11 +239,13 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
     view.scrollTop=reset?0:old;
     if(account){
       const container=$('#google');
+      container.addEventListener('google-busy',event=>{if(container.isConnected)$('footer button').disabled=event.detail;});
       signIn(container,()=>{
         if(!container.isConnected||saving)return;
         container.textContent='Signed in';
         const proceed=$('footer button');
         proceed.textContent='Build my week';
+        proceed.disabled=false;
         proceed.click();
       });
     }
@@ -311,6 +313,7 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
       if(s===COUNT-1&&offerAccount()){s=ACCOUNT;draw();return;}
       saving = true;
       b.disabled = true;
+      b.setAttribute('aria-busy','true');
       b.textContent = 'Building your week…';
       try {
         await save(profile(), d.estimate === 'true');
@@ -319,6 +322,7 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
         const msg = $('#problem');
         msg.textContent = err.message;
         msg.scrollIntoView({ block: 'center' });
+        b.removeAttribute('aria-busy');
         b.disabled = false;
         b.textContent = d.estimate ? 'Use catalogue estimate' : 'Build my week';
         if (err.retryEstimate && !$('[data-estimate]'))

@@ -305,3 +305,12 @@ main.login{max-width:none}
  .cuisines .choice{font-size:15px;padding:11px}
  .diets img{height:65px;width:74px}
 }
+
+/* Keep sign-in feedback in the same panel as the Google button. */
+#google .google-loading{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;margin:0 auto;background:#fff;border:1px solid #f3dfcd;border-radius:28px;font-size:15px;font-weight:650;color:#562017}
+#google div:not([hidden])+.google-loading{background:none;border:0;min-height:34px;font-size:13px}
+#google div:empty+.google-loading{min-height:44px}
+.google-loading:before,footer [aria-busy=true]:before{content:"";border:2.5px solid #ffdbbf;border-top-color:#cf351e;border-radius:50%;width:16px;height:16px;animation:google-spin .75s linear infinite}
+footer [aria-busy=true]:before{border-color:#ffffff70;border-top-color:white}
+footer button[aria-busy=true]{opacity:1}
+@keyframes google-spin{to{transform:rotate(360deg)}}
