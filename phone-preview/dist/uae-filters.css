@@ -112,9 +112,6 @@ footer button{height:50px;background:var(--o);color:white;flex:1;border-radius:3
 .portrait{display:grid;place-items:center;width:clamp(68px,12vh,100px);aspect-ratio:1;margin:0 auto 18px;border-radius:50%;object-fit:cover;background:var(--o);font-size:48px}
 .search{margin:20px 0 0}
 .search input[type=search]{border-radius:32px;text-align:center;max-width:265px;margin:0 auto 14px;font-size:15px;padding:12px}
-.coach{display:flex;align-items:center;justify-content:center}
-.coach img{width:82px;height:86px;object-fit:contain}
-.coach span{background:#c9eef7;border-radius:18px 18px 18px 3px;padding:12px;max-width:210px;font-size:14px}
 #google{width:min(320px,100%);text-align:center}
 #google button{background:white;border-radius:26px;width:100%;padding:12px}
 .legal,.google-signin-status{font-size:13px;margin:12px auto}
@@ -122,7 +119,6 @@ footer button{height:50px;background:var(--o);color:white;flex:1;border-radius:3
 .row{padding:9px;justify-content:flex-start;text-align:left}
 .row small{color:#8d3725}
 #estimate,#problem{text-align:center;margin-top:10px}
-.ticket{text-align:left}
 label {
   display: block;
   font-size: 13px;
@@ -150,57 +146,6 @@ input {
 }
 .pair {
   align-items: flex-start;
-}
-.ticket {
-  background: var(--selected);
-  border-radius: 26px;
-  color: white;
-  padding: 21px 20px;
-  margin: 16px 0 20px;
-  position: relative;
-  overflow: hidden;
-}
-.ticket small {
-  color: #d0efc8;
-}
-.ticket strong {
-  display: block;
-  letter-spacing: -2px;
-  font-size: 43px;
-  margin: 5px 0 15px;
-}
-.ticket .cost {
-  font-size: 13px;
-  font-weight: 570;
-}
-.bar {
-  height: 8px;
-  margin: 6px 0 13px;
-  border-radius: 8px;
-  background: #ffffff20;
-}
-.bar b {
-  display: block;
-  height: 100%;
-  background: #ffae78;
-  border-radius: 8px;
-  transform-origin: left;
-  transition: width 0.35s;
-}
-.bar:last-of-type b {
-  background: #c7ef97;
-}
-.ticket em {
-  display: block;
-  border-top: 1px dashed #ffffff4f;
-  font-style: normal;
-  padding-top: 12px;
-  font-size: 12px;
-  color: #e3f4ed;
-}
-.ticket svg {
-  width: 25px;
-  height: 25px;
 }
 .number {
   font-size: 64px;
@@ -329,5 +274,4 @@ main.login{max-width:none}
   .tiles{gap:7px}
   .tiles .choice{width:calc((100% - 14px)/3);font-size:12px}
   .member{padding-inline:10px;gap:7px}
-  .ticket strong{font-size:34px}
 }

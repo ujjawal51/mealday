@@ -49,7 +49,7 @@ try{
  if(process.env.MEALDAY_PLAN_PREVIEW)await page.screenshot({path:process.env.MEALDAY_PLAN_PREVIEW});
  if(process.env.PLAN_SCREENSHOT==='1')console.log('PLAN_SCREENSHOT '+(await page.screenshot()).toString('base64'));
  await page.getByRole('button',{name:/^Grocery list/}).click();await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();assert.match(await page.locator('body').evaluate(node=>getComputedStyle(node).fontFamily),/^"DM Sans"/);assert.equal(await page.locator('.grocery-done').innerText(),'2/2 done');
- await page.getByRole('button',{name:'Shop or share',exact:true}).click();
+ await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Shop or share',exact:true}).click();
  await page.getByRole('heading',{name:'Shop or share',exact:true}).waitFor();
  await page.getByRole('button',{name:'Carrefour',exact:true}).click();
  assert.match(await page.getByRole('link',{name:'Open Carrefour'}).getAttribute('href'),/^https:\/\/www\.carrefouruae\.com/);

@@ -6,7 +6,7 @@ import {createApp} from './app.mjs';
 
 const server=createServer().listen(0,'127.0.0.1');await once(server,'listening');
 const origin='http://127.0.0.1:'+server.address().port;
-const carrot={id:'425',name:'Carrots 500 g',variant:'',image:'',available:true,cents:550,url:'https://www.qualityfood.ae/products/carrots'};
+const carrot={id:'425',name:'Carrots 500 g',variant:'',image:'/groceries/carrot.webp',available:true,cents:550,url:'https://www.qualityfood.ae/products/carrots'};
 let first=true,price=5593,lookups=0;
 server.on('request',createApp({origin,store:{},qualityFood:async q=>{
   if (/^ingredient \d+$/.test(q)) {
@@ -25,6 +25,11 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(data=>localStorage.setItem('mealday.android.v1',JSON.stringify(data)),state);
   await page.goto(origin);await page.locator('.nav [data-view="shopping"]').click();
+  await page.locator('.grocery-bar').getByText('AED 11.00').waitFor();
+  const carrots=page.locator('.basket-row').filter({hasText:'Carrots'});
+  assert.equal(await carrots.locator('img').getAttribute('src'),'/groceries/carrot.webp');
+  assert.equal(await carrots.locator('.price').innerText(),'AED 11.00');
+  assert.equal(await carrots.locator('.basket-buy-quantity').innerText(),'2 × Carrots 500 g');
   await page.getByRole('button',{name:'Shop at QualityFood'}).click();
   const card=name=>page.locator('.sw-card').filter({has:page.getByRole('heading',{name,exact:true})});
   await page.getByRole('heading',{name:'Still needed · 2'}).waitFor();
@@ -48,7 +53,7 @@ try{
   await page.getByRole('heading',{name:'Grocery list'}).waitFor();
   // Changes survive revisiting the list. A partial cart stays open for resolution.
   await page.route('https://www.qualityfood.ae/cart/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Retailer cart</h1>'}));
-  await page.getByRole('button',{name:'Order matched items at QualityFood'}).click();
+  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Order matched items at QualityFood'}).click();
   await page.getByRole('link',{name:'Open partial QualityFood cart'}).waitFor();
   await page.locator('.sw-cart[href*="/cart/"]').waitFor();
   assert.match(await page.locator('.sw-cart').getAttribute('href'),/cart\/908:1/);
@@ -60,7 +65,7 @@ try{
   await page.getByRole('button',{name:'Select',exact:true}).click();
   await page.getByRole('link',{name:'Open QualityFood cart · 3'}).waitFor();
   await page.getByRole('button',{name:'Back to grocery list'}).click();
-  await page.getByRole('button',{name:'Order matched items at QualityFood'}).click();
+  await page.getByRole('button',{name:'Checkout at QualityFood'}).click();
   await page.waitForURL('https://www.qualityfood.ae/cart/**');
   assert.match(page.url(),/425:2,120:1,908:1/);
   // The same priced packs must drive the plan, grocery list, review and retailer link.

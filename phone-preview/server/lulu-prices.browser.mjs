@@ -18,7 +18,7 @@ try{
  const context=await browser.newContext({viewport:{width:390,height:844}});
  await context.addCookies([{name:'mealday_session',value:'a'.repeat(43),url:origin}]);
  const page=await context.newPage();await page.goto(origin);
- await page.waitForSelector('body[data-view="week"]');await page.locator('[data-action="go-shopping"]').click();await page.getByRole('button',{name:'Prices & product options',exact:true}).click();
+ await page.waitForSelector('body[data-view="week"]');await page.locator('[data-action="go-shopping"]').click();await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Prices & product options',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.lulu-connection')?.textContent.includes('configured'));
  assert.equal(calls,0);
  await page.getByRole('button',{name:'Find LuLu price',exact:true}).first().click();
@@ -49,7 +49,7 @@ try{
  await page.evaluate(()=>{Date.now=window.realTestNow;});
  // With a fully matched single-item basket, label the total as a LuLu reference subtotal.
  state.result.items.pop();state.result.total=10;
- await page.reload();await page.waitForSelector('body[data-view="week"]');await page.locator('[data-action="go-shopping"]').click();await page.getByRole('button',{name:'Prices & product options',exact:true}).click();
+ await page.reload();await page.waitForSelector('body[data-view="week"]');await page.locator('[data-action="go-shopping"]').click();await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Prices & product options',exact:true}).click();
  await page.getByRole('button',{name:'Find LuLu price',exact:true}).click();await page.getByRole('button',{name:'Use this product',exact:true}).last().click();
  await page.waitForFunction(()=>document.querySelector('.basket-row .price')?.textContent.includes('AED 11.95'));
  assert.equal(await page.locator('.shopping-head .section-caption').textContent(),'LuLu UAE online subtotal');
@@ -98,7 +98,7 @@ try{
  assert.match(await reviewPage.getByRole('link',{name:'Open Carrefour'}).getAttribute('href'),/carrefouruae\.com/);
  assert.equal(await reviewPage.getByRole('button',{name:'Find LuLu products'}).count(),0);
  await reviewPage.getByRole('button',{name:'Back to grocery list'}).click();
- await reviewPage.getByRole('button',{name:'Order matched items at QualityFood'}).click();
+ await reviewPage.locator('.list-tools summary').click();await reviewPage.getByRole('button',{name:'Order matched items at QualityFood'}).click();
  await reviewPage.getByText('QualityFood UAE',{exact:true}).waitFor();
  await reviewContext.close();console.log('LuLu phone browser passed: main-row selected prices, mixed and complete totals, pack changes, expiry and failure restoration, preferred-store routing, alternatives, explicit QualityFood cart, responsive layout, no secret exposure.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
