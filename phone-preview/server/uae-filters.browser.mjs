@@ -50,6 +50,13 @@ try {
   await page.goto(origin);
   await page.locator('.entry-splash').waitFor();
   await snap('splash');
+  for (const width of [320,390,412,510,576,768]) {
+    await page.setViewportSize({width,height:844});
+    const splash = page.locator('.entry-splash');
+    assert.deepEqual(await splash.boundingBox(), {x:0,y:0,width,height:844});
+    assert.equal(await page.locator('#main').evaluate(el=>getComputedStyle(el).backgroundColor), 'rgb(239, 69, 47)');
+  }
+  await page.setViewportSize({width:390,height:844});
   await page.locator('.entry-welcome').waitFor();
   await page.selectOption('#entry-city','Sharjah');
   assert.equal(await page.locator('.home-previews, .preview-carousel').count(), 0);
