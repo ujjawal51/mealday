@@ -272,9 +272,16 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
         return send(404,{error:'API route not found.'});
       }
       if(!['GET','HEAD'].includes(req.method))return send(405,{error:'Method not allowed.'});
+      if(path==='/login.html'||path==='/signup.html')return send(302,{}, {Location:'/#login'});
+      // A tab with pre-deploy HTML may request a client bundle that has rotated out.
+      if(/^\/client-[a-f0-9]{12}\.js$/.test(path)){
+        const html=await readFile(resolve(staticRoot,'index.html'),'utf8');
+        const current=html.match(/src="(\/client-[a-f0-9]{12}\.js)"/)?.[1];
+        if(current&&path!==current)return send(302,{}, {Location:current});
+      }
       const file=resolve(staticRoot,'.'+decodeURIComponent(path==='/'?'/index.html':path));
       if(!file.startsWith(staticRoot+sep))return send(403,{error:'Forbidden.'});
-      try{const bytes=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':/^\/(?:client|engine|calories)-[0-9a-f]{12}\.js$/.test(path)?'public, max-age=31536000, immutable':'no-cache','Referrer-Policy':'strict-origin-when-cross-origin'});res.end(req.method==='HEAD'?undefined:bytes);}catch{return send(404,{error:'Not found.'});}
+      try{const bytes=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':/^\/(?:client|engine|calories)-[0-9a-f]{12}\.js$/.test(path)?'public, max-age=31536000, immutable':extname(file)==='.html'?'no-store':'no-cache','Referrer-Policy':'strict-origin-when-cross-origin'});res.end(req.method==='HEAD'?undefined:bytes);}catch{return send(404,{error:'Not found.'});}
     }catch(error){send(error.status||503,{error:error.status?error.message:'The database is unavailable. Your local data is still on this device.'});}
     async function body(maxBytes=2*1024*1024,tooLarge='Backup is too large.'){
       const chunks=[];let size=0;

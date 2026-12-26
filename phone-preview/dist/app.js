@@ -1202,7 +1202,7 @@ document.addEventListener('click',async event=>{
   if(action==='entry-options'){
     openDialog('More options','', '<div class="entry-options">'+
       button('Quick start','quick-start','ghost wide','bolt')+
-      button('Guided setup','start-setup','ghost wide','SlidersHorizontal')+
+      button('Guided setup','uae-filters','ghost wide','SlidersHorizontal')+
       button('Explore meals','md-home','ghost wide','CookingPot')+
       button('Calorie tracker','open-calories','ghost wide','Flame')+'</div>');
     return;
@@ -1262,7 +1262,7 @@ document.addEventListener('click',async event=>{
   else if(action==='setup-account-back'){if(setupAccountBusy)return;error='';setupAccountMode='choice';wizardStory='benefits';setView('setup',false);}
   else if(action==='setup-account-guest'||action==='setup-account-continue'){await finishOnboarding();}
   else if(action==='cloud-account'){openCloudAccount();}
-  else if(action==='account-login'){location.href='/login.html';}
+  else if(action==='account-login'){showFilters(true);}
   else if(action==='account-signup'){location.href='/signup.html';}
   else if(action==='cloud-connect'){await cloudBackup.init();openCloudAccount();}
   else if(action==='cloud-retry'){await cloudBackup.retry();}
@@ -2000,7 +2000,7 @@ function settings(){
  section('Support',settingRow('Share Mealday','share-app')+settingRow('Contact us','contact','Send a private message'))+
  section('Legal',settingRow('Privacy policy','privacy')+settingRow('Terms of service','terms'))+
  section('Account',settingRow(deletingAccount?'Deleting account…':'Delete my account','delete-account'))+
- '<details class="settings-extra"><summary>Kitchen &amp; backup</summary><div class="setting-list">'+settingRow('Edit your name','edit-name')+settingRow('Profile & food preferences','edit-setup')+settingRow('Cooking history','go-history')+settingRow('Review setup · '+steps.length+' steps','review-setup')+settingRow('Welcome screen','go-home')+settingRow('Backup & login','cloud-account')+settingRow('Download kitchen backup','export-backup')+settingRow('Share meal plan','share-plan')+settingRow('Reset this kitchen','settings-reset')+'</div></details></div>';
+ '<details class="settings-extra"><summary>Kitchen &amp; backup</summary><div class="setting-list">'+settingRow('Edit your name','edit-name')+settingRow('Profile & food preferences','edit-setup')+settingRow('Cooking history','go-history')+settingRow('Review filters','uae-filters')+settingRow('Welcome screen','go-home')+settingRow('Backup & login','cloud-account')+settingRow('Download kitchen backup','export-backup')+settingRow('Share meal plan','share-plan')+settingRow('Reset this kitchen','settings-reset')+'</div></details></div>';
 }
 function readFeedbackDraft(){
   try{return localStorage.getItem(feedbackDraftKey)||'';}catch{return '';}
@@ -2109,14 +2109,17 @@ function leaveFilters(){
     removeFilters();
   }
 }
-function showFilters(){
+function showFilters(loginOnly=false){
     if(busy||filterPage)return;
-    if(location.hash!=='#filters')history.pushState({mealdayFilters:true},'','#filters');
-    const draft=view==='welcome'&&entryCity&&entryCity!==state.profile.city
-      ? {...state.profile,city:entryCity,neighbourhood:''} : state.profile;
-    filterPage=openUaeFilters({onClose:leaveFilters,onSaved:removeFilters,profile:draft,icon,showTerms,showPrivacy,
+    const route=loginOnly?'#login':'#filters';
+    if(location.hash!==route)history.pushState({mealdayFilters:true},'',route);
+    const saved=(!state.result&&pendingSetup())||{};
+    const base={...state.profile,...saved};
+    const draft=view==='welcome'&&entryCity&&entryCity!==base.city
+      ? {...base,city:entryCity,neighbourhood:''} : base;
+    filterPage=openUaeFilters({loginOnly,onClose:leaveFilters,onSaved:()=>{clearPendingSetup();removeFilters();},profile:draft,icon,showTerms,showPrivacy,
       offerAccount:()=>!cloudBackup.info().account,
-      signIn:(element,done)=>mountGoogleSignIn(element,{onSuccess:async()=>{await cloudBackup.init();done();}}),
+      signIn:(element,done)=>mountGoogleSignIn(element,{onSuccess:async()=>{await cloudBackup.init();if(loginOnly){removeFilters();setView(state.result?"week":"welcome");if(!state.result)showFilters();return;}done();}}),
       async save(profile,estimate){
         await generate(profile,null,estimate);
         if(state.profile!==profile)throw Object.assign(Error(error||'Please try again.'),{retryEstimate:!!planRetry});
@@ -2140,7 +2143,7 @@ if(persistHistory()&&Object.hasOwn(state,'cooked')){delete state.cooked;persist(
 cloudApplying=false;
 initNavigation();
 function openLinkedRecipe(){
-  if(location.hash==='#filters'){showFilters();return;}
+  if(['#login','#filters'].includes(location.hash)){removeFilters();showFilters(location.hash==='#login');return;}
   if(filterPage){
     removeFilters();
     const target=location.hash.slice(1);
@@ -2173,7 +2176,7 @@ function cloudAccountCard(){
 function openCloudAccount(){
   const c=cloudBackup.info();if(!c.account){
     if(['unavailable','checking'].includes(c.status)){openDialog('Backup & login','Your kitchen is saved on this device.','<p class="quick-help">'+esc(c.message)+'</p><p>Download a copy of your preferences, saved meals, notes, ratings and cooking history. Online login and sync will become available when this deployment connects to a Mealday server.</p><div class="dialog-settings-actions">'+button('Download kitchen backup','export-backup','green wide')+button('Check cloud connection','cloud-connect','ghost wide')+button('Done','close','ghost wide')+'</div>');return;}
-    location.href='/login.html';return;
+    showFilters(true);return;
   }let content='<p class="notice">'+esc(c.message)+'</p>';
   if(c.account){
     if(c.conflict)content+='<p>Keep this device’s full kitchen, or load the cloud version. This choice applies to the full backup.</p>'+button('Keep this device','cloud-local','primary')+button('Load cloud version','cloud-remote','ghost');
@@ -2184,10 +2187,7 @@ function openCloudAccount(){
 }
 
 dialog.addEventListener('cancel',event=>{if(deletingAccount)event.preventDefault();});
-cloudBackup.init().then(()=>{
-  const pending=pendingSetup();
-  if(pending&&view==='welcome'&&!/^#(?:recipe|ingredients)\//.test(location.hash)){wizardDraft=pending;step=steps.length-1;editing=false;setView('account',false);}
-});
+cloudBackup.init();
 window.addEventListener("online",()=>cloudBackup.refresh());
 window.addEventListener("focus",()=>{if(!dialog.open&&!['recipe','setup'].includes(view))cloudBackup.refresh();});
 setInterval(()=>{if(!document.hidden&&!dialog.open&&!detail&&view!=="setup")cloudBackup.refresh();},30000);

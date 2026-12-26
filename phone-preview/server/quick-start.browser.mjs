@@ -33,8 +33,8 @@ try {
  await page.setViewportSize({width:390,height:844});
  if(process.env.HOME_SCREENSHOT)await page.screenshot({path:process.env.HOME_SCREENSHOT});
  await signin.click();
- await page.waitForURL('**/login.html');
- await page.getByRole('heading',{name:'Welcome back.',exact:true}).waitFor();
+ await page.waitForURL('**/#login');
+ await page.getByRole('heading',{name:'Sign in to Mealday',exact:true}).waitFor();
  await page.goto(origin);
  await page.setViewportSize({width:320,height:740});
  await page.locator('.entry-more').click();await page.getByRole('button',{name:'Quick start',exact:true}).click();

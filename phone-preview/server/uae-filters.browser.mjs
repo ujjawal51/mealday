@@ -49,6 +49,29 @@ try {
   };
   // Simulate an unavailable or stale standalone stylesheet in a mobile tab.
   await page.route("**/uae-filters.css*",route=>route.abort());
+  // A legacy bookmark must show the same login as the end of onboarding.
+  for(const path of ['/login.html','/signup.html']){
+    await page.goto(origin+path);
+    await root.locator('.login-banner').waitFor();
+    assert.equal(new URL(page.url()).hash,'#login');
+    await root.locator('#back').click();
+    await root.waitFor({state:'detached'});
+  }
+  // Emulate an older index that still requests the previous app bundle.
+  await page.route(origin+'/',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/client-[a-f0-9]{12}\.js/,'client-000000000000.js')});
+  });
+  await page.goto(origin);
+  await page.locator('.entry-welcome').waitFor();
+  await page.locator('.entry-more').click();
+  await page.getByRole('button',{name:'Guided setup'}).click();
+  await root.locator('h1').waitFor();
+  assert.equal(await root.locator('h1').innerText(),'Your location');
+  assert.equal(await root.locator('.list [aria-pressed=true] i').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(207, 53, 30)');
+  await root.locator('#back').click();
+  await root.waitFor({state:'detached'});
+  await page.unroute(origin+'/');
   await page.goto(origin);
   await page.locator('.entry-splash').waitFor();
   await snap('splash');

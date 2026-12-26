@@ -14,9 +14,13 @@ test('Default root start selects the latest UI; HTML, modules, styles and every 
  for(const path of ['/app.js','/app.css','/recipe-photos.js','/recipe-labels.js','/illustrated-photo-ids.js','/api.js','/recipe-image-unavailable.svg','/login.html','/signup.html','/account.css','/google-account.js','/google-signin.js']){
   const response=await fetch(base+path);assert.equal(response.status,200,path);assert.ok((await response.arrayBuffer()).byteLength>0,path);
  }
- const login=await(await fetch(base+'/login.html')).text(),signup=await(await fetch(base+'/signup.html')).text();
- for(const page of [login,signup]){assert.match(page,/id="google-account"/);assert.match(page,/src="\/google-account.js"/);assert.doesNotMatch(page,/name="(?:password|confirmPassword)"|Resend verification/);}
-
+ for(const path of ['/login.html','/signup.html','/client-000000000000.js']){
+  const response=await fetch(base+path,{redirect:'manual'});
+  assert.equal(response.status,302);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.equal(response.headers.get('location'),path.endsWith('.js')?html.match(/src="(\/client-[a-f0-9]+\.js)"/)[1]:'/#login');
+ }
+ assert.equal((await fetch(base)).headers.get('cache-control'),'no-store');
  const photos=Object.values(recipePhotos);assert.equal(photos.length,438);
  for(let offset=0;offset<photos.length;offset+=20)await Promise.all(photos.slice(offset,offset+20).map(async path=>{
   const response=await fetch(base+path);assert.equal(response.status,200,path);assert.match(response.headers.get('content-type'),/^image\//,path);assert.ok((await response.arrayBuffer()).byteLength>0,path);

@@ -11,7 +11,7 @@ const dietKeys = [
   'Non-vegetarian',
 ];
 const times = [15, 20, 30, 45, 60, 90, 120, 240, 1440];
-export function openUaeFilters({ profile: p, icon, save, onClose, onSaved, offerAccount, signIn, showTerms, showPrivacy }) {
+export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClose, onSaved, offerAccount, signIn, showTerms, showPrivacy }) {
   const host = document.createElement('div');
   host.id = 'uae-filters';
   host.setAttribute('aria-label', 'Weekly plan preferences');
@@ -42,7 +42,7 @@ export function openUaeFilters({ profile: p, icon, save, onClose, onSaved, offer
   const opts=n=>steps[n][2].split('|');
   const indexes=(keys,values)=>keys.flatMap((k,i)=>values?.includes(k)?[i]:[]);
   const single=(keys,value)=>[Math.max(0,keys.indexOf(value))];
-  let s=0, returnTo=null, saving=false;
+  let s=loginOnly?ACCOUNT:0, returnTo=null, saving=false;
   const rules=new Set(p.foodRules||[]);
   const people=Number(p.people)||2;
   const prior=p.household;
@@ -121,6 +121,7 @@ export function openUaeFilters({ profile: p, icon, save, onClose, onSaved, offer
     return preset+'<div class="'+group+'">'+cards+'</div>'+halal;
   }
   function back(){
+    if(loginOnly){onClose();return;}
     if(returnTo!==null){s=returnTo;returnTo=null;}
     else if(s===ACCOUNT)s=COUNT-1;
     else if(s===0){onClose();return;}
@@ -232,6 +233,7 @@ export function openUaeFilters({ profile: p, icon, save, onClose, onSaved, offer
     } else if (d.change) change(+d.change,d.key);
     else if (d.step !== undefined) openStep(+d.step);
     else if (b.closest('footer')) {
+      if(loginOnly){onClose();return;}
       if(s===INDEX){back();return;}
       if(s<COUNT-1){
         s++;draw();

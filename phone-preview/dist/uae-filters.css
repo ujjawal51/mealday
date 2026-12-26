@@ -1,7 +1,7 @@
 :host {
   --o: #ef462f;
   --r: #b7380a;
-  --g: #075631;
+  --selected: #cf351e;
   --p: #fff0e5;
   --bg: #fff8e9;
   --edge: #ede6dd;
@@ -103,8 +103,8 @@ footer button{height:50px;background:var(--o);color:white;flex:1;border-radius:3
 .list i{border-radius:50%}
 .goals{max-width:340px;margin:auto}
 .goals .choice{min-height:49px;font-size:14px}
-.goals [aria-pressed=true] i,.list [aria-pressed=true] i,.tiles [aria-pressed=true],.pills [aria-pressed=true],.chips [aria-pressed=true]{background:var(--g);color:white;border-color:var(--g)}
-.goals [aria-pressed=true],.list [aria-pressed=true]{border-color:var(--g)}
+.goals [aria-pressed=true] i,.list [aria-pressed=true] i,.tiles [aria-pressed=true],.pills [aria-pressed=true],.chips [aria-pressed=true]{background:var(--selected);color:white;border-color:var(--selected)}
+.goals [aria-pressed=true],.list [aria-pressed=true]{border-color:var(--selected)}
 .chips{margin-bottom:20px}
 .pills .choice,.chip,.chips button{min-height:40px;padding:8px 12px;font-size:14px;border-radius:25px;font-weight:550}
 .pills i{border:0;width:auto;font-size:18px;line-height:1}
@@ -152,7 +152,7 @@ input {
   align-items: flex-start;
 }
 .ticket {
-  background: var(--g);
+  background: var(--selected);
   border-radius: 26px;
   color: white;
   padding: 21px 20px;

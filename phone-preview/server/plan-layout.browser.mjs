@@ -66,7 +66,7 @@ try{
   // Read the current connected element. View updates can replace the visible node
   // between Playwright resolving a locator and evaluating its computed style.
   await p.waitForFunction(selector=>{
-   const node=document.querySelector(selector);
+   const node=selector==='#uae-filters h1'?document.querySelector('#uae-filters')?.shadowRoot?.querySelector('h1'):document.querySelector(selector);
    return node?.isConnected&&getComputedStyle(node).fontFamily.startsWith('"DM Sans"');
   },selector,{timeout:5000});
   assert.equal(await p.evaluate(async()=>(await document.fonts.load('650 14px "DM Sans"','Mealday')).some(face=>face.status==='loaded')),true);
@@ -89,9 +89,9 @@ try{
  const welcome=await browser.newPage({viewport:{width:390,height:844}});
  await welcome.goto(origin);
  await welcome.locator('.entry-more').click();await checkType(welcome,'.entry-welcome h1');
- await welcome.getByRole('button',{name:'Guided setup',exact:true}).click();await checkType(welcome,'.wizard h1');
+ await welcome.getByRole('button',{name:'Guided setup',exact:true}).click();await checkType(welcome,'#uae-filters h1');
  for(const path of ['/login.html','/signup.html']){
-  await welcome.goto(origin+path);await checkType(welcome,'.account-heading');
+  await welcome.goto(origin+path);await checkType(welcome,'#uae-filters h1');
  }
  await welcome.close();
  console.log('Shared typography passed: Mealday screens, forms, navigation, onboarding and standalone sign-in.');
