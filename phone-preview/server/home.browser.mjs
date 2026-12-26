@@ -60,10 +60,17 @@ try {
  await check('kitchen');
  await nav('settings');
  await check('profile');
- assert.equal(await page.locator('.profile-page .settings-section .setting-row').count(),6);
+ assert.equal(await page.locator('.profile-page .settings-section .setting-row').count(),14);
  assert.equal(await action('delete-account').count(),0);
  const actions=await page.locator('.profile-page [data-action]').evaluateAll(nodes=>nodes.map(n=>n.dataset.action));
  assert.equal(new Set(actions).size,actions.length);
+ assert.equal(await page.locator('.profile-page .setting-row svg').count(),0);
+ assert.deepEqual(await page.locator('.profile-page section h2').allTextContents(),['App','Notifications','Support','Legal','Account']);
+ for(const key of ['language','subscription','weekly-reminder','clear-saved','reset-suggestions']){
+  await action(key).click();
+  await page.locator('dialog[open]').waitFor();
+  await page.locator('dialog[open] [data-action=close]').first().click();
+ }
  await action('edit-name').click();
  await page.locator('#name-form input').fill('A'.repeat(40));
  await page.locator('#name-form input').press('Enter');
@@ -75,7 +82,7 @@ try {
   await check('profile'+width);
   assert.equal(await page.locator('#screen').evaluate(el=>el.getBoundingClientRect().width),Math.min(width,await page.locator('main').evaluate(el=>el.getBoundingClientRect().width)));
  }
- await page.locator('#profile-data summary').click();
+ await page.locator('#profile-tools summary').click();
  assert(await action('export-backup').isVisible());
  await action('go-plan').click();
  await check('plan');

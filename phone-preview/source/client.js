@@ -1424,20 +1424,29 @@ document.addEventListener('click',async event=>{
   else if(action==='reset-suggestions')openDialog('Reset suggested meal history?','Start fresh with your next suggestions.','<p>This clears previous plan suggestions. Your current plan, favourites, ratings, notes and cooking history are kept.</p>'+button('Cancel','close')+' '+button('Reset suggestions','confirm-suggestions','danger'));
   else if(action==='confirm-suggestions'){state.planHistory=[];state.suggestionsReset=true;persist();dialog.close();notify('Suggested meal history cleared. Rebuild your plan for fresh suggestions.');}
   else if(action==='delete-account'){
+    if(!cloudBackup.info().account){notify('Sign in to delete your account.');return;}
+    openDialog('Delete my account?','This permanently removes your Mealday account and cloud data.',button('Cancel','close','ghost wide')+button('<strong>Delete my account</strong>','confirm-delete-account','danger wide'));
+  }
+  else if(action==='confirm-delete-account'){
     if(deletingAccount)return;
     if(!cloudBackup.info().account){notify('Sign in to delete your account.');return;}
     deletingAccount=true;b.disabled=true;b.setAttribute('aria-busy','true');b.querySelector('strong').textContent='Deleting account…';
     try{
-      const result=await cloudBackup.deleteAccount();
+      const result=await cloudBackup.deleteAccount();dialog.close();
       clearPendingSetup();setView('welcome');notify(result.localCleared?'Account deleted.':'Account deleted. Clear this browser’s site data to remove remaining local copies.');
     }catch(e){notify(e.message);}
-    finally{deletingAccount=false;if(view==='settings')render();}
+    finally{deletingAccount=false;dialog.close();if(view==='settings')render();}
   }
   else if(action==='language'){openDialog('App language','English is the current app language.','<div class="language-active">'+icon('check')+'<span><strong>English</strong><small>Active language</small></span></div><p class="quick-help">Other languages are not available yet.</p>'+button('Done','close','green wide'));}
   else if(action==='edit-name')openDialog('Edit your name','','<form id="name-form"><label class="field">Name<input class="control" name="name" maxlength="40" required value="'+esc(state.profile.name)+'"></label><button class="button green wide">Save name</button></form>');
   else if(action==='clear-saved')openDialog('Reset saved meals?','This clears your favourites list.',button('Cancel','close')+' '+button('Reset saved meals','confirm-saved','danger'));
   else if(action==='confirm-saved'){state.favorites=[];persist();dialog.close();notify('Saved meals cleared.');}
-  else if(action==='weekly-reminder')openReminder();
+  else if(action==='weekly-reminder'){
+    if(!state.reminder||view!=='settings')openReminder();
+    else openDialog('Weekly plan reminder','To stop an imported reminder, delete the event in your calendar.',button('Change schedule','edit-reminder','green wide')+button('Clear saved schedule','clear-reminder','ghost wide'));
+  }
+  else if(action==='edit-reminder'){dialog.close();openReminder();}
+  else if(action==='clear-reminder'){delete state.reminder;persist();dialog.close();render();}
   else if(action==='open-reminder-calendar'){dialog.close();window.MealdayAndroid.weeklyReminder();}
   else if(action==='settings-reset')resetDialog();
   else if(action==='confirm-reset'){dialog.close();resetKitchen();}
@@ -2094,24 +2103,26 @@ function cookingHistoryPage(){
 }
 function settings(){
  const {profile:p,reminder}=state,{account}=cloudBackup.info();
- const name=p.name?.trim(),shop=p.shop&&p.shop!=='Any supermarket'?p.shop:'';
- const row=settingRow;
+ const name=p.name?.trim(),shop=p.shop||'Any supermarket';
  const group=(title,rows)=>`<section class="settings-section"><h2>${title}</h2><div class="setting-list">${rows}</div></section>`;
- const more=(key,label,symbol,rows)=>`<details class="profile-more" id="profile-${key}" ${screen.querySelector('#profile-'+key+'[open]')?'open':''}>
-   <summary>${icon(symbol)}${label}${icon('ChevronDown')}</summary><div class="setting-list">${rows}</div></details>`;
+ const row=(label,action,note='')=>`<button type="button" class="setting-row" data-action="${action}" ${action==='delete-account'&&deletingAccount?'disabled':''}>
+  <span class="setting-label"><strong>${label}</strong>${note?'<small>'+esc(note)+'</small>':''}</span>
+  ${action==='weekly-reminder'?'<span class="reminder-toggle '+(reminder?'scheduled':'')+'" aria-hidden="true"><span></span></span>':'<span class="setting-chevron" aria-hidden="true">›</span>'}</button>`;
  return `<div class="phone-settings simple-settings profile-page">
- <header class="settings-heading"><h1>My profile</h1></header>
+ <header class="settings-heading"><p>Your account</p><h1>Settings</h1></header>
  <div class="settings-profile">
-  <span class="md-avatar">${esc(Array.from(name||'M')[0].toUpperCase())}</span>
-  <div><h2>${name?'Hi, '+esc(name):'Your kitchen'}</h2>
-  <p>${esc([p.city,shop&&'Shopping at '+shop].filter(Boolean).join(' · ')||'United Arab Emirates')}</p></div>
-  ${button('','edit-name','ghost icon-only','edit','aria-label="Edit your name"')}
-  <button class="profile-login" data-action="cloud-account"><span>${account?'Signed in':'Guest'}</span>${account?'Account & sync':'Sign in'}${icon('right')}</button>
+  <div><h2>${name?'Hi, '+esc(name):'Hi there'}</h2>
+  ${button('','edit-name','ghost icon-only','edit','aria-label="Edit your name"')}</div>
+  <span class="account-state">${account?'Signed in':'Guest'}</span>
+  <p>${shop==='Any supermarket'?'Any supermarket':'Shopping at '+esc(shop)}</p>
  </div>
- ${group('Meal planning',row('Plan preferences','go-plan')+row('Weekly reminder','weekly-reminder',reminder?DAYS[reminder.day]+' at '+reminder.time:'')+row('Scan a meal','open-calories'))}
- ${group('My recipes',row('Saved recipes','md-saved')+row('Cooking history','go-history')+row('Recipe library','open-recipes'))}
- ${more('support','Help & feedback','MessageCircle',row('Contact us','contact')+row('Request a feature','request-feature')+row('Rate Mealday','rate-app')+row('Share Mealday','share-app'))}
- ${more('data','Privacy & data','Lock',row('Privacy policy','privacy')+row('Terms of service','terms')+row('Download kitchen backup','export-backup')+row('Reset saved meals','clear-saved')+row('Reset suggested meal history','reset-suggestions')+row('Reset this kitchen','settings-reset')+(account?row(deletingAccount?'Deleting account…':'Delete my account','delete-account'):''))}
+ ${group('App',row('Rate Mealday','rate-app')+row('Request a feature','request-feature')+row('Language','language','English')+row('Reset saved meals','clear-saved','Clear your favourites list')+row('Reset suggested meal history','reset-suggestions','Get fresh meal suggestions'))}
+ ${group('Notifications',row('Weekly plan reminder','weekly-reminder',reminder?DAYS[reminder.day]+' at '+reminder.time+' · Calendar reminder':'Choose a day and time for your calendar'))}
+ ${group('Support',row('Share Mealday','share-app')+row('Contact us','contact')+row('Manage subscription','subscription'))}
+ ${group('Legal',row('Privacy policy','privacy')+row('Terms of service','terms'))}
+ ${group('Account',row(account?'Account & sync':'Sign in','cloud-account')+row('Plan preferences','go-plan')+row('Recipe library','open-recipes')+(account?row(deletingAccount?'Deleting account…':'Delete my account','delete-account'):''))}
+ <details id="profile-tools" ${screen.querySelector('#profile-tools[open]')?'open':''}><summary>Kitchen & backup</summary><div class="setting-list">
+ ${row('Saved recipes','md-saved')+row('Cooking history','go-history')+row('Scan a meal','open-calories')+row('Download kitchen backup','export-backup')+row('Reset this kitchen','settings-reset')}</div></details>
  </div>`;
 }
 function readFeedbackDraft(){

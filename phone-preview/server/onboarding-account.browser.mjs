@@ -118,8 +118,8 @@ try{
  await first.page.evaluate(()=>{const guest=JSON.parse(localStorage.getItem('mealday.android.v1'));guest.profile.name='Guest kitchen';localStorage.setItem('mealday.cloud.cache.guest',JSON.stringify({state:guest,history:{version:1,events:[]}}));});
  const challengesBefore=store.challenges.size;let deleteRequests=0;
  first.page.on('request',request=>{if(request.url()===origin+'/api/account'&&request.method()==='DELETE')deleteRequests++;});
- await first.page.locator('#profile-data summary').click();
  await click(first.page,'delete-account');
+ await click(first.page,'confirm-delete-account');
  await first.page.waitForSelector('body[data-view="welcome"]');
  assert.equal(new URL(first.page.url()).hash,'#welcome');
  assert.equal(await first.page.locator('.nav').isVisible(),false);

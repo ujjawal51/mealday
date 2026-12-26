@@ -61,7 +61,7 @@ try {
  for(const meal of saved.result.meals){assert.equal(meal.cuisine,'South Asian');assert.equal(meal.mealComplete,true);assert(meal.minutes<=30);}
  await page.locator('[data-store-quote]').getByText('AED '+saved.result.qualityFoodSubtotal.toFixed(2),{exact:true}).waitFor();
  await page.getByRole('button',{name:'Profile',exact:true}).click();
- assert.equal(await page.getByRole('button',{name:'Manage subscription'}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Manage subscription'}).count(),1);
  await page.getByRole('button',{name:/Contact us/}).click();
  const support=page.getByRole('dialog',{name:'Contact us'});
  assert.match(await support.innerText(),/privately/);assert.equal(await support.getByRole('link').count(),0);

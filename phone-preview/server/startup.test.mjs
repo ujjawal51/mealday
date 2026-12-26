@@ -68,7 +68,7 @@ test('Settings actions open real controls and saved-meal reset preserves notes a
  const {screen,events,dialog,storage}=await boot({profile:{name:'Chef',city:'Dubai',shop:'LuLu',days:[0],people:1,budget:100,mealTypes:['dinner']},pantry:{},favorites:[{id:'rice'}],recipeJournal:{rice:{rating:5,note:'Keep'}},checked:[],result:null});
  const click=async(action)=>events.click({target:{closest:()=>({dataset:{action},closest:()=>null})}});
  await events.click({target:{closest:()=>({dataset:{view:'settings'}})}});
- assert.match(screen.innerHTML,/<h1>My profile<\/h1>/);assert.match(screen.innerHTML,/Download kitchen backup/);
+ assert.match(screen.innerHTML,/<h1>Settings<\/h1>/);assert.match(screen.innerHTML,/Download kitchen backup/);
  await click('weekly-reminder');assert.match(dialog.innerHTML,/id="reminder-form"/);assert.match(dialog.innerHTML,/type="time"/);assert.match(dialog.innerHTML,/Download calendar reminder/);
  await click('close');await click('language');assert.match(dialog.innerHTML,/Active language/);
  await click('close');await click('edit-name');assert.match(dialog.innerHTML,/id="name-form"/);
