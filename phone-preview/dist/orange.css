@@ -123,7 +123,6 @@ body #screen .recipe-page>h1{position:relative;margin:-28px -20px 17px;padding:2
 body #screen .recipe-cook-entry,body #screen .recipe-plan-entry{margin:4px 0}
 body #screen .recipe-cook-entry .button{width:100%}
 body #screen .recipe-plan-entry .green{background:var(--peach)!important;color:var(--rust)!important}
-#screen .recipe-actions{order:2}
 #screen .recipe-page>:is(.recipe-quality,[data-action=report-recipe]){order:3}
 body #screen :is(.recipe-tabs,.kitchen-tabs){width:100%;display:flex;justify-content:space-around;background:white;border-radius:0;border:0;border-bottom:1px solid var(--line);padding:0;margin:14px 0}
 body #screen :is(.recipe-tab,.kitchen-tab){flex:1;font-size:14px;padding:10px 2px;color:var(--quiet);border:0;border-radius:0;background:white;box-shadow:none}
@@ -413,3 +412,26 @@ body #screen .cook-dish h1{font-size:20px;letter-spacing:-.6px;line-height:1.18;
 #screen .guided-timer p{font-size:13px;color:#562017;margin:0 0 8px}
 #screen .guided-timer output:empty::after{content:"5:00"}
 #screen .guided-timer .button[data-action=timer-cancel]{width:100%}
+
+/* Recipe journal controls stay with the title, above the serving details. */
+body #screen .recipe-page>h1{margin-bottom:8px}
+#screen .recipe-actions{margin:0 0 12px}
+#screen .recipe-actions>div:first-child{padding:0;border:0;gap:4px}
+body #screen .recipe-actions .cook-check{
+  min-height:44px;padding:0 clamp(8px,3vw,16px);gap:6px;font-size:13px;
+  background:white;border:1px solid #efd8c5;border-radius:24px;color:#562017
+}
+#screen .cook-check svg{width:19px;height:19px;color:#be321e;border-color:#de957e}
+body #screen .recipe-actions .cook-check.marked{background:#562017;color:white;border-color:#562017}
+#screen .recipe-actions .marked svg{color:#562017;background:#ffce58;border-color:#ffce58}
+body #screen .recipe-actions .rating-star{width:clamp(26px,8vw,40px);min-height:44px;color:#936958}
+#screen .recipe-rating .rating-star svg{width:21px;height:21px}
+#screen .recipe-rating .rated svg{fill:#ffbf32;stroke:#a45b00}
+#screen .recipe-actions .cooking-record-summary{border:0;padding:4px 0 0;font-size:13px;color:#704333}
+#screen .cooking-record-summary p{margin:0}
+#screen .personal-notes span{font-size:16px;color:#562017;font-weight:700}
+#screen .personal-notes textarea{background:white;border:1px solid #efd8c5;border-radius:16px;padding:14px;resize:vertical}
+#screen .recipe-page .recipe-source{order:4;margin:16px 0;color:#705549;font-size:12px}
+@media(max-width:350px){
+  body #screen .recipe-actions .cook-check{font-size:12px;padding:0 7px}
+}

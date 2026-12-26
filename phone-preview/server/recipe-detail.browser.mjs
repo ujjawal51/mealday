@@ -19,6 +19,11 @@ try{
  assert.equal((await page.locator('.recipe-cover img').boundingBox()).width,390);
  assert.equal(new URL(page.url()).hash,'#recipe/arab-shakshuka');
  assert.match(await page.locator('.md-stats').innerText(),/30 min/);
+ const mark=await page.locator('.cook-check').boundingBox();
+ const title=await page.locator('.recipe-page>h1').boundingBox();
+ assert(mark.y>=title.y+title.height && mark.y+mark.height<=(await page.locator('.md-stats').boundingBox()).y);
+ assert(mark.y+mark.height<=page.viewportSize().height);
+ if(process.env.MEALDAY_SCREEN_DIR)await page.screenshot({path:process.env.MEALDAY_SCREEN_DIR+'/recipe-top.png'});
  await page.getByRole('button',{name:'Start cooking',exact:true}).click();
  assert.match(await page.locator('.guided-cook > .recipe-kicker').innerText(),/STEP 1 OF/);
  if(process.env.MEALDAY_SCREEN_DIR)await page.screenshot({path:process.env.MEALDAY_SCREEN_DIR+'/guide.png'});
