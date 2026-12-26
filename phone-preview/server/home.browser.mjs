@@ -28,33 +28,30 @@ try {
   }
  };
  await page.goto(origin);
- await action('md-home').waitFor();
+ await action('entry-options').waitFor();
  await check('welcome');
- await action('md-home').click();
+ await action('entry-options').click();await action('md-home').click();
  await page.waitForSelector('.md-card img');
  await check('home');
  for(const width of [320,768,390]){
   await page.setViewportSize({width,height:844});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
- const hero=page.locator('.md-hero-photo');
- const first=await hero.getAttribute('src');
- await page.locator('.md-dots button').nth(1).click();
- assert.notEqual(await hero.getAttribute('src'),first);
- await action('md-slide').click();
+ assert.equal(await page.locator('.db-quick button').count(),4);
+ assert.match(await page.locator('.db-meal').innerText(),/Suggested for you/);
  await action('md-save').click();
  assert.equal(await action('md-save').getAttribute('aria-pressed'),'true');
  await action('md-saved').click();
  await page.waitForSelector('#recipe-results .recipe-card');
  await nav('home');
  await page.waitForSelector('.md-card');
- await page.locator('.md-hero [data-action=recipe]').click();
+ await page.locator('.db-meal').click();
  await page.waitForSelector('.md-stats');
  await check('detail');
  await page.locator('[data-id=nutrition]').click();
  assert(await page.locator('.md-nutrition').isVisible());
  await action('recipe-back').click();
- await action('md-meal').click();
+ await page.locator('[data-action=md-meal][data-id=breakfast]').click();
  await page.waitForSelector('#recipe-results .recipe-card');
  assert.equal(await page.locator('h1').innerText(),'Breakfast');
  await check('lib');
@@ -67,6 +64,26 @@ try {
  await check('plan');
  await nav('shopping');
  await check('shop');
+ // Sunday evening UTC is already Monday in Dubai.
+ await page.clock.setFixedTime(new Date('2026-12-27T21:00:00Z'));
+ await page.evaluate(()=>{
+  const meals=['breakfast','lunch','dinner'].map((meal,i)=>({id:['arab-shakshuka','arab-ful','arab-hummus'][i],day:i===2?6:0,meal,name:meal,minutes:20,imageUrl:'/recipes/arab-shakshuka.webp'}));
+  localStorage.setItem('mealday.android.v1',JSON.stringify({profile:{name:'Sam',city:'Sharjah',people:3,days:[0,6]},result:{meals,items:[],plan:meals,total:0},checked:[],favorites:[],pantry:{},extraGroceries:[]}));
+ });
+ await page.goto(origin+'/?planned#home');
+ await page.locator('.db-meal').waitFor();
+ assert.match(await page.locator('.dayboard h1').innerText(),/Sam/);
+ assert.match(await page.locator('.db-city').innerText(),/Sharjah/);
+ assert.equal(await page.locator('.db-meal').getAttribute('data-id'),'arab-shakshuka');
+ assert.match(await page.locator('.db-meal').innerText(),/3 servings/);
+ assert.equal(await page.locator('.db-other').count(),1);
+ assert.equal(await page.locator('.db-other').getAttribute('data-id'),'arab-ful');
+ await check('planned');
+ for(const [actionName,target] of [['go-shopping','shopping'],['go-pantry','pantry'],['go-week','week']]){
+  await page.locator('.db-quick [data-action="'+actionName+'"]').click();
+  await page.locator('body[data-view="'+target+'"]').waitFor();
+  await nav('home');
+ }
  assert.deepEqual(errors,[]);
- console.log('Home, carousel, saved meals, nutrition, categories and navigation passed.');
+ console.log('Home, suggestions, saved meals, nutrition, categories and navigation passed.');
 }finally{await browser.close();server.close()}

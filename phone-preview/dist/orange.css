@@ -287,3 +287,40 @@ body #screen .grocery-bar .grocery-shop-week{background:var(--berry)!important;b
  #screen .basket-row .price{max-width:76px}
  .grocery-bar{padding-inline:12px}
 }
+
+/* Home dashboard */
+body[data-view=home] #screen{background:#fff8e9}
+.dayboard{padding:22px 18px 28px;color:#502016}
+.dayboard svg{width:18px;height:18px;flex:none}
+.dayboard button{border:0;padding:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.dayboard header,.db-heading,.db-heading button,.dayboard .db-city,.db-meal :is(span,small,b),.db-other,.db-categories{display:flex;align-items:center;gap:7px}
+.dayboard header div{flex:1;min-width:0}
+.dayboard header>button{background:white;border:1px solid #f4decb;border-radius:50%;width:40px;height:40px;display:grid;place-items:center;flex:none}
+.dayboard .db-city,.db-heading button{color:#b4341c;font-size:13px;font-weight:700;gap:4px}
+.dayboard .db-city svg,.db-heading svg{width:15px}
+body #screen .dayboard h1{font-size:clamp(22px,6.3vw,29px);line-height:1.13;margin:5px 0 0;overflow-wrap:anywhere;letter-spacing:-1px}
+body #screen .dayboard h2{font-size:19px;margin:0;letter-spacing:-.55px}
+.dayboard .db-heading{margin:24px 0 12px;justify-content:space-between;font-size:12px;color:#73584d}
+.dayboard .db-meal{display:flex;flex-direction:column;align-items:flex-start;width:100%;color:white;position:relative;isolation:isolate;overflow:hidden;border-radius:26px;min-height:clamp(224px,64vw,288px);padding:16px 18px 18px;text-align:left;background:#54251a;margin-bottom:22px}
+.db-meal img,.db-meal:after{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;z-index:-1}
+.db-meal:after{content:'';background:linear-gradient(0deg,#210c04ed,#240c0499 48%,transparent 89%)}
+.db-meal span{border-radius:30px;color:#54251a;background:#ffcf58;padding:6px 11px;font-weight:750;font-size:12px;margin-bottom:auto}
+.db-meal strong{font-size:clamp(23px,6.6vw,30px);line-height:1.06;letter-spacing:-.7px;padding:30px 0 7px}
+.db-meal small{font-size:13px;color:white}
+.db-meal b{margin-top:15px;border-radius:30px;background:#ce321b;padding:11px 17px;font-size:14px}
+.dayboard .db-other{width:100%;background:white;border-radius:16px;padding:8px;gap:12px;text-align:left;font-size:14px;font-weight:700;margin:-12px 0 22px}
+.db-other img{width:52px;height:52px;border-radius:12px;object-fit:cover}
+.db-other span{flex:1}
+.db-other small{display:block;color:#a83520}
+.db-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:13px -6px 0}
+.db-quick button{font-size:clamp(12px,3.3vw,14px);font-weight:650}
+.db-quick span{display:grid;place-items:center;width:56px;height:56px;border-radius:20px;background:#ffcf58;margin:0 auto 7px}
+.db-quick svg{width:25px;height:25px}
+.db-quick button:nth-child(2) span{background:#ffdfce;color:#a23018}
+.db-quick button:nth-child(3) span{background:#c9edf5;color:#134d63}
+.db-quick button:last-child span{background:#ffdede;color:#ac2339}
+.db-categories{margin-bottom:13px}
+.db-categories button{background:white;border:1px solid #f3dccc;border-radius:25px;font-size:13px;padding:9px 0;font-weight:600;flex:1}
+.dayboard .md-rail{margin:0 -18px;padding:0 18px;scroll-padding:18px}
+.dayboard .md-card>button:first-child{color:white}
+.db-empty{padding:26px 16px;background:#ffebbc;border-radius:20px;margin-bottom:20px;display:grid;gap:12px;text-align:center}

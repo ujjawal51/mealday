@@ -157,20 +157,8 @@ function photo(meal){
 }
 function meta(meal){return '<div class="meta"><span>'+icon('time')+esc(meal.minutes)+' min</span><span>'+esc(meal.cuisine)+'</span><span>'+esc(cap(meal.diet))+'</span></div>';}
 // Home uses the same catalogue, restrictions and favourite IDs as the library.
-let featured=[], slide=0, homeRequest=0;
+let featured=[], homeRequest=0;
 const navStyle={home:['House','Home'],week:['CalendarDays','Plan'],pantry:['Refrigerator','Kitchen'],shopping:['ShoppingBag','Shop'],settings:['UserRound','Profile']};
-function homeHero(){
- const r=featured[slide];
- const city=state.profile.city||'Dubai';
- const title=r?recipeLabel(r.id,r.componentNames?.[0]||r.name):'';
- return '<section class="md-hero">'+
- '<img class="md-hero-photo" src="'+(r?esc(photo(r)):'/recipes/arab-shakshuka.webp')+'" alt="">'+
- '<div class="md-hero-top">'+button('<small>Location</small><strong>'+icon('MapPin')+esc(city)+', UAE '+icon('ChevronDown')+'</strong>','go-plan','location')+
- button('','md-search','glass','Search','aria-label="Search recipes"')+button('','weekly-reminder','glass','Bell','aria-label="Weekly reminder"')+'</div>'+
- '<div class="md-copy"><h1>'+(!r?'Find your next meal':r.meals?.includes('breakfast')?'A little spice for breakfast':r.meals?.includes('lunch')?'A fresh idea for lunch':'Tonight’s dinner')+'</h1>'+
- (r?'<p>'+esc(title)+' · '+esc(r.minutes)+' min</p>'+button('View recipe','recipe','green','','data-id="'+esc(r.id)+'"'):button('Browse recipes','md-search','green'))+'</div>'+
- '<div class="md-dots">'+featured.slice(0,3).map((_,i)=>'<button data-action="md-slide" data-id="'+i+'" aria-label="Recipe '+(i+1)+'" aria-pressed="'+(i===slide)+'"></button>').join('')+'</div></section>';
-}
 function homeCard(r){
  const saved=state.favorites.some(x=>x.id===r.id), attrs='data-id="'+esc(r.id)+'"';
  const rating=state.recipeJournal?.[r.id]?.rating;
@@ -179,24 +167,29 @@ function homeCard(r){
  '<strong>'+esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))+'<small>'+icon('Clock')+esc(r.minutes)+' min · '+esc(cap(r.diet))+'</small></strong></button>'+
  button('','md-save','md-save','Heart',attrs+' aria-label="'+(saved?'Unsave':'Save')+' recipe" aria-pressed="'+saved+'"')+'</article>';
 }
-function home(){
- const picks=featured.slice(1,9);
- return homeHero()+'<div class="md-sheet"><div class="md-cats">'+['Breakfast','Lunch','Dinner','More'].map((v,i)=>
- '<button data-action="md-meal" data-id="'+(i<3?v.toLowerCase():'')+'"><span>'+(i===3?icon('LayoutGrid'):'<img alt="" src="/recipes/'+['mealday-whole-wheat-pancakes','chicken-rice','tomato-pasta'][i]+'.webp">')+'</span>'+v+'</button>').join('')+'</div>'+
- catalogueNotice()+'<div class="md-title"><h2>Recipe picks</h2>'+button('See all','md-meal','text')+'</div>'+
- (picks.length?'<div class="md-rail">'+picks.map(homeCard).join('')+'</div>':!featured.length?'<p role="status" id="md-loading">Finding recipes…</p>':'<p>Try another preference to see more recipes.</p>')+
- '<div class="md-title"><h2>Your kitchen</h2>'+button('Saved recipes','md-saved','text')+'</div>'+
- button('Cook from your pantry','go-pantry','ghost wide','Refrigerator')+button(state.result?'View weekly plan':'Plan your week',state.result?'go-week':'uae-filters','green wide','CalendarDays')+'</div>';
-}
 async function loadHome(){
  const token=++homeRequest;
+ const current=()=>view==='home'&&token===homeRequest;
+ featured=[];
+ screen.innerHTML='<p role="status">Opening your day…</p>';
+ const url='/dashboard.js?v=1';
  try{
-  const data=await request('/api/recipes?'+new URLSearchParams({featured:'1',...recipeRestriction()}));
-  if(view!=='home'||token!==homeRequest)return;
-  featured=data.recipes;slide=0;screen.innerHTML=home();
-  if(!featured.length)$('#md-loading').textContent='No matches. Check your food preferences.';
- }catch(e){
-  if(view==='home'&&token===homeRequest&&$('#md-loading'))$('#md-loading').textContent='Recipes unavailable. Open the recipe library to try again.';
+  const {dashboard}=await import(url);
+  if(!current())return;
+  const paint=status=>{screen.innerHTML=dashboard({state,featured,status,esc,icon,button,photo,recipeLabel,mealSlot,homeCard,catalogueNotice});};
+  paint();
+  let data;
+  try{
+   data=await request('/api/recipes?'+new URLSearchParams({featured:'1',...recipeRestriction(true)}));
+  }catch{
+   if(current())paint('Recipes unavailable.');
+   return;
+  }
+  if(!current())return;
+  featured=data.recipes;
+  paint(featured.length?'':'No matching recipes.');
+ }catch{
+  if(current())screen.innerHTML=button('Retry home','md-home','green');
  }
 }
 function saveRecipe(r){
@@ -325,7 +318,7 @@ function render(){
     if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   }
   screen.setAttribute('aria-busy',String(busy&&view!=='setup'));
-  if(view==='home'){screen.innerHTML=home();void loadHome();}
+  if(view==='home'){void loadHome();}
   if(view==='welcome')screen.innerHTML=welcome();
   if(view==='quick-start')screen.innerHTML=quickStart();
   if(view==='setup'){
@@ -602,8 +595,8 @@ function cuisineTiles(){
 function syncCuisineTiles(){
  for(const tile of screen.querySelectorAll('[data-action="cuisine-tile"]'))tile.setAttribute('aria-pressed',String(!library.saved&&tile.dataset.id===library.cuisine));
 }
-function recipeRestriction(){
- if(!library.respectPreferences)return {};
+function recipeRestriction(always=false){
+ if(!always&&!library.respectPreferences)return {};
  const planDiet=state.profile.diet||'Any',avoid=(state.profile.allergies||[]).join(',');
  return {planDiet,avoid,foodRules:(state.profile.foodRules||[]).join(',')};
 }
@@ -989,7 +982,7 @@ const recipePosterUrl='/recipe-poster.js';
 let recipePoster;
 async function showRecipe(id,initialVisual){
   const active=++recipeSequenceId,origin=view;
-  const cached=!initialVisual&&['week','day'].includes(origin)?state.result?.recipes?.[id]:null;
+  const cached=!initialVisual&&['week','day','home'].includes(origin)?state.result?.recipes?.[id]:null;
   const saved=recipeNeedsCorrection(id,cached?.baseRecipeId)&&cached?.ingredientRevision!==currentRecipeRevision?null:cached;
   if(origin!=='recipe'){
     recipeOrigin=initialVisual?(history.state?.mealdayOrigin?.view||origin):origin;
@@ -1326,9 +1319,6 @@ document.addEventListener('click',async event=>{
     return;
   }
   if(action==='md-home'){setView('home');return;}
-  if(action==='md-slide'){
-    slide=Number(id);screen.querySelector('.md-hero').outerHTML=homeHero();return;
-  }
   if(action==='md-save'){
     const r=featured.find(row=>row.id===id);if(!r)return;
     const saved=saveRecipe(r);b.setAttribute('aria-pressed',String(saved));b.setAttribute('aria-label',saved?'Unsave recipe':'Save recipe');return;
