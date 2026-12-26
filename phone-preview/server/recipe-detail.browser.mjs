@@ -115,7 +115,13 @@ try{
  await page.locator('.guided-cook summary').click();
  assert.equal(await page.locator('.guided-cook details[open]').count(),1);
  await page.locator('.guided-cook summary').click();
+ await page.locator('#timer-minutes').fill('7');
  await page.locator('[data-action=timer]').click();
+ await page.locator('[data-action=timer-toggle]').click();
+ const left=await page.locator('#timer').textContent();
+ await page.locator('[data-action=timer-extend]').click();
+ assert.equal(Number((await page.locator('#timer').textContent()).split(':')[0]),Number(left.split(':')[0])+1);
+ await page.locator('[data-action=timer-toggle]').click();
  await page.locator('[data-action=timer-cancel]').click();
  await page.getByRole('button',{name:'Report a recipe issue',exact:true}).click();
  const report=page.getByRole('dialog',{name:'Report a recipe issue'});

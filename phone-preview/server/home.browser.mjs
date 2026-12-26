@@ -43,6 +43,30 @@ try {
  assert.equal(await action('md-save').getAttribute('aria-pressed'),'true');
  await action('md-saved').click();
  await page.waitForSelector('#recipe-results .recipe-card');
+ await action('collection-edit').click();
+ await page.locator('#collection-form input').fill('Family favourites');
+ await page.locator('#collection-form button[type=submit]').click();
+ await page.selectOption('#saved-collection','Family favourites');
+ await page.selectOption('#saved-category','Under 30 min');
+ assert.equal(await page.locator('.recipe-card').count(),0);
+ await page.selectOption('#saved-category','Breakfast');
+ assert.equal(await page.locator('.recipe-card').count(),1);
+ await page.selectOption('#saved-category','');
+ await check('saved');
+ await page.setViewportSize({width:320,height:740});await check("saved320");await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.locator('#recipe-results .recipe-card').count(),1);
+ await action('saved').click();
+ await page.fill('#search','tomato');
+ await page.locator('#quick-results .quick-recipe').first().waitFor({timeout:8000});
+ await check('suggest');
+ await page.press('#search','Enter');
+ await page.fill('#search','');
+ await action('recent-query').waitFor({timeout:5000});
+ await action('recent-query').click();
+ assert.equal(await page.inputValue('#search'),'tomato');
+ await page.fill('#search','zzzzzzzzzz');
+ await page.locator('.md-blank').waitFor({timeout:5000});
+ await action('clear-recipe-filters').click();
  await nav('home');
  await page.waitForSelector('.md-card');
  await page.locator('.db-meal').click();
@@ -65,17 +89,36 @@ try {
  await page.locator('[data-stage=capture]').waitFor();
  await nav('settings');
  await check('profile');
- assert.equal(await page.locator('.profile-page .settings-section .setting-row').count(),16);
+ assert.equal(await page.locator('.profile-page .settings-section .setting-row').count(),17);
  assert.equal(await action('delete-account').count(),0);
  const actions=await page.locator('.profile-page [data-action]').evaluateAll(nodes=>nodes.map(n=>n.dataset.action));
  assert.equal(new Set(actions).size,actions.length);
  assert.equal(await page.locator('.profile-page .setting-row svg').count(),0);
  assert.deepEqual(await page.locator('.profile-page section h2').allTextContents(),['App','Notifications','Support','Legal','Account']);
- for(const key of ['language','subscription','weekly-reminder','clear-saved','reset-suggestions']){
+ for(const key of ['language','subscription','weekly-reminder','grocery-reminder','clear-saved','reset-suggestions']){
   await action(key).click();
   await page.locator('dialog[open]').waitFor();
   await page.locator('dialog[open] [data-action=close]').first().click();
  }
+ for(const type of ['weekly','grocery']){
+   await action(type+'-reminder').click();
+   const saved=page.waitForEvent('download',{timeout:5000});
+   await page.locator('#reminder-form button[value=download]').click();
+   const download=await saved;
+   assert.equal(download.suggestedFilename(),'mealday-'+type+'-reminder.ics');
+   const ics=await (await import('node:fs/promises')).readFile(await download.path(),'utf8');
+   assert.match(ics,/RRULE:FREQ=WEEKLY/);
+   assert.match(ics,type==='weekly'?/SUMMARY:Plan your week/:/SUMMARY:Shop for groceries/);
+ }
+ await action('grocery-reminder').click();
+ await action('edit-reminder').click();
+ await page.selectOption('#reminder-form select',String(await page.evaluate(()=>(new Date().getDay()+6)%7)));
+ await page.fill('#reminder-form input','00:00');
+ await page.locator('#reminder-form button[type=submit]').first().click();
+ await nav('home');
+ await action('dismiss-due').click();
+ assert.equal(await page.locator('#due-reminders [data-id=groceryReminder]').count(),0);
+ await nav('settings');
  await action('edit-name').click();
  await page.locator('#name-form input').fill('A'.repeat(40));
  await page.locator('#name-form input').press('Enter');

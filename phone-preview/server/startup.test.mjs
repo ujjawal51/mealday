@@ -69,7 +69,7 @@ test('Settings actions open real controls and saved-meal reset preserves notes a
  const click=async(action)=>events.click({target:{closest:()=>({dataset:{action},closest:()=>null})}});
  await events.click({target:{closest:()=>({dataset:{view:'settings'}})}});
  assert.match(screen.innerHTML,/<h1>Settings<\/h1>/);assert.match(screen.innerHTML,/Download kitchen backup/);
- await click('weekly-reminder');assert.match(dialog.innerHTML,/id="reminder-form"/);assert.match(dialog.innerHTML,/type="time"/);assert.match(dialog.innerHTML,/Download calendar reminder/);
+ await click('weekly-reminder');assert.match(dialog.innerHTML,/id="reminder-form"/);assert.match(dialog.innerHTML,/type="time"/);assert.match(dialog.innerHTML,/Save reminder/);assert.match(dialog.innerHTML,/Save &amp; download calendar reminder/);
  await click('close');await click('language');assert.match(dialog.innerHTML,/Active language/);
  await click('close');await click('edit-name');assert.match(dialog.innerHTML,/id="name-form"/);
  await click('close');await click('cloud-account');assert.match(dialog.innerHTML,/Download kitchen backup/);assert.match(dialog.innerHTML,/Check cloud connection/);

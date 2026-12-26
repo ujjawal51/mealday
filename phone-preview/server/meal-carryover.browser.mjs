@@ -43,7 +43,7 @@ try{
  assert.match(await page.locator('.pantry-used').innerText(),/20 g from home\s+330 g still needed/);
  await paneerRow.getByRole('checkbox').check();
  await page.getByRole('button',{name:'Back to my week'}).click();
- await page.getByText('Plan locked',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Unlock plan',exact:true}).waitFor();
  await page.getByRole('button',{name:'Rebuild plan',exact:true}).click();
  await page.getByRole('alert').filter({hasText:/Your plan is locked/}).waitFor();
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')).result.plan[0].recipeId),'rich');
@@ -57,6 +57,9 @@ try{
  assert.match(await light.innerText(),/Estimated saving AED 9\.00/);
  await page.getByRole('searchbox',{name:'Search meals'}).fill('lighter');
  assert.equal(await similar.isVisible(),false);
+ await light.getByText('Protein',{exact:true}).waitFor({timeout:5000});
+ assert.equal(await light.locator('.swap-pair tbody:first-of-type tr:first-child td').count(),2);
+ if(process.env.MEALDAY_SCREEN_DIR)await page.screenshot({path:process.env.MEALDAY_SCREEN_DIR+'/pairs.png'});
  await light.getByRole('button',{name:/^Choose Lighter paneer rice/}).click();
  const report=page.getByRole('dialog');
  await report.getByText('Review meal swap',{exact:true}).waitFor();

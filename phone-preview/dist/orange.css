@@ -439,3 +439,58 @@ body #screen .recipe-actions .rating-star{width:clamp(26px,8vw,40px);min-height:
 #screen .md-stats .recipe-estimates{font-family:inherit;text-align:left;border:0;cursor:pointer}
 #screen .recipe-estimates strong{display:flex;align-items:center;gap:5px}
 @media(max-width:360px){#screen .recipe-gallery .md-detail-title{padding-right:40px;font-size:14px}}
+
+/* Recipe discovery and saved collections */
+#screen .quick-search{position:relative;flex:1 0 100%;width:100%;min-width:0}
+#screen .quick-search input{width:100%;margin:0}
+#quick-results:not([hidden]){position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:12;background:white;border:1px solid #efd8c5;border-radius:18px;padding:8px 12px;box-shadow:0 12px 30px #56201722;max-height:42dvh;overflow:auto}
+#screen .quick-recipe.button{background:none;color:#562017;border:none;width:100%;display:flex;justify-content:flex-start;text-align:left;padding:7px 2px;gap:12px;font-size:14px;margin:0}
+.quick-recipe img{width:42px;height:42px;border-radius:12px;object-fit:cover}
+.recent-heading,.shelf-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:5px 0 9px}
+.recent-heading{justify-content:space-between;font-size:14px;font-weight:700}
+.shelf-tags button,#screen .button.shelf-edit{white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:13px;background:#fff2de;color:#87331d;border:0;padding:8px 11px;min-height:38px}
+#screen .saved-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#screen .saved-tools select{margin:0;width:100%;min-width:0;font-size:14px;border-radius:18px}
+#screen .filter-row select{min-width:0;flex:1 1 40%}
+#screen .md-blank{display:grid;justify-items:center;gap:14px;padding:24px 14px;text-align:center;color:#562017;line-height:1.4}
+.md-blank img{width:108px;height:108px;object-fit:contain;border-radius:50%;background:#ffce58}
+.md-blank strong{max-width:25ch}
+.md-loading{padding:14px 0;display:grid;gap:12px}
+.md-loading i{display:block;height:18px;border-radius:18px;background:linear-gradient(105deg,#f6e8d9 25%,#fff9f1 48%,#f6e8d9 70%);background-size:250% 100%;animation:meal-load 1.5s linear infinite}
+.md-loading i:first-child{height:clamp(110px,23vh,230px)}
+.md-loading i:nth-child(2){width:76%}
+.md-loading i:last-child{width:45%}
+@keyframes meal-load{from{background-position:100% 0}to{background-position:-100% 0}}
+@media(prefers-reduced-motion:reduce){.md-loading i{animation:none}}
+.swap-sheet .swap-track{grid-auto-columns:min(94%,330px)}
+.swap-sheet .swap-option img{height:100px}
+.swap-pair{width:100%;font-size:12px;color:#562017;font-variant-numeric:tabular-nums;border-collapse:collapse;margin:8px 0}
+.swap-pair :is(td,th){text-align:right;padding:4px 2px}
+.swap-pair th:first-child{text-align:left;font-weight:600}
+.swap-pair tbody th[colspan]{font-size:11px;color:#855441;border-top:1px solid #f1dfca;padding-top:7px}
+.swap-pair :is(td,th):last-child:not([colspan]){background:#fff1d6;padding-right:5px;font-weight:700}
+.step-food{display:flex;justify-content:space-evenly;align-items:start;gap:4px;padding:10px;background:#fff2dc;border-radius:18px}
+.step-food div{flex:1;text-align:center;overflow-wrap:anywhere;font-size:12px}
+#screen .step-food img{display:block;width:52px;max-width:100%;height:52px;object-fit:contain;margin:0 auto 6px}
+.step-dish{display:block;width:100%;height:clamp(90px,16vh,160px);object-fit:cover;border-radius:18px}
+#screen .minutes-field{display:flex;align-items:center;gap:5px;font-weight:600;font-size:14px}
+.minutes-field input{font:inherit;width:62px;background:white;color:#562017;border:0;border-radius:12px;text-align:center;padding:10px 2px}
+#screen .guided-timer output:empty{display:none}
+#screen .cooking-timer .timer-strip{flex-wrap:wrap;justify-content:center;gap:8px}
+#screen .quick-recipe.button{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+#screen .quick-recipe img{flex:none}
+#screen .saved-tools~.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+#screen .saved-tools~.cards .recipe-card{display:grid;grid-template-columns:32% minmax(0,1fr);border-radius:20px;border:1px solid #f1e5db;box-shadow:none;overflow:hidden}
+#screen .saved-tools~.cards img{width:100%;height:100%;object-fit:cover}
+#screen .saved-tools~.cards .recipe-card-body{padding:12px;min-width:0}
+#screen .saved-tools~.cards .button{white-space:normal;min-height:38px;margin:4px 0 0;font-size:12px}
+#screen .saved-tools~.cards .shelf-edit{color:#893b22;background:#fff1dd}
+#screen .step-technique{display:block;width:88px;height:88px;flex:none;margin:auto;border-radius:16px;background:white url(/step-techniques.webp) var(--tech) / 300% 300% no-repeat}
+#screen .step-food{align-items:center;flex-wrap:wrap}
+#screen .step-food>div{min-width:48px;max-width:100px}
+#screen .recipe-loading{width:100%}
+#due-reminders{max-width:640px;margin:8px auto;padding:0 12px}
+#due-reminders div{display:flex;align-items:center;justify-content:space-between;background:#ffce58;border-radius:18px;margin:6px 0}
+#due-reminders .button{color:#562017;min-height:44px;background:transparent;box-shadow:none;border:0}
+#due-reminders svg{width:17px;height:17px}
+@media(max-width:360px){#screen .saved-tools{grid-template-columns:1fr}}
