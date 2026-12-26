@@ -104,6 +104,27 @@ try{
  }
  await welcome.close();
  console.log('Shared typography passed: Mealday screens, forms, navigation, onboarding and standalone sign-in.');
+ // Verify the three amounts use the same current estimate and a meaningful baseline.
+ for(const [width,usualWeeklySpend,total,label,value] of [
+   [320,null,72.35,'Budget left','27.65'],
+   [390,140,72.35,'Est. savings','67.65'],
+   [430,null,125.10,'Over budget','25.10'],
+   [320,60,72.35,'Extra vs usual','12.35']
+ ]){
+   const preview=await browser.newPage({viewport:{width,height:740}});
+   await preview.addInitScript(data=>localStorage.setItem('mealday.android.v1',JSON.stringify(data)),{
+     ...state,profile:{...state.profile,usualWeeklySpend,filtersVersion:1},checked:[],extraGroceries:[],
+     result:{...state.result,pricingMode:'estimate',total}
+   });
+   await preview.goto(origin);
+   const card=preview.locator('.plan-overview .uae-difference');
+   await card.waitFor();
+   assert.deepEqual(await card.locator('strong').allTextContents(),['AED 100.00','AED '+total.toFixed(2),'AED '+value]);
+   assert((await card.innerText()).includes(label));
+   assert.equal(await card.locator('progress').getAttribute('value'),String(Math.min(100,total)));
+   assert(await card.evaluate(e=>e.scrollWidth<=e.clientWidth));
+   await preview.close();
+ }
  console.log('Plan layout passed: five meal photos, actual AED budget, extras-aware grocery progress, grocery/preferences/recipe navigation and responsive widths.');
  await context.close();
 }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

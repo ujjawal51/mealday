@@ -74,6 +74,8 @@ try{
   const quote=budgetPage.locator('[data-store-quote]');
   await quote.getByText('AED 475.93',{exact:true}).waitFor();
   assert.doesNotMatch(await quote.innerText(),/included|over budget|weekly budget/i);
+  assert.equal(await quote.locator(".budget-stats strong").last().innerText(),"—");
+  assert.equal(await quote.locator("progress").count(),0);
   await budgetPage.locator('.nav [data-view=shopping]').click();
   assert.equal(await quote.count(),0);
   await budgetPage.getByRole('button',{name:'Shop at QualityFood',exact:true}).click();

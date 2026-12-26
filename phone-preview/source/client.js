@@ -241,34 +241,53 @@ function storeEstimateNote(budget){
   if(!budget?.reviewed)return 'Catalogue estimates · No reviewed packs available for this plan';
   return budget.reviewed+' of '+budget.items+' items use reviewed '+budget.shop+' packs'+(budget.locationName?' · '+budget.locationName:'');
 }
-function budgetMeter(amount){
-  const limit=Number(state.profile.budget);
-  if(!Number.isFinite(amount)||amount<0||!Number.isFinite(limit)||limit<=0)return '';
-  return '<div class="week-budget'+(amount>limit?' over-limit':'')+'"><span>of AED '+money(limit)+'</span>'+
-    '<progress aria-label="Grocery budget used" max="'+limit+'" value="'+Math.min(amount,limit)+'"></progress></div>';
+function budgetSummary(source, amount, {partial=false, status='', note=''}={}){
+  const limit=Number(state.profile.budget),usual=Number(state.profile.usualWeeklySpend);
+  const valid=Number.isFinite(limit)&&limit>0;
+  const priced=Number.isFinite(amount)&&amount>=0;
+  const compare=valid&&priced&&!partial;
+  const baseline=usual>0&&Number.isFinite(usual)?usual:null;
+  const difference=compare?(Math.round((baseline||limit)*100)-Math.round(amount*100))/100:null;
+  const caption=baseline?(difference<0?'Extra vs usual':'Est. savings'):(difference<0?'Over budget':'Budget left');
+  const over=valid&&priced&&amount>limit;
+  const value=n=>n===null?'—':'AED '+priceMoney(n);
+  const values=[valid?value(limit):'—',priced?value(amount):'—',value(difference===null?null:Math.abs(difference))];
+  const context=[];
+  if(compare&&baseline)context.push('Usual spend AED '+money(baseline));
+  if(compare&&over&&baseline)context.push('AED '+money((Math.round(amount*100)-Math.round(limit*100))/100)+' over budget');
+  const description=[note,...context].filter(Boolean).join(' · ');
+  return `<button type="button" class="uae-difference" data-action="uae-filters" title="${esc(description||'Edit budget and filters')}">
+    <span class="budget-source">${icon('wallet')}<span>${esc(status||source)}</span>${icon('edit')}</span>
+    <span class="budget-stats${values.some(v=>v.length>10)?' wide-values':''}">
+      <span>Budget<strong>${values[0]}</strong></span>
+      <span>${partial?'Subtotal':'Est. cost'}<strong class="overview-cost">${values[1]}</strong></span>
+      <span class="${difference<0?'negative':''}">${caption}<strong>${values[2]}</strong></span>
+    </span>
+    ${compare?'<progress aria-label="Grocery budget used" max="'+limit+'" value="'+Math.min(amount,limit)+'"></progress>':''}
+    ${context.length?'<span class="budget-note">'+esc(context.join(' · '))+'</span>':''}
+  </button>`;
 }
 function weekQuote(cart){
-  const complete=!cart.loading&&!cart.quote.missing;
-  return storePricing.quoteContents(cart)+(complete?budgetMeter(cart.quote.subtotal/100):'');
+  const partial=cart.loading||!!cart.quote.missing;
+  const bought=state.result.items.some(i=>i.packs>0&&state.checked.includes(i.key))||state.extraGroceries?.some(i=>i.checked);
+  const priced=!cart.loading&&(!cart.quote.total||cart.quote.items);
+  const source=partial?'QualityFood · selected packs only':bought?'QualityFood · remaining items':'QualityFood product subtotal';
+  return budgetSummary(source,priced?cart.quote.subtotal/100:null,{partial:partial||bought,status:priced?'':storePricing.quoteAmount(cart)});
 }
 function quoteCard(){
   const budget=state.result?.storeBudget;
-  if(budget){
-    return '<div class="overview-card"><span>'+esc(budget.reviewed?budget.shop+' weekly grocery estimate':'Weekly grocery estimate')+
-      '</span><div class="overview-cost"><strong>AED '+priceMoney(state.result.total)+'</strong></div>'+budgetMeter(state.result.total)+'<small>'+esc(storeEstimateNote(budget))+'</small>'+
-      (state.result.total>Number(state.profile.budget)?'<small>Above your AED '+priceMoney(state.profile.budget)+' grocery budget</small>':'')+'</div>';
-  }
-  if(state.result?.pricingMode==='estimate'){
-    return '<div class="overview-card"><span>Weekly grocery estimate</span><div class="overview-cost"><strong>AED '+priceMoney(state.result.total)+'</strong></div>'+budgetMeter(state.result.total)+'<small>Catalogue pack prices</small></div>';
+  if(budget||state.result?.pricingMode==='estimate'){
+    const source=budget?.reviewed?budget.shop+' weekly grocery estimate':'Weekly grocery estimate';
+    return budgetSummary(source,state.result.total,{note:storeEstimateNote(budget)});
   }
   loadStorePricing().then(()=>{
     const target=screen.querySelector('[data-store-quote]');
     if(target)target.innerHTML=weekQuote(getStoreBasket());
   }).catch(()=>{
     const target=screen.querySelector('[data-store-quote]');
-    if(target)target.textContent='QualityFood prices unavailable';
+    if(target)target.innerHTML=budgetSummary('QualityFood prices unavailable',null);
   });
-  return '<div class="overview-card" data-store-quote><span>QualityFood subtotal</span><small>Checking prices…</small></div>';
+  return '<div data-store-quote>'+budgetSummary('Checking prices…',null)+'</div>';
 }
 function renderShopWeek(){
   const retailer=selectedReviewStore();
@@ -348,20 +367,6 @@ function mealSlot(meal){
  const flags=state.profile.ramadanMeals||[];
  return meal==='breakfast'&&flags.includes('suhoor')?'Suhoor':meal==='dinner'&&flags.includes('iftar')?'Iftar':cap(meal);
 }
-function weeklyComparison(p,result){
- if(!p.filtersVersion)return '';
- const hasSpend=p.usualWeeklySpend!=null&&p.usualWeeklySpend!=='';
- const baseline=Number(hasSpend?p.usualWeeklySpend:p.budget);
- const retail=result?.pricingMode==='qualityfood';
- if(retail&&state.extraGroceries?.length)return '';
- const cost=retail?result.qualityFoodSubtotal:result?.total;
- if(!Number.isFinite(cost)||!Number.isFinite(baseline)||baseline<0||cost<0)return '';
- const diff=Math.round(baseline*100)-Math.round(cost*100);
- const label=hasSpend?(diff===0?'Same as usual':diff>0?'Est. weekly savings':'Est. extra this week')
-   :(diff===0?'On budget':diff>0?'Under budget':'Over budget');
- const detail=(hasSpend?'Usual spend':'Budget')+' AED '+money(baseline);
- return '<button class="uae-difference" data-action="uae-filters">'+icon('wallet')+'<strong>'+label+(diff?' · AED '+money(Math.abs(diff)/100):'')+'</strong><span>'+detail+'</span>'+icon('right')+'</button>';
-}
 function week(){
   const result=state.result,p=state.profile;
   const perDay=new Map(), seenDays=new Set();
@@ -401,7 +406,7 @@ function week(){
     button(mark+'<span>'+esc(preferred==='Any supermarket'?'Any store':preferred)+'</span>'+icon('right'),'go-plan','shop-pill','','aria-label="Supermarket preferences, '+esc(preferred)+'"')+lockControl+'</header>'+
     '<section class="plan-overview" aria-label="Weekly budget and groceries">'+quoteCard()+
     '<div class="overview-card week-shopping"><button class="grocery-link" type="button" data-action="go-shopping"><strong>Grocery list '+icon('right')+'</strong><small>'+bought+'/'+total+' items bought</small></button>'+
-    (bought<total?button('Shop ingredients','shop-week','week-shop','shopping','aria-label="Shop ingredients at '+esc(selectedReviewStore())+'"'):'')+'</div>'+weeklyComparison(p,result)+'</section>'+
+    (bought<total?button('Shop ingredients','shop-week','week-shop','shopping','aria-label="Shop ingredients at '+esc(selectedReviewStore())+'"'):'')+'</div></section>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>'+planRecovery():'')+
     '<div class="md-days" role="group" aria-label="View day">'+[...perDay.keys()].map(d=>button(DAYS[d].slice(0,3),'open-day','ghost','','data-id="'+d+'"')).join('')+'</div>'+
     '<section class="meal-list" aria-label="Planned meals">'+(rows||'<div class="empty">Generate your first plan.</div>')+'</section>'+
