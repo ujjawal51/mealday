@@ -148,7 +148,15 @@ export function openUaeFilters({ profile: p, icon, save, onClose, onSaved, offer
     let content;
     if(account){
       title='Sign in to Mealday';
-      content='<div class="cake" aria-hidden="true">🍰</div><h1>'+title+'</h1><div id="problem" role="alert"></div><div id="google"></div><p class="legal">By continuing, you agree to our <button id="terms">Terms of service</button> and <button id="privacy">Privacy policy</button>.</p>';
+      content=`<div class="login-banner" aria-hidden="true">
+        <div class="wordmark">mealday.<svg viewBox="0 0 34 18"><path d="M15 17Q-1 18 1 3Q15 2 15 17M17 17Q18 0 33 1Q32 15 17 17" fill="currentColor"/></svg></div>
+        <div class="dishes"><img src="/recipes/arab-hummus.webp" alt=""><img src="/recipes/arab-shakshuka.webp" alt=""><img src="/recipes/breakfast-toast.webp" alt=""></div>
+      </div>
+      <h1>${title}</h1>
+      <p class="login-copy">Save your meal plan and grocery list across devices.</p>
+      <div id="problem" role="alert"></div><div id="google"></div>
+      <div class="divider">or</div>
+      <p class="legal">By continuing, you agree to our<br><button id="terms">Terms of service</button> and <button id="privacy">Privacy policy</button>.</p>`;
     }else if(index){
       content='<h1>Your '+COUNT+' filters</h1><p>Choose a step to edit.</p>'+rows();
     }else{
@@ -161,7 +169,10 @@ export function openUaeFilters({ profile: p, icon, save, onClose, onSaved, offer
     $('#steps').hidden=account;
     $('#steps').disabled=index;
     $('#close').hidden=s===0;
+    const footer=$("footer");
+    $("main").classList.toggle("login",account);
     view.innerHTML=`<article style="--dir:${dir*30}px" class="${reset?'enter':''} ${account?'account':''}">${content}</article>`;
+    if(account) $(".legal").before(footer); else view.after(footer);
     const label=account?"Continue as guest":index?"Return":s===COUNT-1&&!offerAccount()?"Build my week":"Next";
     $('footer').innerHTML='<button '+(s<COUNT&&!a[s].length?'disabled':'')+'>'+label+'</button>';
     view.scrollTop=reset?0:old;

@@ -109,14 +109,12 @@ footer button{height:50px;background:var(--o);color:white;flex:1;border-radius:3
 .pills .choice,.chip,.chips button{min-height:40px;padding:8px 12px;font-size:14px;border-radius:25px;font-weight:550}
 .pills i{border:0;width:auto;font-size:18px;line-height:1}
 .pills svg{width:17px;height:17px}
-.portrait,.cake{display:grid;place-items:center;width:clamp(68px,12vh,100px);aspect-ratio:1;margin:0 auto 18px;border-radius:50%;object-fit:cover;background:var(--o);font-size:48px}
+.portrait{display:grid;place-items:center;width:clamp(68px,12vh,100px);aspect-ratio:1;margin:0 auto 18px;border-radius:50%;object-fit:cover;background:var(--o);font-size:48px}
 .search{margin:20px 0 0}
 .search input[type=search]{border-radius:32px;text-align:center;max-width:265px;margin:0 auto 14px;font-size:15px;padding:12px}
 .coach{display:flex;align-items:center;justify-content:center}
 .coach img{width:82px;height:86px;object-fit:contain}
 .coach span{background:#c9eef7;border-radius:18px 18px 18px 3px;padding:12px;max-width:210px;font-size:14px}
-.account{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px}
-.account h1{font-size:22px}
 #google{width:min(320px,100%);text-align:center}
 #google button{background:white;border-radius:26px;width:100%;padding:12px}
 .legal,.google-signin-status{font-size:13px;margin:12px auto}
@@ -301,6 +299,29 @@ footer [data-estimate] {
 }
 [hidden]{display:none!important} h1:focus{outline:none}
 .wordmark{font-weight:1000;font-size:44px;letter-spacing:-3px;transform:rotate(-5deg);text-align:center;color:var(--o);margin:12px 0 22px}
+main.login{max-width:none}
+.login nav{background:#ffca4c;padding-inline:16px}
+.login nav button{background:var(--bg);border-radius:50%;color:#761d13}
+.account{--plate:min(45vw,24svh,208px);max-width:none;padding:0 0 max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center}
+.login-banner{position:relative;width:100%;background:#ffca4c;border-radius:0 0 50% 50% / 0 0 20% 20%;display:grid;justify-items:center;margin-bottom:calc(var(--plate)*.32 + 3svh)}
+.login-banner .wordmark{position:relative;font-size:clamp(34px,6svh,54px);letter-spacing:-.08em;line-height:1;margin:10px 0 clamp(16px,3svh,34px)}
+.wordmark svg{position:absolute;top:-4%;left:39%;width:.39em;height:.23em}
+.dishes{height:calc(var(--plate)*.68);display:flex;justify-content:center;position:relative}
+.dishes img{width:calc(var(--plate)*.68);height:calc(var(--plate)*.68);border-radius:50%;object-fit:cover;border:4px solid var(--bg);box-shadow:0 7px 12px #64260926;transform:rotate(-14deg)}
+.dishes img:last-child{transform:rotate(14deg)}
+.dishes img:nth-child(2){width:var(--plate);height:var(--plate);margin:0 calc(var(--plate)*-.18);z-index:1;transform:none;border-width:5px}
+.account h1{font-size:clamp(26px,4svh,36px);color:#761d13;letter-spacing:-.05em;margin:0 0 8px}
+.login-copy{color:#644d40;max-width:min(290px,90%);margin-bottom:clamp(16px,4svh,38px)}
+.account #problem:empty,.account .google-signin-status:empty{display:none}
+.account #google,.account footer,.divider{width:min(320px,88%);padding:0}
+.divider{display:flex;align-items:center;gap:14px;color:#775e51;font-size:14px;margin:12px auto}
+.divider:before,.divider:after{content:"";height:1px;background:#e5d6c5;flex:1}
+.account .legal{color:#644d40;line-height:1.6;margin:clamp(16px,4svh,36px) auto 0}
+@media(max-height:650px){
+  .account{--plate:17svh}
+  .divider{margin:7px auto}
+  .account .legal{margin-top:12px}
+}
 .search input[type=search]{border:1px solid #eee5d7}
 .row b,.row span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:350px){

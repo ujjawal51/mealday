@@ -31,6 +31,6 @@ export async function mountGoogleSignIn(container,{purpose='signin',onSuccess=()
    finally{busy=false;}
   }});
   window.google.accounts.id.renderButton(button,{type:'standard',theme:'outline',size:'large',text:'continue_with',shape:'pill',width:Math.min(320,container.clientWidth||320)});
-  status.textContent=purpose==='delete'?'Confirm the Google account belonging to this Mealday account.':'Use your Google account to sign in or create a Mealday account.';
+  status.textContent=purpose==='delete'?'Confirm the Google account belonging to this Mealday account.':container.closest('.account')?'':'Use your Google account to sign in or create a Mealday account.';
  }catch(e){if(current()){const disabled=document.createElement('button');disabled.type='button';disabled.className='button wide';disabled.disabled=true;disabled.textContent='Continue with Google';button.replaceChildren(disabled);status.textContent=e.message;retry.hidden=false;}}
 }

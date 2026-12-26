@@ -145,9 +145,31 @@ try {
   await root.locator("#back").click();
   assert.equal(await title.innerText(),"Allergies");
   assert.equal(await root.locator('[data-i="2"]').getAttribute("aria-pressed"),"true");
+  await page.route('**/api/auth/google/challenge*',route=>route.fulfill({json:{clientId:'test',nonce:'test'}}));
+  await page.evaluate(()=>{
+    window.google={accounts:{id:{
+      initialize(){},
+      renderButton(el,options){
+        const button=document.createElement('button');
+        button.textContent='Continue with Google';
+        button.style.cssText='height:40px;background:white;border:1px solid #ddd;width:'+options.width+'px;max-width:100%';
+        el.append(button);
+      }
+    }}};
+  });
   await next();
   await root.locator("#google").waitFor();
+  await root.locator("#google button").first().waitFor();
   await snap("account");
+  for(const [width,height] of [[320,568],[390,844],[570,688]]){
+    await page.setViewportSize({width,height});
+    await root.locator(".dishes img").evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+    await snap("login"+width);
+    assert((await root.locator(".wordmark").boundingBox()).y>=(await root.locator("section").boundingBox()).y);
+    assert(await root.locator("section").evaluate(e=>e.scrollWidth<=e.clientWidth));
+    assert((await root.locator("footer button").boundingBox()).y+50<=height);
+  }
+  await page.setViewportSize({width:390,height:844});
   await next();
   await page
     .waitForSelector('.uae-difference', { timeout: 35000 })
