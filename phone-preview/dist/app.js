@@ -88,7 +88,7 @@ const cookingTimer=createCookingTimer({onTick:updateTimerDisplay,onComplete:()=>
 let cloudApplying=false,deletingAccount=false;
 const cloudBackup=createCloudBackup({snapshot:()=>({state:structuredClone(state),history:structuredClone(cookingHistory)}),apply:data=>{
   cloudApplying=true;swapUndo=null;state=data.state;cookingHistory=loadHistory(data.history);persist();persistHistory();cloudApplying=false;detail=null;guidedStep=null;library.rows=[];library.count=0;
-  if(view!=='calories')setView(state.result?'week':'welcome',false);
+  if(view==='settings')render();else if(view!=='calories')setView(state.result?'week':'welcome',false);
 },changed:()=>{if(['settings','account'].includes(view))render();if(view==='calories')calorieTracker?.syncAccount();}});
 let calorieTracker=null;
 async function openCalories(){
@@ -2080,7 +2080,7 @@ function planSettings(){
     '<div class="setting-list">'+settingRow('Kitchen pantry','go-pantry','Manage ingredients you already have')+'</div><button class="button green wide" '+(busy?'disabled':'')+'>'+icon('refresh')+(busy?'Building your plan…':'Apply & rebuild plan')+'</button></form>';
 }
 function settingRow(label,action,note=''){
-  const symbols={'uae-filters':'SlidersHorizontal','md-saved':'Heart','go-plan':'SlidersHorizontal','contact':'MessageCircle','share-app':'Share2','terms':'Lock','rate-app':'Star','request-feature':'MessageCircle','delete-account':'Trash2','open-calories':'ScanLine','edit-name':'people','edit-setup':'leaf','open-recipes':'recipes','go-history':'week','go-pantry':'pantry','go-home':'hob','review-setup':'check','language':'globe','weekly-reminder':'bell','cloud-account':'cloud','export-backup':'download','share-plan':'share','privacy':'shield','clear-saved':'heart','settings-reset':'refresh'};
+  const symbols={'uae-filters':'SlidersHorizontal','md-saved':'Heart','go-plan':'SlidersHorizontal','contact':'MessageCircle','share-app':'Share2','terms':'Lock','rate-app':'Star','request-feature':'MessageCircle','delete-account':'Trash2','open-calories':'ScanLine','edit-name':'people','edit-setup':'leaf','open-recipes':'recipes','go-history':'week','go-pantry':'pantry','go-home':'hob','review-setup':'check','language':'globe','weekly-reminder':'Bell','cloud-account':'cloud','export-backup':'download','share-plan':'share','privacy':'shield','clear-saved':'Heart','settings-reset':'refresh'};
   const disabled=(action==='share-plan'&&!state.result)||(action==='delete-account'&&deletingAccount);
   return '<button type="button" class="setting-row '+(['clear-saved','settings-reset'].includes(action)?'setting-destructive':'')+'" data-action="'+action+'" '+(disabled?'disabled':'')+'><span class="setting-symbol" aria-hidden="true">'+icon(symbols[action]||'gear')+'</span><span class="setting-label"><strong>'+esc(label)+'</strong>'+(note?'<small>'+esc(note)+'</small>':'')+'</span><span class="setting-chevron" aria-hidden="true">›</span></button>';
 }
@@ -2093,17 +2093,26 @@ function cookingHistoryPage(){
     (entries.length?'<ul class="cooking-history-list">'+entries.map(e=>'<li class="surface-card"><span class="history-check" aria-hidden="true">'+icon('check')+'</span><div><h2>'+esc(e.name||'Previously cooked recipe')+'</h2><p>'+esc(cookingDate(e.cookedAt))+(e.cookedAt?'':' · imported from your earlier saved marks')+'</p>'+button('View recipe','recipe','ghost small','right','data-id="'+esc(e.recipeId)+'"')+'</div></li>').join('')+'</ul>':'<div class="surface-card empty">No cooked meals yet. Mark a recipe as cooked to start your history.'+button('Browse recipes','open-recipes','ghost small','right')+'</div>');
 }
 function settings(){
- const section=(title,content)=>'<section class="settings-section"><h2>'+title+'</h2><div class="setting-list">'+content+'</div></section>';
- const reminder=state.reminder,account=cloudBackup.info().account;
- return '<div class="phone-settings simple-settings"><header class="settings-heading"><h1>My profile</h1></header>'+
- '<div class="settings-profile"><span class="md-avatar">'+esc((state.profile.name||'M').trim().slice(0,1).toUpperCase())+'</span><div><h2>'+esc(state.profile.name?'Hi, '+state.profile.name:'Your kitchen')+'</h2><p>Shopping at '+esc(state.profile.shop||'your preferred supermarket')+'</p></div>'+button('','edit-name','ghost icon-only','edit','aria-label="Edit your name"')+'<span class="settings-profile-badge">'+(account?'Signed in':'Guest')+'</span></div>'+
- section('Your activity',settingRow('10 filters & savings','uae-filters')+settingRow('Saved recipes','md-saved')+settingRow('Cooking history','go-history'))+
- section('Preferences',settingRow('Plan preferences','go-plan')+settingRow('Recipe library','open-recipes')+settingRow('Scan a meal','open-calories')+settingRow('Rate Mealday','rate-app')+settingRow('Request a feature','request-feature')+settingRow('Language','language','English')+settingRow('Reset saved meals','clear-saved')+settingRow('Reset suggested meal history','reset-suggestions'))+
- section('Notifications','<button class="setting-row reminder-row" type="button" data-action="weekly-reminder"><span class="setting-label"><strong>Weekly plan reminder</strong><small>'+(reminder?DAYS[reminder.day]+' at '+reminder.time:'Sunday at 10:00')+' — download a calendar reminder</small></span><span class="reminder-toggle" aria-hidden="true"><span></span></span></button>')+
- section('Support',settingRow('Share Mealday','share-app')+settingRow('Contact us','contact','Send a private message'))+
- section('Legal',settingRow('Privacy policy','privacy')+settingRow('Terms of service','terms'))+
- section('Account',settingRow(deletingAccount?'Deleting account…':'Delete my account','delete-account'))+
- '<details class="settings-extra"><summary>Kitchen &amp; backup</summary><div class="setting-list">'+settingRow('Edit your name','edit-name')+settingRow('Profile & food preferences','edit-setup')+settingRow('Cooking history','go-history')+settingRow('Review filters','uae-filters')+settingRow('Welcome screen','go-home')+settingRow('Backup & login','cloud-account')+settingRow('Download kitchen backup','export-backup')+settingRow('Share meal plan','share-plan')+settingRow('Reset this kitchen','settings-reset')+'</div></details></div>';
+ const {profile:p,reminder}=state,{account}=cloudBackup.info();
+ const name=p.name?.trim(),shop=p.shop&&p.shop!=='Any supermarket'?p.shop:'';
+ const row=settingRow;
+ const group=(title,rows)=>`<section class="settings-section"><h2>${title}</h2><div class="setting-list">${rows}</div></section>`;
+ const more=(key,label,symbol,rows)=>`<details class="profile-more" id="profile-${key}" ${screen.querySelector('#profile-'+key+'[open]')?'open':''}>
+   <summary>${icon(symbol)}${label}${icon('ChevronDown')}</summary><div class="setting-list">${rows}</div></details>`;
+ return `<div class="phone-settings simple-settings profile-page">
+ <header class="settings-heading"><h1>My profile</h1></header>
+ <div class="settings-profile">
+  <span class="md-avatar">${esc(Array.from(name||'M')[0].toUpperCase())}</span>
+  <div><h2>${name?'Hi, '+esc(name):'Your kitchen'}</h2>
+  <p>${esc([p.city,shop&&'Shopping at '+shop].filter(Boolean).join(' · ')||'United Arab Emirates')}</p></div>
+  ${button('','edit-name','ghost icon-only','edit','aria-label="Edit your name"')}
+  <button class="profile-login" data-action="cloud-account"><span>${account?'Signed in':'Guest'}</span>${account?'Account & sync':'Sign in'}${icon('right')}</button>
+ </div>
+ ${group('Meal planning',row('Plan preferences','go-plan')+row('Weekly reminder','weekly-reminder',reminder?DAYS[reminder.day]+' at '+reminder.time:'')+row('Scan a meal','open-calories'))}
+ ${group('My recipes',row('Saved recipes','md-saved')+row('Cooking history','go-history')+row('Recipe library','open-recipes'))}
+ ${more('support','Help & feedback','MessageCircle',row('Contact us','contact')+row('Request a feature','request-feature')+row('Rate Mealday','rate-app')+row('Share Mealday','share-app'))}
+ ${more('data','Privacy & data','Lock',row('Privacy policy','privacy')+row('Terms of service','terms')+row('Download kitchen backup','export-backup')+row('Reset saved meals','clear-saved')+row('Reset suggested meal history','reset-suggestions')+row('Reset this kitchen','settings-reset')+(account?row(deletingAccount?'Deleting account…':'Delete my account','delete-account'):''))}
+ </div>`;
 }
 function readFeedbackDraft(){
   try{return localStorage.getItem(feedbackDraftKey)||'';}catch{return '';}
@@ -2222,7 +2231,7 @@ function showFilters(loginOnly=false){
       ? {...base,city:entryCity,neighbourhood:''} : base;
     filterPage=openUaeFilters({loginOnly,onClose:leaveFilters,onSaved:()=>{clearPendingSetup();removeFilters();},profile:draft,icon,showTerms,showPrivacy,
       offerAccount:()=>!cloudBackup.info().account,
-      signIn:(element,done)=>mountGoogleSignIn(element,{onSuccess:async()=>{await cloudBackup.init();if(loginOnly){removeFilters();setView(state.result?"week":"welcome");if(!state.result)showFilters();return;}done();}}),
+      signIn:(element,done)=>mountGoogleSignIn(element,{onSuccess:async()=>{await cloudBackup.init();if(loginOnly){removeFilters();if(view==='settings'){setView('settings');return;}setView(state.result?"week":"welcome");if(!state.result)showFilters();return;}done();}}),
       async save(profile,estimate){
         await generate(profile,null,estimate);
         if(state.profile!==profile)throw Object.assign(Error(error||'Please try again.'),{retryEstimate:!!planRetry});
@@ -2264,7 +2273,7 @@ function openLinkedRecipe(){
     if(target===recipeOrigin)window.scrollTo(0,recipeScroll);
   }
 }
-setView(location.hash==='#welcome'?'welcome':location.hash==='#home'?'home':location.hash==='#pantry'?'pantry':location.hash==='#shopping'?'shopping':location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
+setView(location.hash==='#settings'?'settings':location.hash==='#welcome'?'welcome':location.hash==='#home'?'home':location.hash==='#pantry'?'pantry':location.hash==='#shopping'?'shopping':location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
 openLinkedRecipe();
 window.addEventListener('hashchange',openLinkedRecipe);
 window.mealdayStarted=true;

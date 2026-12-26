@@ -324,3 +324,36 @@ body #screen .dayboard h2{font-size:19px;margin:0;letter-spacing:-.55px}
 .dayboard .md-rail{margin:0 -18px;padding:0 18px;scroll-padding:18px}
 .dayboard .md-card>button:first-child{color:white}
 .db-empty{padding:26px 16px;background:#ffebbc;border-radius:20px;margin-bottom:20px;display:grid;gap:12px;text-align:center}
+
+/* Profile */
+html body[data-view=settings]{background:#fff8e9}
+body[data-view=settings] #main{padding:0;background:#fff8e9}
+body[data-view=settings] #screen{background:#fff8e9;padding:0}
+#screen .profile-page{padding:20px 16px 106px;color:#502016}
+#screen .profile-page .settings-heading{margin:0 0 16px}
+#screen .profile-page .settings-heading h1{font-size:24px}
+#screen .profile-page .settings-profile{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 11px;border-radius:24px;background:#ffcf58;padding:18px 16px 0;margin:0 0 20px;color:#502016}
+#screen .profile-page .md-avatar{background:#c83119;color:white;border-radius:50%;width:52px;height:52px;font-size:23px;font-weight:750}
+#screen .profile-page .settings-profile h2{margin:0;color:inherit;font-size:21px;letter-spacing:-.6px;overflow-wrap:anywhere;line-height:1.2}
+#screen .profile-page .settings-profile p{color:#693619;font-weight:500;font-size:13px;line-height:1.35;margin:4px 0 0;overflow-wrap:anywhere}
+#screen .profile-page [data-action=edit-name]{background:#fff8e9;border:0;color:#62251b;width:40px;height:40px;min-height:40px;border-radius:50%;padding:0}
+.profile-login{grid-column:1/-1;display:flex;align-items:center;color:inherit;background:none;border:0;border-top:1px solid #7b3c162e;gap:7px;min-height:46px;font:inherit;font-weight:750;font-size:14px;cursor:pointer;padding:0}
+.profile-login span{margin-right:auto;font-size:13px;font-weight:550}
+.profile-login svg,.profile-more svg{height:19px;width:19px;flex:none}
+#screen .profile-page .settings-section{margin:0 0 18px}
+#screen .profile-page .settings-section h2{font-size:18px;font-weight:750;letter-spacing:-.45px;color:inherit;margin:0 0 9px}
+#screen .profile-page .setting-list,.profile-more{background:white;border:1px solid #f6dfcf;border-radius:20px;overflow:hidden}
+#screen .profile-page .setting-row{padding:9px 14px;gap:11px;min-height:53px}
+#screen .profile-page .setting-row strong{font-weight:600;color:#41261e}
+#screen .profile-page .setting-symbol{background:#ffe5d4;color:#ac301a}
+#screen .profile-page .setting-row:nth-child(2) .setting-symbol{background:#cef0fa;color:#18546b}
+#screen .profile-page .setting-row:nth-child(3) .setting-symbol{background:#ffefbe;color:#824410}
+#screen .profile-page .setting-chevron{display:block;color:#8a6052;font-size:22px}
+.profile-more{margin-top:10px}
+.profile-more summary{display:flex;align-items:center;gap:12px;font-weight:650;font-size:15px;padding:16px;cursor:pointer;list-style:none}
+.profile-more summary::-webkit-details-marker{display:none}
+.profile-more summary svg:last-child{margin-left:auto}
+.profile-more[open] summary svg:last-child{transform:rotate(180deg)}
+#screen .profile-more .setting-list{border:0;border-top:1px solid #f6dfcf;border-radius:0}
+#screen .profile-more :is(.setting-destructive,[data-action=delete-account]) strong{color:#ac2315}
+@media(max-width:360px){#screen .profile-page .md-avatar{width:42px;height:42px}#screen .profile-page .settings-profile h2{font-size:18px}}

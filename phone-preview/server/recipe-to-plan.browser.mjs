@@ -81,6 +81,7 @@ try{
  await page.getByRole('button',{name:'Profile',exact:true}).click();
  await page.getByRole('heading',{name:'Hi, Test family',exact:true}).waitFor();
  assert.match(await page.locator('.settings-profile').innerText(),/Shopping at LuLu.*Guest/s);
+ await page.locator('#profile-support summary').click();
  await page.getByRole('button',{name:'Rate Mealday',exact:true}).click();
  await page.getByRole('heading',{name:'Enjoying Mealday?',exact:true}).waitFor();
  if(process.env.RATING_SCREENSHOT)await page.screenshot({path:process.env.RATING_SCREENSHOT,fullPage:false});
