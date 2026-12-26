@@ -1,4 +1,4 @@
-import {openUaeFilters,storeLogos} from './uae-filters.js';
+import {storeLogos} from './uae-filters.js';
 import {orangeIcons} from './orange-icons.js';
 import {recipeNeedsCorrection,currentRecipeRevision} from './recipe-corrections.js';
 import {recipeOnHold,planHasHeldRecipe} from './recipe-hold.js';
@@ -2268,10 +2268,22 @@ function leaveFilters(){
     removeFilters();
   }
 }
-function showFilters(loginOnly=false){
+async function showFilters(loginOnly=false){
     if(busy||filterPage)return;
     const route=loginOnly?'#login':'#filters';
     if(location.hash!==route)history.pushState({mealdayFilters:true},'',route);
+    const pending=()=>{};
+    filterPage=pending;
+    const url=typeof MEALDAY_FILTER_URL==='string'?MEALDAY_FILTER_URL:'/uae-filters.js';
+    let openUaeFilters;
+    try{({openUaeFilters}=await import(url));}
+    catch{
+      if(filterPage===pending){
+        removeFilters();leaveFilters();notify('Could not open preferences. Please try again.');
+      }
+      return;
+    }
+    if(filterPage!==pending||location.hash!==route)return;
     const saved=(!state.result&&pendingSetup())||{};
     const base={...state.profile,...saved};
     const draft=view==='welcome'&&entryCity&&entryCity!==base.city

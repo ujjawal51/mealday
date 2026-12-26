@@ -24,7 +24,11 @@ await writeFile(new URL(calorieName,dist),calorieData);
 await writeFile(new URL('calories-url.js',dist),'export const caloriesUrl='+JSON.stringify('/'+calorieName)+';\n');
 // Keep the filter markup and its shadow DOM styles in the same versioned bundle.
 const filterCss=(await transform(await readFile(new URL('uae-filters.css',dist),'utf8'),{loader:'css',minify:true,target:['chrome100','safari15']})).code;
-const result=await build({charset:'utf8',define:{MEALDAY_FILTER_CSS:JSON.stringify(filterCss)},entryPoints:[fileURLToPath(new URL('../dist/app.js',import.meta.url))],bundle:true,write:false,format:'iife',target:['es2020'],minify:true,legalComments:'inline'});
+const filterBundle=await build({entryPoints:[fileURLToPath(new URL('uae-filters.js',dist))],charset:'utf8',define:{MEALDAY_FILTER_CSS:JSON.stringify(filterCss)},bundle:true,write:false,format:'esm',target:['es2020'],minify:true});
+const filterData=filterBundle.outputFiles[0].contents;
+const filterUrl='/filters.bundle.js?v='+createHash('sha256').update(filterData).digest('hex').slice(0,12);
+await writeFile(new URL('filters.bundle.js',dist),filterData);
+const result=await build({charset:'utf8',define:{MEALDAY_FILTER_URL:JSON.stringify(filterUrl)},entryPoints:[fileURLToPath(new URL('../dist/app.js',import.meta.url))],bundle:true,write:false,format:'iife',target:['es2020'],minify:true,legalComments:'inline'});
 const data=result.outputFiles[0].contents;
 const name='client-'+createHash('sha256').update(data).digest('hex').slice(0,12)+'.js';
 for(const old of await readdir(dist))if(/^(?:client|engine|calories)-[a-f0-9]+\.js$/.test(old)&&old!==name&&old!==engineName&&old!==calorieName)await unlink(new URL(old,dist));

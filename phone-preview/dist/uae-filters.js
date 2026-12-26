@@ -1,6 +1,12 @@
 export const storeLogos = { LuLu:"lulu", Carrefour:"carrefour", "Union Coop":"union-coop", Nesto:"nesto", Spinneys:"spinneys", Waitrose:"waitrose", Choithrams:"choithrams", QualityFood:"qualityfood" };
 const mealKeys = ['breakfast', 'lunch', 'dinner'];
-const photos = ['uae-machboos','emirati-fish-machboos','arab-mujadara','mealday-chicken-tikka','mealday-quick-turkish-bulgur'];
+const artKeys={
+  5:['Shakshouka0','lunch','dinner'],
+  7:['Kabsa1','Kabsa0','Hummus0','Biryani0','Kebab7'],
+  8:['any','vegetarian','eggless','vegan','fish-diet','meat'],
+  9:[null,'milk','egg','gluten','peanuts','nuts','fish','shrimp','sesame','soy','mustard']
+};
+const aliases=['','dairy lactose','eggs','wheat barley rye','groundnut','almond cashew walnut pistachio','salmon tuna','prawn shrimp crab lobster','tahini','soya tofu',''];
 const cuisineKeys = ['UAE mix', 'Emirati', 'Arab', 'South Asian', 'Turkish'];
 const dietKeys = [
   'Any',
@@ -10,7 +16,7 @@ const dietKeys = [
   'Pescatarian',
   'Non-vegetarian',
 ];
-const times = [15, 20, 30, 45, 60, 90, 120, 240, 1440];
+const times = [15,30,45,60,1440];
 export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClose, onSaved, offerAccount, signIn, showTerms, showPrivacy }) {
   const host = document.createElement('div');
   host.id = 'uae-filters';
@@ -33,7 +39,7 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
     ['Weekly budget', 'How much would you like to spend on groceries?'],
     ['Cooking days', 'Which days do you cook each week?', 'Mon|Tue|Wed|Thu|Fri|Sat|Sun'],
     ['Your meals', 'Which meals do you need?', 'Breakfast|Lunch|Dinner'],
-    ['Cooking time', 'How much time do you have per meal?', '15 min|20 min|30 min|45 min|60 min|90 min|120 min|240 min|No limit'],
+    ['Cooking time', 'How much time do you have per meal?', '15 min|30 min|45 min|60 min|No limit'],
     ['Your cuisines', 'Which cuisines do you enjoy?', 'UAE mix|Emirati|Arabic & Levantine|South Asian / Desi|Turkish'],
     ['Diet & Halal', 'Which diet suits you?', 'Any diet|Vegetarian + eggs|Eggless vegetarian|Vegan|Pescatarian|Meat & fish'],
     ['Allergies', 'Select all that apply. Always check product labels.', 'None|Milk|Egg|Gluten|Peanuts|Tree nuts|Fish|Shellfish|Sesame|Soy|Mustard'],
@@ -51,9 +57,10 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
   const household={Adults:people-children,Children:children};
   const cuisines=indexes(cuisineKeys,p.cuisines||[p.cuisine]);
   const allergies=indexes(opts(9),p.allergies);
+  const legacy=[20,90,120,240].includes(p.minutes)?p.minutes:null;
   const a=[
     single(opts(0),p.city),[people],single(opts(2),p.shop),[Number(p.budget)||150],
-    [...p.days],indexes(mealKeys,p.mealTypes),single(times,p.minutes),
+    [...p.days],indexes(mealKeys,p.mealTypes),legacy?[-1]:single(times,p.minutes),
     cuisines.length?cuisines:[0],single(dietKeys,p.diet),
     allergies.length?allergies:p.filtersVersion?[0]:[],
   ];
@@ -64,13 +71,14 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
       ...p,filtersVersion:1,city,neighbourhood:city===p.city?p.neighbourhood||'':'',
       people:a[1][0],household:{...household},shop:val(2),budget:a[3][0],
       days:[...a[4]].sort(),mealTypes:mealKeys.filter((_,i)=>a[5].includes(i)),ramadanMeals:[],
-      minutes:times[a[6][0]],cuisines,cuisine:cuisines[0],diet:dietKeys[a[8][0]],
+      minutes:times[a[6][0]]??legacy,cuisines,cuisine:cuisines[0],diet:dietKeys[a[8][0]],
       foodRules:[...rules],allergies:selected(9).filter(x=>x!=='None'),
     };
   }
   function val(n){
     if(n===1)return household.Adults+' adult'+(household.Adults===1?'':'s')+
       (household.Children?', '+household.Children+(household.Children===1?' child':' children'):'');
+    if(n===6&&a[6][0]===-1)return legacy+' min';
     if(n===3)return 'AED '+fmt(a[3][0]);
     return a[n].map(i=>opts(n)[i]).join(', ')+(n===8&&rules.has('halal')?' · Halal':'');
   }
@@ -120,10 +128,6 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
   }
   const paths={
     child:'M8 6a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 7l4 6 2 1v7m6 0v-7l2-1 4-6',
-    fish:'M6 12Q14 1 22 12Q14 23 6 12L2 8v8zM16 7q-4 5 0 10m2-6v1',
-    carrot:'M3 21l6-13q4-4 7 0t0 7zM15 7l1-5m2 6 4-2m-3 5 3 1m-14 0 2 2',
-    egg:'M5 14C5 8 9 2 12 2s7 6 7 12a7 7 0 0 1-14 0ZM8 15q0 2 2 3',
-    meat:'M4 12q-4-6 3-9q7-3 11 6q2 6-5 7l-6 5q-5 1-4-4ZM9 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0'
   };
   function line(name){
     return paths[name]?'<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>':icon(name);
@@ -142,19 +146,30 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
   }
   function options(){
     if(s===4)return calendar();
-    const tiles=[5,6,7,8].includes(s);
-    const group=tiles?'tiles':[4,9].includes(s)?'pills':s===2?'list stores':'list';
-    const glyphs={2:'ShoppingBag',5:['Clock','ShoppingBasket','CookingPot'],6:'Clock',8:['Utensils','egg','carrot','Leaf','fish','meat']};
+    const group=({2:'list stores',5:'photos meals',6:'list times',7:'photos cuisines',8:'diets',9:'allergens'})[s]||'list';
     const cards=opts(s).map((label,i)=>{
-      const on=a[s].includes(i);
-      const glyph=Array.isArray(glyphs[s])?glyphs[s][i]:glyphs[s];
-      const logo=s===2 && storeLogos[label];
-      const art=s===0?'<img class="landmark" src="/emirates/'+label.toLowerCase().replaceAll(' ','-')+'.webp" alt="">':logo?'<img src="/stores/'+logo+'.webp" alt="">':s===7?'<img src="/recipes/'+photos[i]+'.webp" alt="">':glyph?line(glyph):'';
-      return `<button class="choice" data-i="${i}" aria-pressed="${on}">${art?'<span class="art">'+art+'</span>':''}${label}${tiles?'':'<i aria-hidden="true">'+(on?'✓':group==='pills'?'+':'')+'</i>'}</button>`;
+      const on=a[s].includes(i),key=artKeys[s]?.[i];
+      const logo=s===2&&storeLogos[label];
+      const file=s===0?'emirates/'+label.toLowerCase().replaceAll(' ','-'):logo?'stores/'+logo:key?'filters/'+key:null;
+      const art=file?`<img class="${s===0?'landmark':''}" src="/${file}.webp" alt="">`:s===2?icon('ShoppingBag'):s===6?icon('Clock'):'';
+      return `<button type="button" class="choice" data-i="${i}" aria-pressed="${on}">${art?'<span class="art">'+art+'</span>':''}<span>${label}</span><i aria-hidden="true">${on?'✓':''}</i></button>`;
     }).join('');
-    const halal=s===8?`<div class="goals"><button id="halal" class="choice" aria-pressed="${rules.has('halal')}">${icon('check')} Halal meat only<i aria-hidden="true">${rules.has('halal')?'✓':''}</i></button></div>
-      <p class="note">Check halal certification on the product before buying.</p>`:'';
-    return '<div class="'+group+'">'+cards+'</div>'+halal;
+    const prefix=s===9?'<input type="search" id="allergy-search" placeholder="Search ingredients" aria-label="Search ingredients" autocomplete="off">':s===6&&a[6][0]===-1?'<p class="note">Current limit · '+legacy+' min</p>':'';
+    const extra=s===8?`<button type="button" id="halal" role="switch" aria-checked="${rules.has('halal')}">Halal meat only<span></span></button>
+      <p class="note">Check halal certification on the product before buying.</p>`:s===9?'<p id="empty" role="status" hidden>No matching allergy. Try another ingredient.</p>':'';
+    const credit=[5,7,9].includes(s)?'<a class="credits" href="/filters/credits.html" target="_blank" rel="noopener">Photo credits</a>':'';
+    return prefix+'<div class="'+group+'">'+cards+'</div>'+extra+credit;
+  }
+  function searchAllergies(value){
+    const q=value.trim().toLowerCase();
+    let matches=0;
+    for(const b of root.querySelectorAll('.allergens button')){
+      const i=+b.dataset.i;
+      const hit=(opts(9)[i]+' '+aliases[i]).toLowerCase().includes(q);
+      b.hidden=!hit&&!a[9].includes(i);
+      if(hit)matches++;
+    }
+    $('#empty').hidden=matches>0;
   }
   function back(){
     if(loginOnly){onClose();return;}
@@ -176,13 +191,15 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
     else a[s]=[...v.filter(j=>!exclusive||j!==0),i];
     draw(false);
     const b=$('[data-i="'+i+'"]');
-    b.classList.add('pop');
+    if(b.hidden){$('#allergy-search').focus();return;}
+    if(s!==5&&s!==7)b.classList.add('pop');
     b.focus({preventScroll:true});
   }
   function rows(){
     return steps.map(([title],i)=>`<button class="row" data-step="${i}"><small>${String(i+1).padStart(2,'0')}</small><b>${title}</b><span>${val(i)||'Choose'}</span>${icon('ChevronDown')}</button>`).join('');
   }
   function draw(reset=true,dir=1){
+    const query=$('#allergy-search')?.value;
     const old=view.scrollTop,account=s===ACCOUNT,index=s===INDEX;
     let [title,hint]=steps[s]||[];
     let content;
@@ -212,6 +229,10 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
     const footer=$("footer");
     $("main").classList.toggle("login",account);
     view.innerHTML=`<article style="--dir:${dir*30}px" class="${reset?'enter':''} ${account?'account':''}">${content}</article>`;
+    if(s===9&&query){
+      $('#allergy-search').value=query;
+      searchAllergies(query);
+    }
     if(account) $(".legal").before(footer); else view.after(footer);
     const label=account?"Continue as guest":index?"Return":s===COUNT-1&&!offerAccount()?"Build my week":"Next";
     $('footer').innerHTML='<button '+(s<COUNT&&!a[s].length?'disabled':'')+'>'+label+'</button>';
@@ -233,6 +254,7 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
   }
   window.addEventListener('keydown', escape);
   root.addEventListener('input',({target})=>{
+    if(target.id==='allergy-search'){searchAllergies(target.value);return;}
     if(s!==3)return;
     const input=$('#budget'),slider=$('input[type=range]');
     $('.money b')?.remove();

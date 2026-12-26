@@ -194,14 +194,32 @@ try {
       assert.equal(await root.locator('[data-i]').count(),3);
       await pick(0);await pick(1);
     }
-    if(n===6)await pick(4);
+    if(n===6){
+      assert.equal(await root.locator('.times .choice').count(),5);
+      await pick(3);
+    }
     if(n===7)await pick(3);
     if(n===8){
       await pick(1);
       await root.locator('#halal').click();
-      assert.equal(await root.locator('#halal').getAttribute('aria-pressed'),'true');
+      assert.equal(await root.locator('#halal').getAttribute('aria-checked'),'true');
     }
-    if(n===9)await pick(2);
+    if(n===9){
+      const search=root.locator('#allergy-search');
+      await search.fill('eggs');
+      await pick(2);
+      await search.fill('dairy');
+      assert(await root.locator('[data-i="1"]').isVisible());
+      assert(await root.locator('[data-i="2"]').isVisible());
+      await search.fill('zzzz');
+      assert(await root.locator('#empty').isVisible());
+      await search.fill('');
+    }
+    if([5,7,8,9].includes(n)){
+      const images=root.locator('.choice img');
+      assert.equal(await images.count(),({5:3,7:5,8:6,9:10})[n]);
+      await images.evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+    }
     await snap(n);
     assert.equal(await root.locator('main').evaluate(e=>getComputedStyle(e).display),'flex');
     await page.setViewportSize({width:320,height:568});
@@ -277,7 +295,7 @@ try {
   assert.match(await root.locator('[aria-pressed=true]').innerText(),/Abu Dhabi/);
   await root.locator('#steps').click();
   await root.locator('[data-step="8"]').click();
-  assert.equal(await root.locator('#halal').getAttribute('aria-pressed'),'true');
+  assert.equal(await root.locator('#halal').getAttribute('aria-checked'),'true');
   await next();
   assert.equal(await root.locator('[data-i="2"]').getAttribute('aria-pressed'),'true');
   assert.deepEqual(errors, []);
