@@ -154,9 +154,42 @@ try {
     if(n===3){
       await root.locator('#budget').fill('0');
       assert(await root.locator('footer button').isDisabled());
-      await root.locator('#budget').fill('500');
+      const amount=root.locator('#budget');
+      const preset=value=>root.locator('[data-amount="'+value+'"]');
+      await preset(150).click();
+      assert.equal(await amount.inputValue(),'150');
+      assert.equal(await root.locator('.money b').count(),0);
+      await amount.fill('173.25');
+      assert(await root.locator('footer button').isEnabled());
+      assert.equal(await root.locator('[data-amount][aria-pressed=true]').count(),0);
+      await next();
+      await root.locator('#back').click();
+      assert.equal(await amount.inputValue(),'173.25');
+      await root.locator('input[type=range]').press('End');
+      assert.equal(await amount.inputValue(),'5000');
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await preset(350).click();
+      await root.locator('.money b').waitFor();
+      await preset(500).click();
+      await root.locator('.money b').waitFor({state:'detached'});
+      assert.equal(await amount.inputValue(),'500');
+      assert.equal(await preset(500).getAttribute('aria-pressed'),'true');
+      await page.emulateMedia({reducedMotion:'reduce'});
     }
-    if(n===4)await root.locator('[data-preset="1"]').click();
+    if(n===4){
+      const schedule=i=>root.locator('[data-preset="'+i+'"]');
+      const selected=root.locator('.calendar [aria-pressed=true]');
+      await schedule(2).click();
+      assert.equal(await selected.count(),7);
+      await schedule(0).click();
+      assert.equal(await selected.count(),5);
+      await schedule(1).click();
+      await pick(5);await pick(6);
+      assert(await root.locator('footer button').isDisabled());
+      await pick(5);await pick(6);
+      assert.equal(await schedule(1).getAttribute('aria-pressed'),'true');
+      assert.equal(await selected.count(),2);
+    }
     if(n===5){
       assert.equal(await root.locator('[data-i]').count(),3);
       await pick(0);await pick(1);

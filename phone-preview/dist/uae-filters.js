@@ -31,7 +31,7 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
     ['Home', 'How many people are you feeding?'],
     ['Your supermarket', 'Where do you prefer to shop?', 'Any supermarket|LuLu|Carrefour|Union Coop|Nesto|Spinneys|Waitrose|Choithrams|QualityFood'],
     ['Weekly budget', 'How much would you like to spend on groceries?'],
-    ['Cooking days', 'Which days should we plan for?', 'Mon|Tue|Wed|Thu|Fri|Sat|Sun'],
+    ['Cooking days', 'Which days do you cook each week?', 'Mon|Tue|Wed|Thu|Fri|Sat|Sun'],
     ['Your meals', 'Which meals do you need?', 'Breakfast|Lunch|Dinner'],
     ['Cooking time', 'How much time do you have per meal?', '15 min|20 min|30 min|45 min|60 min|90 min|120 min|240 min|No limit'],
     ['Your cuisines', 'Which cuisines do you enjoy?', 'UAE mix|Emirati|Arabic & Levantine|South Asian / Desi|Turkish'],
@@ -78,9 +78,45 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
     view = $("section");
   const fmt = (n) =>
     Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const schedules=[[0,1,2,3,4],[5,6],[0,1,2,3,4,5,6]];
   function budgetUI(){
-    return `<label>Weekly budget (AED)<input id="budget" type="number" min="20" max="5000" step="0.01" inputmode="decimal" required value="${a[3][0]}"></label>
-      <input type="range" aria-label="Weekly budget slider" min="20" max="5000" step="5" value="${a[3][0]}">`;
+    const amount=a[3][0];
+    return `<div class="money">
+      <label><span>AED</span><input id="budget" aria-label="Weekly budget (AED)" type="number" min="20" max="5000" step="0.01" inputmode="decimal" required value="${amount}">${icon('edit')}</label>
+      <input type="range" aria-label="Weekly budget slider" min="20" max="5000" step="5" value="${amount}">
+      <div><span>AED 20</span><span>AED 5,000</span></div>
+    </div><div class="shortcuts">${[100,150,200,250,350,500].map(n=>`<button data-amount="${n}" aria-pressed="${n===amount}">AED ${n}</button>`).join('')}</div>`;
+  }
+  function animateAmount(from,to){
+    const label=$('.money label');
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches||from===to)return;
+    const display=document.createElement('b');
+    display.setAttribute('aria-hidden','true');
+    label.append(display);
+    const start=performance.now();
+    function frame(){
+      if(!display.isConnected)return;
+      const t=Math.min(1,(performance.now()-start)/320);
+      if(t===1||root.activeElement?.id==='budget'){display.remove();return;}
+      display.textContent=Math.round(to+(from-to)*(1-t)**3);
+      requestAnimationFrame(frame);
+    }
+    frame();
+  }
+  function calendar(){
+    const days=a[4],n=days.length;
+    const now=new Date(Date.now()+4*3600000);
+    const monday=now.getUTCDate()-(now.getUTCDay()+6)%7;
+    const dateAt=i=>new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),monday+i));
+    const month=i=>dateAt(i).toLocaleString('en-GB',{month:'short',timeZone:'UTC'});
+    const period=month(0)===month(6)?now.toLocaleString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}):month(0)+' – '+month(6)+' '+dateAt(6).getUTCFullYear();
+    const dates=opts(4).map((day,i)=>{
+      const date=dateAt(i);
+      return `<button data-i="${i}" aria-pressed="${days.includes(i)}">${day}<b>${date.getUTCDate()}</b><i aria-hidden="true">${days.includes(i)?'✓':''}</i></button>`;
+    });
+    return `<div class="calendar"><header>${period}<span>${n} day${n===1?'':'s'} / week</span></header>
+      <div>${dates.join('')}</div></div>
+      <div class="shortcuts">${['Weekdays','Weekend','All week'].map((x,i)=>`<button data-preset="${i}" aria-pressed="${schedules[i].length===n&&schedules[i].every(d=>days.includes(d))}">${x}</button>`).join('')}</div>`;
   }
   const paths={
     child:'M8 6a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 7l4 6 2 1v7m6 0v-7l2-1 4-6',
@@ -105,7 +141,7 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
     $('[data-key="'+key+'"][data-change="'+d+'"]').focus({preventScroll:true});
   }
   function options(){
-    const preset=s===4?'<div class="chips">'+['Mon–Fri','Sat–Sun','All week'].map((x,i)=>`<button class="preset" data-preset="${i}">${x}</button>`).join('')+'</div>':'';
+    if(s===4)return calendar();
     const tiles=[5,6,7,8].includes(s);
     const group=tiles?'tiles':[4,9].includes(s)?'pills':s===2?'list stores':'list';
     const glyphs={2:'ShoppingBag',5:['Clock','ShoppingBasket','CookingPot'],6:'Clock',8:['Utensils','egg','carrot','Leaf','fish','meat']};
@@ -118,7 +154,7 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
     }).join('');
     const halal=s===8?`<div class="goals"><button id="halal" class="choice" aria-pressed="${rules.has('halal')}">${icon('check')} Halal meat only<i aria-hidden="true">${rules.has('halal')?'✓':''}</i></button></div>
       <p class="note">Check halal certification on the product before buying.</p>`:'';
-    return preset+'<div class="'+group+'">'+cards+'</div>'+halal;
+    return '<div class="'+group+'">'+cards+'</div>'+halal;
   }
   function back(){
     if(loginOnly){onClose();return;}
@@ -199,7 +235,9 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
   root.addEventListener('input',({target})=>{
     if(s!==3)return;
     const input=$('#budget'),slider=$('input[type=range]');
+    $('.money b')?.remove();
     if(target===slider)input.value=slider.value;
+    for(const b of root.querySelectorAll('[data-amount]'))b.setAttribute('aria-pressed',input.validity.valid&&+b.dataset.amount===input.valueAsNumber);
     $('footer button').disabled=!input.validity.valid;
     if(input.validity.valid){
       a[3]=[Number(input.value)];
@@ -209,6 +247,13 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b || b.disabled || saving) return;
+    if(b.dataset.amount){
+      const input=$('#budget'),from=Number($('.money b')?.textContent||a[3][0]);
+      input.value=b.dataset.amount;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      animateAmount(from,+input.value);
+      return;
+    }
     if (b.id !== 'close' && b.id !== 'back' && $('#budget') && !$('#budget').reportValidity())
       return;
     const d = b.dataset;
@@ -224,12 +269,9 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
     }
     else if(d.i!==undefined)pick(+d.i);
     else if (d.preset !== undefined) {
-      a[4] = [
-        [0, 1, 2, 3, 4],
-        [5, 6],
-        [0, 1, 2, 3, 4, 5, 6],
-      ][+d.preset];
+      a[4]=[...schedules[+d.preset]];
       draw(false);
+      $('[data-preset="'+d.preset+'"]').focus({preventScroll:true});
     } else if (d.change) change(+d.change,d.key);
     else if (d.step !== undefined) openStep(+d.step);
     else if (b.closest('footer')) {

@@ -240,3 +240,28 @@ main.login{max-width:none}
 .stores .choice+button i{position:absolute;top:7px;right:7px;width:18px;height:18px;font-size:12px}
 .stores .art img{width:100%;height:64px;object-fit:contain}
 .stores .choice+button .art{width:min(78%,128px)}
+
+.money,.calendar{border-radius:24px;padding:22px 16px;color:#562017}
+.money{background:#ffce58}
+.money label{display:grid;grid-template-columns:auto minmax(0,auto) auto;align-items:center;justify-content:center;gap:8px;font-size:20px}
+.money #budget,.money b{padding:0;border:0;border-radius:0;background:none;font-size:clamp(36px,10vw,44px);letter-spacing:-1.5px;font-weight:800;text-align:center;margin:0;width:4.2em;appearance:textfield}
+.money input::-webkit-inner-spin-button,.money input::-webkit-outer-spin-button{appearance:none}
+.money b,.money #budget{grid-area:1/2;max-width:100%;line-height:1.28}
+.money label svg{grid-area:1/3}
+.money b{pointer-events:none;background:#ffce58;z-index:1}
+.money #budget:focus{outline:2px solid #a5371d;border-radius:12px;background:#fff3ce}
+.money input[type=range]{margin:20px 0 4px;accent-color:var(--selected)}
+.money div,.calendar header{display:flex;align-items:center;justify-content:space-between;font-weight:650;font-size:12px}
+.shortcuts{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:16px}
+.shortcuts button{background:white;border-radius:17px;border:1px solid #f1dfce;font-size:14px;min-height:52px;color:#562017;padding:4px}
+.shortcuts [aria-pressed=true]{background:#562017;color:white}
+.calendar{background:white;border:1px solid #f1dfce;padding-inline:12px}
+.calendar header{font-size:18px;margin:0 3px 20px}
+.calendar span{font-size:12px;background:#ffce58;padding:7px 10px;border-radius:22px}
+.calendar div{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.calendar button{flex-direction:column;padding:12px 0;background:#fff8e9;border-radius:30px;font-size:12px;gap:9px}
+.calendar b{font-size:18px}
+.calendar i{border-radius:50%;height:17px;width:17px;border:1px solid #e5d5bf;display:grid;place-items:center;font-style:normal}
+.calendar [aria-pressed=true]{background:var(--selected);color:white}
+.calendar [aria-pressed=true] i{background:white;color:var(--selected)}
+@media(max-width:355px){.calendar{padding-inline:6px}.calendar button{font-size:11px}.shortcuts button{font-size:13px}}
