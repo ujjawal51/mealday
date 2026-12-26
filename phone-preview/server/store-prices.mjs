@@ -34,7 +34,8 @@ export function quoteStorePrices(body,records,ingredients,now=Date.now()){
  if(!Array.isArray(records)||records.length>2000)throw Object.assign(Error('Price records exceed the supported size.'),{status:503});
  const request=priceRequest(body),scoped=records.filter(r=>r.shop===request.shop&&r.city===request.city&&request.items.some(i=>i.key===r.ingredientId));
  const usable=scoped.filter(r=>!validateOffer(r,ingredients[r.ingredientId],now).length);
- const locations=[...new Map(usable.map(r=>[r.locationId,{id:r.locationId,name:r.locationName}])).values()].sort((a,b)=>a.id.localeCompare(b.id));
+ const current=usable.filter(r=>Date.parse(r.validUntil)>now);
+ const locations=[...new Map((current.length?current:usable).map(r=>[r.locationId,{id:r.locationId,name:r.locationName}])).values()].sort((a,b)=>a.id.localeCompare(b.id));
  const locationId=request.locationId||(locations.length===1?locations[0].id:'');
  const location=locations.find(l=>l.id===locationId);
  let knownCents=0,matched=0;
@@ -90,6 +91,6 @@ export function planningStorePacks(input,records,ingredients,index,now=Date.now(
   }
  }
  const location=request.locationId?locations.get(request.locationId):
-   [...locations].sort(([a,x],[b,y])=>y.packs.size-x.packs.size||a.localeCompare(b))[0]?.[1];
+   locations.size===1?locations.values().next().value:null;
  return {packs:Object.fromEntries(location?.packs??[]),locationName:location?.name??null};
 }

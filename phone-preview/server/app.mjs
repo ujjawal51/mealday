@@ -1,3 +1,4 @@
+import {addGuides} from './market-guides.mjs';
 import {createIngredientIndex} from './ingredient-index.mjs';
 import {findPantryDinners} from './pantry-dinners.mjs';
 import {planRetailWeek} from './retail-week.mjs';
@@ -53,7 +54,7 @@ async function sendAsset(req,res,file,path){
   }
   res.writeHead(200,{...headers,'Content-Length':bytes.length});res.end(req.method==='HEAD'?undefined:bytes);
 }
-export function createApp({store,origin,production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
+export function createApp({store,origin,marketGuides=async()=>[],production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
   const limits=new Map();let dummy,wireCache,browsing;
   // Only discovery shares short-lived public recipe data. Never cache user filters or quotes.
   function browseSnapshot(){
@@ -180,8 +181,9 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
           const requests=targets.map(shop=>priceRequest({shop,city,items:[item]}));
           const records=await Promise.all(requests.map(input=>store.storePriceRecords?.(input.shop,city,[item.key])??[]));
           const catalogue=records.some(list=>list.length)?await liveCatalogue(store):{ingredients:{}};
+          const guides=await marketGuides(city);
           return send(200,{city,stores:requests.map((input,index)=>{
-            const quote=quoteStorePrices(input,records[index],catalogue.ingredients);
+            const quote=addGuides(quoteStorePrices(input,records[index],catalogue.ingredients),input,guides);
             return {shop:input.shop,locationName:quote.locationName,item:quote.items[0]};
           })});
         }
@@ -192,7 +194,8 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
           let input;try{input=priceRequest(JSON.parse(raw));}catch(error){return send(400,{error:error.status?error.message:'Invalid price request.'});}
           const records=store.storePriceRecords?await store.storePriceRecords(input.shop,input.city,input.items.map(i=>i.key)):[];
           const catalogue=records.length?await liveCatalogue(store):{ingredients:{}};
-          return send(200,quoteStorePrices(input,records,catalogue.ingredients));
+          const guides=input.shop==='QualityFood'||input.shop==='Any supermarket'?[]:await marketGuides(input.city);
+          return send(200,addGuides(quoteStorePrices(input,records,catalogue.ingredients),input,guides));
         }
         if(path==='/api/catalogue'||path==='/api/recipes'||path.startsWith('/api/recipe/')){
           if(req.method!=='GET')return send(405,{error:'Method not allowed.'},{Allow:'GET'});

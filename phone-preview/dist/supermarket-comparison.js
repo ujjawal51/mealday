@@ -42,7 +42,8 @@ export function mountComparison(host,rows,profile){
       .then(result=>{
         if(!reviewed.isConnected||!dialog.open)return;
         reviewed.innerHTML=result.stores.map(({shop,locationName,item})=>{
-          const recorded=item.status==='recorded-price';
+          const recorded=item.status==='recorded-price',g=item.guide;
+          if(g)return '<div class="sw-compare-offer"><strong>'+escape(shop)+'</strong><p><a href="'+escape(g.url)+'" target="_blank" rel="noopener noreferrer">'+escape(g.name)+'</a></p><p>'+g.packs+' × '+escape(g.packLabel)+' · Est. '+money(g.subtotal)+'</p><small>'+escape(g.source)+' · '+escape(g.date)+' · Local price unverified</small></div>';
           return '<div class="sw-compare-offer"><strong>'+escape(shop)+'</strong>'+
             (recorded?'<p><a href="'+escape(item.productUrl)+'" target="_blank" rel="noopener noreferrer">'+escape(item.productName)+'</a></p>'+
               '<p>'+item.packs+' × '+escape(item.packLabel)+' · '+money(item.subtotal)+'</p>'+

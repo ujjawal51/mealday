@@ -9,8 +9,8 @@ import {ingredientSignature} from './store-prices.mjs';
 const docs=catalogueDocuments(),ingredients=Object.assign({},...docs.map(d=>d.ingredients));
 let mode='none';
 const offers=()=>['rice','yogurt'].map(key=>({shop:'Carrefour',city:'Dubai',ingredientId:key,ingredientSignature:ingredientSignature(ingredients[key]),locationId:'fixture',locationName:'Fixture Dubai branch',productId:'fixture-'+key,productName:'Fixture '+key,productUrl:'https://www.carrefouruae.com/fixture/'+key,packQuantity:key==='rice'?500:200,packLabel:key==='rice'?'500 g':'200 g',quantityBasis:'Fixture ingredient-state usable weight.',unit:'g',price:key==='rice'?7.5:3.25,currency:'AED',taxIncluded:true,availability:mode==='partial'&&key==='yogurt'?'out-of-stock':'in-stock',checkedAt:new Date(Date.now()-60000).toISOString(),validUntil:new Date(Date.now()+3600000).toISOString(),review:{approved:true,by:'Fixture reviewer',at:new Date(Date.now()-30000).toISOString()},source:{type:'retailer-page',name:'Fixture retailer source',url:'https://www.carrefouruae.com/fixture'}}));
-const store={publishedRecipes:async()=>docs,storePriceRecords:async(shop,city)=>{if(mode==='error')throw Error('Fixture outage');return mode==='none'?[]:offers().filter(r=>r.shop===shop&&r.city===city);}};
-const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;server.on('request',createApp({store,origin}));
+const store={publishedRecipes:async()=>docs,storePriceRecords:async(shop,city)=>{if(mode==='error')throw Error('Fixture outage');return ['none','guide'].includes(mode)?[]:offers().filter(r=>r.shop===shop&&r.city===city);}};
+const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;server.on('request',createApp({store,origin,marketGuides:async()=>mode==='guide'?[{key:'rice',unit:'g',pack:500,price:5.33,shop:'Carrefour',time:Date.now()-60000,name:'Fixture rice'}]:[]}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
 try{
  const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
@@ -30,6 +30,14 @@ try{
  await page.waitForFunction(()=>document.querySelector('.store-price-status')?.textContent.includes('could not be checked'));
  assert.equal(await page.locator('.known-price-subtotal').count(),0);assert.equal(await page.locator('.recorded-price-total').count(),0);
  assert.match(await page.locator('.basket-row').first().innerText(),/Catalogue estimate/);
+ mode='guide';await page.locator('[data-action="check-store-prices"]').click();
+ await page.waitForSelector('.price[data-source="Pack est."]');
+ assert.match(await page.locator('.grocery-bar').innerText(),/17.66/);
+ assert.match(await page.locator('.store-product-record').first().innerText(),/2 × AED 5.33/);
+ await page.selectOption('#shopping-store','Nesto');
+ await page.waitForFunction(()=>document.querySelector('.store-price-status')?.textContent.includes('No checked product prices'));
+ assert.equal(await page.locator('.price[data-source="Pack est."]').count(),0);
+ assert.match(await page.locator('.grocery-bar').innerText(),/21.00/);
  console.log('Store pricing browser checks passed: unconnected, exact product packs, dated source, partial stock, failed refresh and responsive layout.');
  await context.close();
 }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

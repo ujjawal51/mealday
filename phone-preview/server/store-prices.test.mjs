@@ -55,7 +55,8 @@ test('weekly references use a single reviewed shop and location and reject expir
  const offers=[record('rice'),record('yogurt'),record('rice',{shop:'LuLu',price:1}),
    record('rice',{locationId:'other-zone',price:1}),record('yogurt',{productId:'stale',price:1,validUntil:new Date(now-1000).toISOString()}),
    record('rice',{productId:'unavailable',price:1,availability:'out-of-stock'})];
- const result=planningStorePacks(body,offers,stock,index,now);
+ assert.deepEqual(planningStorePacks(body,offers,stock,index,now).packs,{});
+ const result=planningStorePacks({...body,locationId:'fixture-zone'},offers,stock,index,now);
  assert.equal(result.locationName,'Fixture branch');
  assert.equal(result.packs[index.byId.rice.key].price,7.5);
  assert.equal(result.packs[index.byId.yogurt.key].price,3.25);
