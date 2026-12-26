@@ -354,3 +354,62 @@ body #screen .profile-page .settings-section h2{color:var(--dark);font-weight:75
 .profile-page .scheduled>span{left:14px}
 .kitchen-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 body #screen .kitchen-links .button{font-size:14px;min-height:44px;padding:8px 4px;margin:0;background:white;color:#562017;border:1px solid #f3dfcd;border-radius:16px}
+
+/* Recipe and guided cooking */
+html body[data-view=recipe],body[data-view=recipe] :is(#main,#screen),body #screen .recipe-page>h1{background:#fff8e9;color:#562017}
+body #screen .recipe-page>h1{padding-top:19px;font-size:clamp(25px,7vw,32px);line-height:1.1;letter-spacing:-1px;margin-bottom:13px}
+#screen .recipe-page .md-stats{gap:0;background:#ffce58;border-radius:19px;padding:12px 0;margin:0}
+#screen .md-stats>*{display:grid;grid-template-columns:auto 1fr;align-items:center;background:none;border-radius:0;padding:0 10px;font-size:12px;color:#582516;gap:3px 5px}
+#screen .md-stats>*+*{border-left:1px solid #643b172e}
+#screen .md-stats svg{width:16px;height:16px;margin:0;color:inherit}
+#screen .md-stats :is(strong,input.control){grid-column:1/-1;color:#502016;font-weight:750}
+#screen .md-stats input.control{border-bottom:1px dashed #945428}
+#screen .dish-macros h2{font-size:14px;letter-spacing:-.2px;margin:15px 0 8px}
+#screen .dish-macros .macro-grid{gap:7px;margin:0 0 10px}
+#screen .macro-value{align-items:center;gap:3px;padding:9px 1px;background:white;border:1px solid #f5dfcc;border-radius:16px}
+#screen .macro-value strong{font-size:18px;font-weight:750;color:#482118}
+#screen .macro-value small{font-weight:550;color:#684e42;font-size:11px}
+.macro-value svg{width:22px;height:22px;color:#cb321e}
+.macro-protein svg{color:#aa3c65}
+.macro-carbs svg{color:#a46600}
+.macro-fat svg{color:#137297}
+.recipe-buttons{display:flex;gap:8px}
+.recipe-buttons>div{flex:1}
+body #screen .recipe-buttons .button{padding:9px 5px;font-size:14px;min-height:48px;gap:5px;margin:0;border-radius:28px}
+body #screen .recipe-cook-entry .green,body #screen .cook-mode .green{background:#cb321e!important;color:white!important}
+body #screen .recipe-plan-entry .green{background:white!important;border:1px solid #f2d7bb;color:#562017!important}
+body #screen .recipe-tabs{background:none;gap:5px;border:0;margin:12px 0}
+body #screen .recipe-tab{border-radius:24px;border:1px solid #efd8c5;color:#562017;min-height:42px;font-size:13px}
+body #screen .recipe-tab[aria-pressed=true]{background:#562017;color:white;border:0}
+body #screen .recipe-ingredients{background:white;padding:0 12px;border-radius:18px;border:1px solid #f3dfcd}
+#screen .cook-mode{display:flex;flex-direction:column;min-height:100dvh;gap:18px;padding-top:max(18px,env(safe-area-inset-top))}
+#screen:has(.cook-mode){padding-bottom:0}
+.cook-mode header,.cook-dish,.guided-actions{display:flex;align-items:center;gap:12px}
+.cook-mode header{justify-content:space-between}
+#screen .cook-mode header .button{font-size:14px;min-height:42px;padding:8px 14px}
+.cook-dish img{width:68px;height:68px;object-fit:cover;border-radius:18px}
+body #screen .cook-dish h1{font-size:20px;letter-spacing:-.6px;line-height:1.18;color:#562017}
+#screen .guided-cook .guided-title{color:#ac301a;font-weight:750;font-size:14px;letter-spacing:1px;text-transform:uppercase}
+#screen .guided-cook .guided-progress{margin:10px 0 4px;accent-color:#cb321e;height:9px}
+#screen .guided-cook>p{font-size:clamp(21px,5.8vw,28px);line-height:1.38;letter-spacing:-.55px;font-weight:600;color:#452015;margin:12px 0 22px}
+#screen .guided-cook .guided-timer{background:#ffce58;border:0;border-radius:20px;padding:14px;text-align:center}
+#screen .guided-timer h2{display:none}
+#screen .guided-timer .timer-strip{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:0}
+#screen .guided-timer output{font-size:25px;font-weight:750;color:#562017}
+#screen .guided-timer .button{padding:8px 12px;background:#fff8e9;color:#562017;border:0;font-size:13px;min-height:40px}
+#screen .guided-cook details{margin:12px 0;border:1px solid #f3dfcd;border-radius:18px;background:white}
+.guided-cook summary{padding:16px;font-weight:650;cursor:pointer}
+#screen .guided-cook .recipe-ingredients{border:0}
+#screen .guided-cook [data-action=report-recipe]{background:none;border:0;font-size:13px;color:#785b4c}
+.cook-mode .guided-actions{margin-top:auto;position:sticky;bottom:0;background:#fff8e9;padding:12px 0 max(18px,env(safe-area-inset-bottom))}
+#screen .guided-actions button{flex:1;min-height:50px;border-radius:30px;font-size:15px;margin:0}
+@media(max-width:360px){
+ #screen .recipe-buttons .button svg{display:none}
+ #screen .md-stats>*{padding:0 5px;font-size:11px;gap:2px}
+ #screen .macro-value small{font-size:10px}
+ #screen .macro-value strong{font-size:16px}
+ #screen .recipe-tab{font-size:12px}
+}
+#screen .guided-timer p{font-size:13px;color:#562017;margin:0 0 8px}
+#screen .guided-timer output:empty::after{content:"5:00"}
+#screen .guided-timer .button[data-action=timer-cancel]{width:100%}

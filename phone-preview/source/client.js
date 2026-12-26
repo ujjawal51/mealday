@@ -83,7 +83,7 @@ let cookingHistory=loadHistory(storedCookingHistory,state.cooked,[...(state.resu
 let options=null, view=state.result?'week':'welcome', day=state.profile.days[0], busy=false, error='', toastTimer, requestId=0, recipeSequence=0;
 let library={recent:[],respectPreferences:true,q:'',cuisine:'',diet:'',saved:false,rows:[],count:0,next:null,loading:false,error:''};
 let libraryDelay, swapPreview=null, swapUndo=null, placementPreview=null, carryoverPlan=null, carryoverFormRows=[], swapIndex=null,shoppingFilter='all',shoppingPricesOpen=false;
-let recipeLoadError='', detail=null, recipeServings=null, recipeVisual='dish', detailTab='ingredients', guidedStep=null, recipeOrigin='week', recipeScroll=0, recipeSequenceId=0;
+let recipeLoadError='', detail=null, recipeServings=null, recipeVisual='dish', detailTab='ingredients', guidedStep=null, pausedStep=null, recipeOrigin='week', recipeScroll=0, recipeSequenceId=0;
 const cookingTimer=createCookingTimer({onTick:updateTimerDisplay,onComplete:()=>notify('Your 5-minute timer finished.')});
 let cloudApplying=false,deletingAccount=false;
 const cloudBackup=createCloudBackup({snapshot:()=>({state:structuredClone(state),history:structuredClone(cookingHistory)}),apply:data=>{
@@ -1010,7 +1010,7 @@ async function showRecipe(id,initialVisual){
     state.recentRecipeIds=[id,...(state.recentRecipeIds||[]).filter(x=>x!==id)].slice(0,10);persist();
     if(cookingHistory.events.some(e=>e.recipeId===recipe.id&&!e.name)){cookingHistory={...cookingHistory,events:cookingHistory.events.map(e=>e.recipeId===recipe.id?{...e,name:recipe.name}:e)};persistHistory();}
     detailTab='ingredients';
-    guidedStep=null;
+    guidedStep=pausedStep=null;
     recipeServings=null;
     render();
     screen.querySelector('h1')?.focus({preventScroll:true});
@@ -1018,15 +1018,25 @@ async function showRecipe(id,initialVisual){
 }
 function ingredientIcon(item){return '<img class="ingredient-image" src="'+ingredientPicture(item.name)+'" alt="" width="24" height="24" loading="lazy">';}
 function mealComponents(r){return r.mealComplete&&r.componentNames?.length>1?'<p class="meal-components">Includes: '+r.componentNames.slice(1).map(esc).join(' · ')+'</p>':'';}
-function renderNutrition(r){
+Object.assign(ICONS,{
+ protein:'<path d="M9 13C5 6 16 0 20 5s-2 14-9 10l-4 4a2 2 0 1 1-4-1 2 2 0 1 1 2-4z"/>',
+ carbs:'<path d="M3 21 17 7m-3 3c-1-6 3-7 7-7 0 4-1 8-7 7ZM9 15Q3 13 6 6q5 3 3 9Zm0 0q2 6 9 3-3-5-9-3Z"/>',
+ fat:'<path d="M12 2C9 7 4 11 4 15a8 8 0 0 0 16 0c0-4-5-8-8-13ZM8 15q0 3 3 3"/>'
+});
+function macroSummary(r){
   const result=r.nutrition;
   if(!result)return '';
   const metrics=[['kcal','kcal','Calories'],['protein','g','Protein'],['carbs','g','Carbs'],['fat','g','Fats']];
-  const values=metrics.map(([key,unit,label])=>'<div class="macro-value macro-'+key+'"><strong>'+ (result.complete?Math.round(result.totals[key])+ (unit==='g'?'<span>g</span>':''):'—')+'</strong><small>'+esc(label)+(unit==='kcal'?' · kcal':'')+'</small></div>').join('');
+  const values=metrics.map(([key,unit,label])=>'<div class="macro-value macro-'+key+'">'+icon(key==='kcal'?'Flame':key)+'<strong>'+ (result.complete?Math.round(result.totals[key])+ (unit==='g'?'<span>g</span>':''):'—')+'</strong><small>'+esc(label)+(unit==='kcal'?' · kcal':'')+'</small></div>').join('');
+  return '<section class="dish-macros"><h2>'+(result.complete?'Est. per serving':'Nutrition incomplete')+'</h2><div class="macro-grid">'+values+'</div></section>';
+}
+function renderNutrition(r){
+  const result=r.nutrition;
+  if(!result)return '';
   const matched=result.references.length,total=r.items.length;
   const rows=result.references.map(ref=>'<li><a href="'+esc(ref.url)+'" target="_blank" rel="noopener noreferrer">'+esc(ref.name)+'</a><span>'+(ref.grams===null?quantity(ref.amount)+' '+esc(ref.unit):quantity(ref.grams)+' g')+' per serving · '+Math.round(ref.nutrients.kcal)+' kcal</span><small>'+esc(ref.description)+(ref.note?' · '+esc(ref.note):'')+'</small><small>'+esc(ref.source?.name||'Ingredient reference')+' · checked '+esc(ref.source?.retrieved||'Date unavailable')+'</small></li>').join('');
   const missing=result.missing.map(item=>'<li><strong>'+esc(item.name)+'</strong><small>'+esc(item.reason)+'</small></li>').join('');
-  return '<section class="recipe-panel recipe-nutrition" aria-labelledby="macro-heading"><h2 id="macro-heading" class="recipe-kicker">Macros · per serving</h2><div class="macro-grid">'+values+'</div><p class="nutrition-status '+(result.complete?'complete':'pending')+'">'+(result.complete?'Calculated estimate · sourced ingredient references':'Complete totals unavailable · '+matched+' of '+total+' ingredients matched')+'</p>'+
+  return '<section class="recipe-panel recipe-nutrition" aria-labelledby="macro-heading"><h2 id="macro-heading" class="recipe-kicker">Nutrition · per serving</h2><p class="nutrition-status '+(result.complete?'complete':'pending')+'">'+(result.complete?'Calculated estimate · sourced ingredient references':'Complete totals unavailable · '+matched+' of '+total+' ingredients matched')+'</p>'+
     (!result.complete?'<p class="nutrition-explanation">Complete macros unavailable for '+esc(result.missing.map(x=>x.name).join(', '))+'. See calculation details.</p>':'')+
     '<details class="nutrition-sources"><summary>Nutrition sources &amp; calculation</summary><p>Per serving, regardless of your household size. Values use the listed ingredient amounts and disclosed edible yields. When a recipe identifies frying oil as a purchase quantity, totals remain unavailable until its retained amount is established. Named brands, reference spice blends and bread portions are estimates and can differ from your ingredients. Cooking losses and retained nutrients are not modelled.</p><p>Calculation: ingredient quantity × its source conversion × reference nutrients, summed before rounding. Carbs include fibre when the source reports it; otherwise the source carbohydrate value is retained. Gram, ml and named-serving references keep their original units. These are calculated estimates, not laboratory-tested dishes.</p>'+(missing?'<h3>References still needed</h3><ul>'+missing+'</ul>':'')+'<h3>Matched ingredients</h3><ul>'+rows+'</ul></details></section>';
 }
@@ -1102,6 +1112,7 @@ function mountRecipeGallery(){
   });
 }
 function renderRecipeDetail(r){
+  const ingredientsOpen=screen.querySelector('.guided-cook details[open]');
   const people=recipeServings??state.profile.people;
   const isSaved=state.favorites.some(x=>x.id===r.id),cooked=hasCooked(cookingHistory,r.id);
   const index=state.result?.plan.findIndex(slot=>slot.recipeId===r.id)??-1;
@@ -1109,14 +1120,28 @@ function renderRecipeDetail(r){
   const lastCook=historyEntries(cookingHistory).find(e=>e.recipeId===r.id);
   const stars=Array.from({length:5},(_,i)=>button('','rate-recipe','rating-star'+(i<(entry.rating||0)?' rated':''),'star','data-id="'+(i+1)+'" aria-label="Rate '+(i+1)+' out of 5" aria-pressed="'+(i+1===entry.rating)+'"')).join('');
   const ingredientRows='<ul class="recipe-ingredients">'+r.items.map(item=>'<li><span aria-hidden="true">'+ingredientIcon(item)+'</span><strong>'+esc(item.name)+'</strong><small>'+quantity(item.amount*people)+' '+esc(item.unit)+'</small></li>').join('')+'</ul>';
-  const instructions='<div class="recipe-instructions">'+(guidedStep===null?
-    '<ol>'+r.steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol>':
-    '<section class="guided-cook recipe-panel"><h2 class="recipe-kicker guided-title" tabindex="-1">Step '+(guidedStep+1)+' of '+r.steps.length+'</h2><progress class="guided-progress" max="'+r.steps.length+'" value="'+(guidedStep+1)+'" aria-label="Cooking progress"></progress><p>'+esc(r.steps[guidedStep])+'</p><details '+(guidedStep===0?'open':'')+'><summary>Ingredients for this meal · '+people+' '+(people===1?'serving':'servings')+'</summary>'+ingredientRows+'</details>'+renderCookingTimer()+'<div class="guided-actions">'+button('Previous','guide-prev','ghost','',''+(guidedStep===0?'disabled':''))+button(guidedStep===r.steps.length-1?'Finish':'Next step','guide-next','green')+'</div></section>')+'</div>';
-
+  if(guidedStep!==null){
+    const last=guidedStep===r.steps.length-1;
+    screen.innerHTML=`<article class="cook-mode">
+      <header>${button('Recipe','pause-guide','ghost','back')}<strong>Cooking mode</strong></header>
+      <div class="cook-dish"><img src="${esc(photo(r))}" alt=""><h1>${esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))}</h1></div>
+      <section class="guided-cook">
+        <h2 class="recipe-kicker guided-title" tabindex="-1">Step ${guidedStep+1} of ${r.steps.length}</h2>
+        <progress class="guided-progress" max="${r.steps.length}" value="${guidedStep+1}" aria-label="Cooking progress"></progress>
+        <p>${esc(r.steps[guidedStep])}</p>
+        ${renderCookingTimer()}
+        <details ${ingredientsOpen?'open':''}><summary>Ingredients · ${people} ${people===1?'serving':'servings'}</summary>${ingredientRows}</details>
+        ${button('Report a recipe issue','report-recipe','ghost small')}
+      </section>
+      <div class="guided-actions">${button('Previous','guide-prev','ghost','',guidedStep===0?'disabled':'')}${button(last?'Finish':'Next step','guide-next','green')}</div>
+    </article>`;
+    return;
+  }
+  const instructions='<div class="recipe-instructions"><ol>'+r.steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol></div>';
   screen.innerHTML=catalogueNotice()+'<article class="recipe-page"><div class="recipe-visual">'+recipeVisualMarkup(r,people,isSaved)+'</div><h1 tabindex="-1">'+esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))+'</h1>'+mealComponents(r)+
     '<div class="md-stats"><div>'+icon('Clock')+'Duration<strong>'+esc(r.minutes)+' min</strong></div><div>'+icon('ChefHat')+'Cuisine<strong>'+esc(r.cuisine||'Mixed')+'</strong></div><label for="recipe-servings">'+icon('UsersRound')+'Servings<input id="recipe-servings" aria-label="Recipe servings" class="control" type="number" min="1" max="24" value="'+people+'"></label></div>'+
-    '<div class="recipe-cook-entry">'+button(guidedStep===null?'Start cooking':'Resume cooking','cook-entry','green','right')+'</div>'+
-    (index<0?'<div class="recipe-plan-entry">'+button('Add to my plan','place-recipe','green wide','plus')+'</div>':'')+
+    macroSummary(r)+'<div class="recipe-buttons"><div class="recipe-cook-entry">'+button(pausedStep===null?'Start cooking':'Resume cooking','cook-entry','green','right')+'</div>'+
+    (index<0?'<div class="recipe-plan-entry">'+button('Add to my plan','place-recipe','green wide','plus')+'</div>':'')+'</div>'+
     '<div class="recipe-servings">'+(people!==state.profile.people?'<small>Your weekly grocery list still covers '+state.profile.people+' '+(state.profile.people===1?'person':'people')+'.</small>':'')+'</div>'+
     '<section class="recipe-panel recipe-actions"><h2 class="recipe-kicker">Recipe notes</h2><div>'+button(cooked?'Cooked':'Mark as cooked','cooked','cook-check'+(cooked?' marked':''),'check','aria-pressed="'+cooked+'" aria-label="'+(cooked?'Undo cooked mark':'Mark as cooked')+'"')+'<div class="recipe-rating" role="group" aria-label="Rate this recipe">'+stars+'</div></div>'+(cooked?'<div class="cooking-record-summary"><p>Last cooked: '+esc(cookingDate(lastCook?.cookedAt))+'</p>'+button('Log another cook','log-cook','ghost small','plus')+'</div>':'')+'</section>'+
     '<div class="recipe-tabs" role="group" aria-label="Recipe sections">'+['ingredients','instructions','nutrition'].map(tab=>button(tab==='instructions'?'Method':cap(tab),'recipe-tab','recipe-tab','','data-id="'+tab+'" aria-pressed="'+(detailTab===tab)+'"')).join('')+'</div>'+
@@ -1138,11 +1163,11 @@ function leaveRecipe(){
   window.scrollTo(0,recipeScroll);
 }
 function moveGuide(step){
-  detailTab='instructions';
-  guidedStep=step>=detail.steps.length?null:step;
+  pausedStep=null;
+  guidedStep=step>=detail.steps.length?null:Math.max(0,step);
   renderRecipeDetail(detail);
   const guide=screen.querySelector('.guided-cook');
-  (guide||screen.querySelector('.recipe-tabs'))?.scrollIntoView({block:'start'});
+  if(guide)window.scrollTo(0,0);else screen.querySelector('.recipe-actions')?.scrollIntoView({block:'center'});
   guide?.querySelector('.guided-title')?.focus({preventScroll:true});
 }
 let swapRequest=0;
@@ -1470,7 +1495,11 @@ document.addEventListener('click',async event=>{
   else if(action==='recipe')await showRecipe(id);
   else if(action==='recipe-back')leaveRecipe();
   else if(action==='retry-recipe')openLinkedRecipe();
-  else if(action==='cook-entry'&&detail)moveGuide(guidedStep??0);
+  else if(action==='cook-entry'&&detail)moveGuide(pausedStep??0);
+  else if(action==='pause-guide'&&detail){
+    pausedStep=guidedStep;guidedStep=null;renderRecipeDetail(detail);
+    screen.querySelector('[data-action=cook-entry]')?.focus();
+  }
   else if(action==='report-recipe'&&detail)openFeedback('support',true,detail);
   else if(action==='recipe-tab'&&detail){
     detailTab=id;guidedStep=null;renderRecipeDetail(detail);

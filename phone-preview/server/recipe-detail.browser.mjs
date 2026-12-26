@@ -14,12 +14,16 @@ try{
  await page.getByRole('heading',{name:'Classic Shakshuka with Pita',exact:true}).waitFor();
  await page.waitForFunction(()=>document.querySelector('.recipe-cover>img')?.naturalWidth>0);
  assert.equal(await page.locator('.nav').isVisible(),false);
- assert.equal(await page.locator('.macro-value').count(),4);
+ assert.equal(await page.locator('.macro-value svg').count(),4);
+ assert(await page.locator('.macro-grid').isVisible());
+ assert.equal((await page.locator('.recipe-cover img').boundingBox()).width,390);
  assert.equal(new URL(page.url()).hash,'#recipe/arab-shakshuka');
  assert.match(await page.locator('.md-stats').innerText(),/30 min/);
  await page.getByRole('button',{name:'Start cooking',exact:true}).click();
  assert.match(await page.locator('.guided-cook > .recipe-kicker').innerText(),/STEP 1 OF/);
+ if(process.env.MEALDAY_SCREEN_DIR)await page.screenshot({path:process.env.MEALDAY_SCREEN_DIR+'/guide.png'});
  assert.equal(await page.locator('.guided-title').evaluate(el=>el===document.activeElement),true);
+ await page.locator('[data-action=pause-guide]').click();
  await page.getByRole('button',{name:'Ingredients',exact:true}).click();
  assert.equal(await page.getByRole('button',{name:'Ingredients',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('.recipe-quality').getAttribute('open'),null);
@@ -95,13 +99,30 @@ try{
  await page.getByRole('button',{name:'Method',exact:true}).click();await page.locator('.recipe-instructions').waitFor();
  assert.equal(await page.getByRole('button',{name:'Method',exact:true}).getAttribute('aria-pressed'),'true');
  await page.getByRole('button',{name:'Start cooking',exact:true}).click();await page.locator('.guided-cook').waitFor();
+ await page.locator('.guided-cook summary').click();
  assert.equal(await page.locator('.guided-cook details[open]').count(),1);
+ await page.locator('.guided-cook summary').click();
+ await page.locator('[data-action=timer]').click();
+ await page.locator('[data-action=timer-cancel]').click();
  await page.getByRole('button',{name:'Report a recipe issue',exact:true}).click();
  const report=page.getByRole('dialog',{name:'Report a recipe issue'});
  assert.equal(await report.getByRole('textbox',{name:'What needs correcting?'}).inputValue(),'');
  assert.match(await report.locator('p').first().innerText(),/Your submission goes privately|Recipe:/);
  await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'Next step',exact:true}).click();assert.match(await page.locator('.guided-cook > .recipe-kicker').innerText(),/STEP 2 OF/);
+ await page.locator('[data-action=pause-guide]').click();
+ await page.getByRole('button',{name:'Resume cooking'}).click();
+ assert.match(await page.locator('.guided-title').innerText(),/STEP 2 OF/);
+ await page.locator('[data-action=guide-prev]').click();
+ assert.equal(await page.locator('[data-action=guide-prev]').isDisabled(),true);
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:700});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert(await page.locator('.guided-actions').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1));
+ }
+ const total=await page.locator('.guided-progress').evaluate(el=>el.max);
+ for(let i=0;i<total;i++)await page.locator('[data-action=guide-next]').click();
+ assert.equal(await page.locator('.cook-mode').count(),0);
  await page.getByRole('button',{name:'Ingredients',exact:true}).click();await page.locator('.recipe-ingredients').waitFor();
  assert.equal(await page.locator('#recipe-note').inputValue(),'Add lemon next time.');
  for(const width of [320,390,768]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
