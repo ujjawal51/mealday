@@ -107,7 +107,7 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
   function options(){
     const preset=s===4?'<div class="chips">'+['Mon–Fri','Sat–Sun','All week'].map((x,i)=>`<button class="preset" data-preset="${i}">${x}</button>`).join('')+'</div>':'';
     const tiles=[5,6,7,8].includes(s);
-    const group=tiles?'tiles':[4,9].includes(s)?'pills':'list';
+    const group=tiles?'tiles':[4,9].includes(s)?'pills':s===2?'list stores':'list';
     const glyphs={2:'ShoppingBag',5:['Clock','ShoppingBasket','CookingPot'],6:'Clock',8:['Utensils','egg','carrot','Leaf','fish','meat']};
     const cards=opts(s).map((label,i)=>{
       const on=a[s].includes(i);

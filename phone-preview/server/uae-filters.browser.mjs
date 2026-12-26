@@ -139,7 +139,17 @@ try {
       const logos=root.locator(".list .art img");
       assert.equal(await logos.count(),8);
       await logos.evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+      for(const width of [320,390]){
+        await page.setViewportSize({width,height:844});
+        assert((await root.locator("footer button").boundingBox()).width>width*0.65);
+        const cards=await root.locator('.stores button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+        assert.equal(cards.length,9);
+        assert(cards[0].width>cards[1].width*2);
+        for(let i=1;i<9;i+=2)assert(cards[i].top===cards[i+1].top && cards[i].right<cards[i+1].left);
+        assert((await logos.first().boundingBox()).height>=56);
+      }
       await pick(2);
+      assert.equal(await root.locator('.stores [aria-pressed=true]').count(),1);
     }
     if(n===3){
       await root.locator('#budget').fill('0');

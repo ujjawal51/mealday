@@ -62,15 +62,7 @@ svg {
   flex: none;
 }
 nav,
-footer,
-.between,
-.cost,
-.pair {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
+footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
 
 nav {display:grid;grid-template-columns:44px 1fr 44px;gap:4px;padding:max(12px,env(safe-area-inset-top)) 8px 0}
 nav button{height:44px;color:inherit}
@@ -92,8 +84,7 @@ footer button{height:50px;background:var(--o);color:white;flex:1;border-radius:3
 .counter button{width:42px;height:40px;color:#142a30;font-size:22px;font-weight:500}
 .counter output{text-align:center;min-width:24px}
 .art{font-size:20px;display:grid;place-items:center}
-.list:has(img) .art{width:64px;flex-shrink:0}
-.list .art img{width:64px;height:37px;object-fit:contain}
+.list .art{width:64px;flex-shrink:0}
 .tiles,.pills,.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .tiles{max-width:335px;margin:auto}
 .tiles .choice{width:calc((100% - 20px)/3);min-height:clamp(90px,25vw,107px);flex-direction:column;padding:10px 4px;gap:9px;font-size:13px;font-weight:550;line-height:1.2;overflow-wrap:anywhere}
@@ -109,9 +100,6 @@ footer button{height:50px;background:var(--o);color:white;flex:1;border-radius:3
 .pills .choice,.chip,.chips button{min-height:40px;padding:8px 12px;font-size:14px;border-radius:25px;font-weight:550}
 .pills i{border:0;width:auto;font-size:18px;line-height:1}
 .pills svg{width:17px;height:17px}
-.portrait{display:grid;place-items:center;width:clamp(68px,12vh,100px);aspect-ratio:1;margin:0 auto 18px;border-radius:50%;object-fit:cover;background:var(--o);font-size:48px}
-.search{margin:20px 0 0}
-.search input[type=search]{border-radius:32px;text-align:center;max-width:265px;margin:0 auto 14px;font-size:15px;padding:12px}
 #google{width:min(320px,100%);text-align:center}
 #google button{background:white;border-radius:26px;width:100%;padding:12px}
 .legal,.google-signin-status{font-size:13px;margin:12px auto}
@@ -140,18 +128,6 @@ input:not([type='range']) {
 input {
   cursor: text;
 }
-.pair > * {
-  flex: 1;
-  min-width: 0;
-}
-.pair {
-  align-items: flex-start;
-}
-.number {
-  font-size: 64px;
-  letter-spacing: -3px;
-  font-weight: 750;
-}
 .row {
   width: 100%;
   margin: 7px 0;
@@ -176,10 +152,6 @@ input[type='range'] {
   cursor: pointer;
   margin: 6px 0 16px;
 }
-#target {
-  font-size: 23px;
-  letter-spacing: -0.8px;
-}
 .note {
   font-size: 12px;
 }
@@ -192,30 +164,14 @@ input[type='range'] {
     transform: scale(1.06);
   }
 }
-@keyframes drift {
-  50% {
-    transform: translateY(-6px);
-  }
-}
 @keyframes enter {
   from {
     transform: translateX(var(--dir, 30px));
     opacity: 0;
   }
 }
-@keyframes fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-.pin {
-  animation: drift 2.6s ease-in-out infinite;
-}
 .enter {
   animation: enter 0.3s ease-out;
-}
-.enter .bar b {
-  animation: fill 0.55s ease-out;
 }
 .pop {
   animation: pop 0.34s ease-out;
@@ -267,7 +223,6 @@ main.login{max-width:none}
   .divider{margin:7px auto}
   .account .legal{margin-top:12px}
 }
-.search input[type=search]{border:1px solid #eee5d7}
 .row b,.row span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:350px){
   article{padding-inline:11px}
@@ -277,3 +232,11 @@ main.login{max-width:none}
 }
 .list .art img.landmark{width:50px;height:50px}
 .list .choice:has(.landmark){padding:5px 12px 5px 4px}
+
+.stores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stores .choice{margin:0;position:relative}
+.stores .choice:first-child{grid-column:1/-1;min-height:48px}
+.stores .choice+button{flex-direction:column;justify-content:center;font-size:14px;gap:5px;padding:12px 4px 9px}
+.stores .choice+button i{position:absolute;top:7px;right:7px;width:18px;height:18px;font-size:12px}
+.stores .art img{width:100%;height:64px;object-fit:contain}
+.stores .choice+button .art{width:min(78%,128px)}
