@@ -2115,15 +2115,8 @@ function showFilters(){
     const draft=view==='welcome'&&entryCity&&entryCity!==state.profile.city
       ? {...state.profile,city:entryCity,neighbourhood:''} : state.profile;
     filterPage=openUaeFilters({onClose:leaveFilters,onSaved:removeFilters,profile:draft,icon,showTerms,showPrivacy,
-      offerAccount:()=>!state.result&&!cloudBackup.info().account,
+      offerAccount:()=>!cloudBackup.info().account,
       signIn:(element,done)=>mountGoogleSignIn(element,{onSuccess:async()=>{await cloudBackup.init();done();}}),
-      async preview(profile){
-        const {pantry}=await allocated(state.pantry);
-        const res=await fetch('/api/filters/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile,pantry,seed:state.seed+1}),signal:AbortSignal.timeout(15000)});
-        const data=await res.json();
-        if(!res.ok||!Number.isFinite(data.total))throw Error(data.error||'Estimate unavailable.');
-        return data;
-      },
       async save(profile,estimate){
         await generate(profile,null,estimate);
         if(state.profile!==profile)throw Object.assign(Error(error||'Please try again.'),{retryEstimate:!!planRetry});

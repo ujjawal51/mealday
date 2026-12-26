@@ -11,7 +11,7 @@ const dietKeys = [
   'Non-vegetarian',
 ];
 const times = [15, 20, 30, 45, 60, 90, 120, 240, 1440];
-export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSaved, offerAccount, signIn, showTerms, showPrivacy }) {
+export function openUaeFilters({ profile: p, icon, save, onClose, onSaved, offerAccount, signIn, showTerms, showPrivacy }) {
   const host = document.createElement('div');
   host.id = 'uae-filters';
   host.setAttribute('aria-label', 'Weekly plan preferences');
@@ -35,12 +35,11 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
     ['Diet & Halal', 'Which diet suits you?', 'Any diet|Vegetarian + eggs|Eggless vegetarian|Vegan|Pescatarian|Meat & fish'],
     ['Allergies', 'Select all that apply. Always check product labels.', 'None|Milk|Egg|Gluten|Peanuts|Tree nuts|Fish|Shellfish|Sesame|Soy|Mustard'],
   ];
-  const REVIEW=steps.length, INDEX=REVIEW+1, ACCOUNT=INDEX+1;
+  const COUNT=steps.length, INDEX=COUNT, ACCOUNT=INDEX+1;
   const opts=n=>steps[n][2].split('|');
   const indexes=(keys,values)=>keys.flatMap((k,i)=>values?.includes(k)?[i]:[]);
   const single=(keys,value)=>[Math.max(0,keys.indexOf(value))];
-  let s=0, previous=0, frame, returnTo=null, edit=false, version=0, saving=false;
-  const usual=p.usualWeeklySpend??'';
+  let s=0, returnTo=null, saving=false;
   const rules=new Set(p.foodRules||[]);
   const people=Number(p.people)||2;
   const prior=p.household;
@@ -55,7 +54,6 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
     cuisines.length?cuisines:[0],single(dietKeys,p.diet),
     allergies.length?allergies:p.filtersVersion?[0]:[],
   ];
-  const portions=()=>a[1][0]*a[4].length*a[5].length;
   function profile(){
     const selected=(i,keys=opts(i))=>a[i].map(n=>keys[n]);
     const city=val(0), cuisines=selected(7,cuisineKeys);
@@ -74,110 +72,12 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
     return a[n].map(i=>opts(n)[i]).join(', ')+(n===8&&rules.has('halal')?' · Halal':'');
   }
   const $ = (s) => root.querySelector(s),
-    view = $('section'),
-    reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    view = $("section");
   const fmt = (n) =>
     Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
-  function ticket() {
-    return (
-      '<div class=ticket><div class=between><small id=what></small>' +
-      icon('Wallet') +
-      '</div><strong id=delta></strong><div class=cost>Usual spend <b id=u></b></div><div class=bar><b id=bu></b></div><div class=cost>Planned groceries <b id=b></b></div><div class=bar><b id=bb></b></div><em id=portion></em></div>'
-    );
-  }
-  let cacheKey = '',
-    quote = null;
   function budgetUI(){
     return `<label>Weekly budget (AED)<input id="budget" type="number" min="20" max="5000" step="0.01" inputmode="decimal" required value="${a[3][0]}"></label>
       <input type="range" aria-label="Weekly budget slider" min="20" max="5000" step="5" value="${a[3][0]}">`;
-  }
-  function showQuote(data) {
-    const el = $('#estimate');
-    if (!el) return;
-    cancelAnimationFrame(frame);
-    const basket = data.total;
-    if (usual === '') {
-      el.innerHTML =
-        '<div class=ticket><small>Estimated groceries</small><strong>AED ' +
-        fmt(basket) +
-        '</strong><em>' + portions() + ' portions this week</em></div>';
-    } else {
-      el.innerHTML = ticket();
-      const d =
-          (Math.round(Number(usual) * 100) - Math.round(basket * 100)) / 100,
-        max = Math.max(Number(usual), basket, 1);
-
-      $('#what').textContent =
-        d > 0
-          ? 'Est. weekly savings'
-          : d < 0
-            ? 'Est. extra per week'
-            : 'No change this week';
-      $('#u').textContent = 'AED ' + fmt(usual);
-      $('#b').textContent = 'AED ' + fmt(basket);
-      $('#bu').style.width = (usual / max) * 100 + '%';
-      $('#bb').style.width = (basket / max) * 100 + '%';
-      $('#portion').textContent = !portions()
-        ? 'Choose days and meals to see cost per portion'
-        : portions() +
-          ' portions · AED ' +
-          (basket / portions()).toFixed(2) +
-          ' each';
-      let start = performance.now(),
-        begin = previous;
-      function count(t) {
-        let k = reduce ? 1 : Math.min(1, Math.max(0, (t - start) / 450));
-        previous = begin + (Math.abs(d) - begin) * (1 - (1 - k) ** 3);
-        $('#delta').textContent =
-          'AED ' + fmt(k === 1 ? Math.abs(d) : Math.round(previous));
-        if (k < 1) frame = requestAnimationFrame(count);
-      }
-      count(start);
-    }
-    el.insertAdjacentHTML(
-      'beforeend',
-      '<div class=center>' +
-        (basket === a[3][0]
-          ? 'On budget'
-          : 'AED ' +
-            fmt(Math.abs(a[3][0] - basket)) +
-            (basket > a[3][0] ? ' over budget' : ' under budget')) +
-        '</div><p class=note>' +
-        (data.reviewed
-          ? data.reviewed + ' items with store prices. Other prices estimated.'
-          : 'Catalogue estimate.') +
-        ' Final meals and store prices may differ. Extras and delivery excluded.</p>',
-    );
-  }
-  async function estimate() {
-    const id = ++version;
-    const el = $('#estimate');
-    if (!el) return;
-    if (a.some((x) => !x.length)) {
-      quote = null;
-      el.textContent = 'Complete the remaining filters for a grocery estimate.';
-      return;
-    }
-    const draft = profile(),
-      key = JSON.stringify({ ...draft, usualWeeklySpend: null });
-    if (key === cacheKey && quote) {
-      showQuote(quote);
-      return;
-    }
-    quote = null;
-    el.textContent = 'Estimating groceries…';
-    try {
-      const data = await preview(draft);
-      if (id !== version || !host.isConnected) return;
-      cacheKey = key;
-      quote = data;
-      showQuote(data);
-    } catch (e) {
-      if (id === version)
-        el.textContent =
-          e.message ||
-          'Estimate unavailable. You can still try building the plan.';
-    }
   }
   const paths={
     child:'M8 6a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 7l4 6 2 1v7m6 0v-7l2-1 4-6',
@@ -219,14 +119,12 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
   }
   function back(){
     if(returnTo!==null){s=returnTo;returnTo=null;}
-    else if(edit){edit=false;s=REVIEW;}
-    else if(s===ACCOUNT)s=REVIEW;
+    else if(s===ACCOUNT)s=COUNT-1;
     else if(s===0){onClose();return;}
     else s--;
     draw(true,-1);
   }
   function openStep(i){
-    edit=s===REVIEW||returnTo===REVIEW;
     returnTo=null;
     s=i;
     draw();
@@ -245,31 +143,27 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
     return steps.map(([title],i)=>`<button class="row" data-step="${i}"><small>${String(i+1).padStart(2,'0')}</small><b>${title}</b><span>${val(i)||'Choose'}</span>${icon('ChevronDown')}</button>`).join('');
   }
   function draw(reset=true,dir=1){
-    cancelAnimationFrame(frame);
-    const old=view.scrollTop,account=s===ACCOUNT,summary=s===REVIEW,index=s===INDEX;
+    const old=view.scrollTop,account=s===ACCOUNT,index=s===INDEX;
     let [title,hint]=steps[s]||[];
     let content;
     if(account){
-      title='Create your account';
+      title='Sign in to Mealday';
       content='<div class="cake" aria-hidden="true">🍰</div><h1>'+title+'</h1><div id="problem" role="alert"></div><div id="google"></div><p class="legal">By continuing, you agree to our <button id="terms">Terms of service</button> and <button id="privacy">Privacy policy</button>.</p>';
-    }else if(summary){
-      previous=0;
-      content='<div class="wordmark">mealday.</div><h1>Your week, served up.</h1><div class="coach"><img src="/chef.png" alt=""><span>Tap any choice to adjust your plan.</span></div><div id="problem" role="alert"></div><div id="estimate" role="status"></div>'+rows();
     }else if(index){
-      content='<h1>Your '+REVIEW+' filters</h1><p>Choose a step to edit.</p>'+rows();
+      content='<h1>Your '+COUNT+' filters</h1><p>Choose a step to edit.</p>'+rows();
     }else{
       content='<h1>'+title+'</h1><p>'+hint+'</p>'+(s===1?peopleUI():s===3?budgetUI():options());
+      if(s===COUNT-1)content+='<div id="problem" role="alert"></div>';
     }
-    const number=Math.min(REVIEW,(index?returnTo:s)+1);
-    $('#rail b').style.width=number/REVIEW*100+'%';
-    $('#steps').setAttribute('aria-label','All filters, step '+number+' of '+REVIEW);
+    const number=Math.min(COUNT,(index?returnTo:s)+1);
+    $('#rail b').style.width=number/COUNT*100+'%';
+    $('#steps').setAttribute('aria-label','All filters, step '+number+' of '+COUNT);
     $('#steps').hidden=account;
-    $('#steps').disabled=edit||index;
-    $('#close').hidden=s===0&&!edit;
+    $('#steps').disabled=index;
+    $('#close').hidden=s===0;
     view.innerHTML=`<article style="--dir:${dir*30}px" class="${reset?'enter':''} ${account?'account':''}">${content}</article>`;
-    const label=account?'Continue as guest':index?'Return':edit?'Save changes':
-      summary?(offerAccount()?'Let’s go!':'Build my week'):s===REVIEW-1?'Review my week':'Next';
-    $('footer').innerHTML='<button '+(s<REVIEW&&!a[s].length?'disabled':'')+'>'+label+'</button>';
+    const label=account?"Continue as guest":index?"Return":s===COUNT-1&&!offerAccount()?"Build my week":"Next";
+    $('footer').innerHTML='<button '+(s<COUNT&&!a[s].length?'disabled':'')+'>'+label+'</button>';
     view.scrollTop=reset?0:old;
     if(account){
       const container=$('#google');
@@ -282,8 +176,6 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
       });
     }
     if(reset){$('h1').tabIndex=-1;$('h1').focus({preventScroll:true});}
-    version++;
-    if(summary)estimate();
   }
   function escape(e) {
     if (e.key === 'Escape' && !saving && !document.querySelector('dialog[open]')) onClose();
@@ -326,8 +218,9 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
     } else if (d.change) change(+d.change,d.key);
     else if (d.step !== undefined) openStep(+d.step);
     else if (b.closest('footer')) {
-      if (s < REVIEW || s === INDEX) {
-        if(edit || s===INDEX)back();else{s++;draw();}
+      if(s===INDEX){back();return;}
+      if(s<COUNT-1){
+        s++;draw();
         return;
       }
       const incomplete = a.findIndex((x) => !x.length);
@@ -335,7 +228,7 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
         openStep(incomplete);
         return;
       }
-      if(s===REVIEW&&offerAccount()){s=ACCOUNT;draw();return;}
+      if(s===COUNT-1&&offerAccount()){s=ACCOUNT;draw();return;}
       saving = true;
       b.disabled = true;
       b.textContent = 'Building your week…';
@@ -361,7 +254,6 @@ export function openUaeFilters({ profile: p, icon, preview, save, onClose, onSav
   draw();
   return () => {
     window.removeEventListener('keydown', escape);
-    cancelAnimationFrame(frame);
     host.remove();
     document.body.classList.remove('uae-filter-page');
   };

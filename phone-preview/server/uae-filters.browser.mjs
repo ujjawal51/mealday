@@ -139,19 +139,15 @@ try {
     );
     await next();
   }
-  await root.locator('.ticket').waitFor({timeout:30000}).catch(async e=>{console.log(await root.locator('#estimate').innerText());throw e;});
+  await root.locator("#google").waitFor();
+  assert.equal(await title.innerText(),"Sign in to Mealday");
+  assert.equal(await root.locator(".ticket,.coach,.row").count(),0);
+  await root.locator("#back").click();
+  assert.equal(await title.innerText(),"Allergies");
+  assert.equal(await root.locator('[data-i="2"]').getAttribute("aria-pressed"),"true");
   await next();
-  await root.locator('#google').waitFor();
-  await root.locator('#back').click();
-  await root.locator('[data-step="1"]').click();
-  assert.equal(await root.locator('output').nth(1).innerText(),'1');
-  await next();
-  await root.locator('.ticket').waitFor({timeout:30000}).catch(async e=>{console.log(await root.locator('#estimate').innerText());throw e;});
-  assert.equal(await root.locator('.row').count(),10);
-  await snap('review');
-  await next();
-  await root.locator('#google').waitFor();
-  await snap('account');
+  await root.locator("#google").waitFor();
+  await snap("account");
   await next();
   await page
     .waitForSelector('.uae-difference', { timeout: 35000 })
