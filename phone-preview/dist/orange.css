@@ -123,7 +123,6 @@ body #screen .recipe-page>h1{position:relative;margin:-28px -20px 17px;padding:2
 body #screen .recipe-cook-entry,body #screen .recipe-plan-entry{margin:4px 0}
 body #screen .recipe-cook-entry .button{width:100%}
 body #screen .recipe-plan-entry .green{background:var(--peach)!important;color:var(--rust)!important}
-#screen .recipe-page>:is(.recipe-quality,[data-action=report-recipe]){order:3}
 body #screen :is(.recipe-tabs,.kitchen-tabs){width:100%;display:flex;justify-content:space-around;background:white;border-radius:0;border:0;border-bottom:1px solid var(--line);padding:0;margin:14px 0}
 body #screen :is(.recipe-tab,.kitchen-tab){flex:1;font-size:14px;padding:10px 2px;color:var(--quiet);border:0;border-radius:0;background:white;box-shadow:none}
 body #screen :is(.recipe-tab,.kitchen-tab)[aria-pressed=true]{border-bottom:3px solid var(--orange);color:var(--rust);font-weight:700}
@@ -435,3 +434,8 @@ body #screen .recipe-actions .rating-star{width:clamp(26px,8vw,40px);min-height:
 @media(max-width:350px){
   body #screen .recipe-actions .cook-check{font-size:12px;padding:0 7px}
 }
+#screen .recipe-gallery>.cover-more{right:6px}
+#screen .recipe-gallery>.cover-save{right:52px}
+#screen .md-stats .recipe-estimates{font-family:inherit;text-align:left;border:0;cursor:pointer}
+#screen .recipe-estimates strong{display:flex;align-items:center;gap:5px}
+@media(max-width:360px){#screen .recipe-gallery .md-detail-title{padding-right:40px;font-size:14px}}

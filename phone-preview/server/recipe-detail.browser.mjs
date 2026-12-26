@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {chromium} from 'playwright';
+import {catalogueDocuments} from './recipe-catalogue.mjs';
 import {createApp} from './app.mjs';
 const state={profile:{name:'Recipe test',shop:'Carrefour',city:'Dubai',people:1,days:[0],mealTypes:['dinner'],budget:100},favorites:[],pantry:{},checked:[],result:{total:15,plan:[{recipeId:'arab-shakshuka',day:0,meal:'dinner'}],items:[],meals:[{id:'arab-shakshuka',name:'Classic Shakshuka with Pita',day:0,meal:'dinner',minutes:30,diet:'vegetarian',cuisine:'Arab',ingredientCost:15,imageUrl:'/recipes/arab-shakshuka.webp'}]}};
 const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;server.on('request',createApp({origin,store:{storePriceRecords:async()=>[]}}));
@@ -31,7 +32,14 @@ try{
  await page.locator('[data-action=pause-guide]').click();
  await page.getByRole('button',{name:'Ingredients',exact:true}).click();
  assert.equal(await page.getByRole('button',{name:'Ingredients',exact:true}).getAttribute('aria-pressed'),'true');
- assert.equal(await page.locator('.recipe-quality').getAttribute('open'),null);
+ assert.equal(await page.locator('.recipe-quality,[data-action=report-recipe]').count(),0);
+ await page.getByRole('button',{name:'More recipe options'}).click();
+ await page.getByRole('button',{name:'Report a recipe issue'}).click();
+ assert.match(await page.locator('#feedback-form input[name=recipeContext]').inputValue(),/arab-shakshuka/);
+ await page.locator('dialog [data-action=close]').click();
+ await page.locator('.recipe-estimates').click();
+ assert.match(await page.locator('dialog').innerText(),/30 minutes/);
+ await page.locator('dialog [data-action=close]').click();
  const cover=page.locator('.recipe-cover>img'),image=await cover.getAttribute('src');
  const inside=page.getByRole('button',{name:'Show image 2 of 2: ingredients',exact:true});
  const track=page.locator('.gallery-track');
@@ -178,5 +186,25 @@ try{
  await chilla.getByRole('heading',{name:'Pepper besan chilla with cucumber yogurt'}).waitFor();
  assert.equal(fullRequests,0);
  await fresh.close();
+ const rows=catalogueDocuments().filter(row=>row.published);
+ const online=createServer();
+ online.listen(0,'127.0.0.1');await once(online,'listening');
+ const base='http://127.0.0.1:'+online.address().port;
+ online.on('request',createApp({origin:base,store:{publishedRecipes:async()=>rows}}));
+ try{
+   const dish=await browser.newPage({viewport:{width:360,height:740}});
+   await dish.goto(base+'/#recipe/egg-toast');
+   await dish.getByRole('heading',{name:'Tomato eggs on toast'}).waitFor({timeout:6000});
+   assert.equal(await dish.locator('.recipe-source,.recipe-quality').count(),0);
+   assert.equal(await dish.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   if(process.env.MEALDAY_SCREEN_DIR)await dish.screenshot({path:process.env.MEALDAY_SCREEN_DIR+'/toast-recipe.png'});
+   await dish.locator('.recipe-estimates').click();
+   assert.match(await dish.locator('dialog').innerText(),/15 minutes/);
+   await dish.locator('dialog [data-action=close]').click();
+   await dish.goto(base+'/?external=1#recipe/emirati-dango');
+   await dish.locator('.recipe-source a[href*="visitdubai.com"]').waitFor({timeout:6000});
+   await dish.close();
+ }finally{online.closeAllConnections();online.close();}
+
  await context.close();
 }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

@@ -28,6 +28,8 @@ let previousWizardStep=-1;
 let wizardStory=null,storyCardsPaused=false;
 const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const ICONS = {
+  recipeMore:'<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>',
+  recipeInfo:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/>',
   locked:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
   unlocked:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0m-4 8v2"/>',
   bolt:'<path d="M13.5 2 4 14h7l-.5 8L20 10h-7z"/>',
@@ -1053,7 +1055,7 @@ function recipeVisualMarkup(r,people,isSaved){
     '<button type="button" aria-label="Show image 1 of 2: dish"></button>'+
     '<button type="button" aria-label="Show image 2 of 2: ingredients"></button></div>':'';
   return '<div class="recipe-gallery"><span class="md-detail-title">Recipe details</span><div class="gallery-track" role="region" aria-label="Recipe images"'+(poster?' aria-roledescription="carousel" tabindex="0"':'')+'>'+
-    picture+poster+'</div>'+back+save+'</div>'+dots;
+    picture+poster+'</div>'+back+save+button('','recipe-more','cover-more','recipeMore','aria-label="More recipe options" aria-haspopup="dialog"')+'</div>'+dots;
 }
 
 function mountRecipeGallery(){
@@ -1141,14 +1143,14 @@ function renderRecipeDetail(r){
   screen.innerHTML=catalogueNotice()+'<article class="recipe-page"><div class="recipe-visual">'+recipeVisualMarkup(r,people,isSaved)+'</div><h1 tabindex="-1">'+esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))+'</h1>'+
     '<section class="recipe-actions" aria-label="Cooking history and rating"><div>'+button(cooked?'Cooked':'Mark as cooked','cooked','cook-check'+(cooked?' marked':''),'check','aria-pressed="'+cooked+'" aria-label="'+(cooked?'Undo cooked mark':'Mark as cooked')+'"')+'<div class="recipe-rating" role="group" aria-label="Rate this recipe">'+stars+'</div></div>'+(cooked?'<div class="cooking-record-summary"><p>Last cooked: '+esc(cookingDate(lastCook?.cookedAt))+'</p>'+button('Log another cook','log-cook','ghost small','plus')+'</div>':'')+'</section>'+
     mealComponents(r)+
-    '<div class="md-stats"><div>'+icon('Clock')+'Duration<strong>'+esc(r.minutes)+' min</strong></div><div>'+icon('ChefHat')+'Cuisine<strong>'+esc(r.cuisine||'Mixed')+'</strong></div><label for="recipe-servings">'+icon('UsersRound')+'Servings<input id="recipe-servings" aria-label="Recipe servings" class="control" type="number" min="1" max="24" value="'+people+'"></label></div>'+
+    '<div class="md-stats"><button type="button" class="recipe-estimates" data-action="recipe-info" aria-label="Cooking estimates, '+esc(r.minutes)+' minutes" aria-haspopup="dialog">'+icon('Clock')+'Duration<strong>'+esc(r.minutes)+' min '+icon('recipeInfo')+'</strong></button><div>'+icon('ChefHat')+'Cuisine<strong>'+esc(r.cuisine||'Mixed')+'</strong></div><label for="recipe-servings">'+icon('UsersRound')+'Servings<input id="recipe-servings" aria-label="Recipe servings" class="control" type="number" min="1" max="24" value="'+people+'"></label></div>'+
     macroSummary(r)+'<div class="recipe-buttons"><div class="recipe-cook-entry">'+button(pausedStep===null?'Start cooking':'Resume cooking','cook-entry','green','right')+'</div>'+
     (index<0?'<div class="recipe-plan-entry">'+button('Add to my plan','place-recipe','green wide','plus')+'</div>':'')+'</div>'+
     '<div class="recipe-servings">'+(people!==state.profile.people?'<small>Your weekly grocery list still covers '+state.profile.people+' '+(state.profile.people===1?'person':'people')+'.</small>':'')+'</div>'+
     '<div class="recipe-tabs" role="group" aria-label="Recipe sections">'+['ingredients','instructions','nutrition'].map(tab=>button(tab==='instructions'?'Method':cap(tab),'recipe-tab','recipe-tab','','data-id="'+tab+'" aria-pressed="'+(detailTab===tab)+'"')).join('')+'</div>'+
-    (detailTab==='ingredients'?ingredientRows:detailTab==='nutrition'?'':instructions)+'<div class="md-nutrition" '+(detailTab==='nutrition'?'':'hidden')+'>'+(renderNutrition(r)||'Nutrition unavailable for this recipe.')+'</div>'+button('Report a recipe issue','report-recipe','ghost small')+'<details class="recipe-panel recipe-quality"><summary>Kitchen test pending · cooking notes</summary><p>Quantities, cooking time and taste have not been validated by Mealday in a kitchen. The '+esc(r.minutes)+' min total is an estimate; allow extra time on your first cook.</p><p>Ingredient amounts are scaled to '+people+' '+(people===1?'serving':'servings')+'. Check ingredient labels for raw, cooked or drained quantities. Your ratings and cooking history are personal feedback.</p></details>'+(guidedStep===null?renderCookingTimer():'')+'<label class="personal-notes"><span>Your notes</span><textarea id="recipe-note" maxlength="2000" placeholder="Add a note to this recipe…">'+esc(entry.note||'')+'</textarea></label>'+
+    (detailTab==='ingredients'?ingredientRows:detailTab==='nutrition'?'':instructions)+'<div class="md-nutrition" '+(detailTab==='nutrition'?'':'hidden')+'>'+(renderNutrition(r)||'Nutrition unavailable for this recipe.')+'</div>'+(guidedStep===null?renderCookingTimer():'')+'<label class="personal-notes"><span>Your notes</span><textarea id="recipe-note" maxlength="2000" placeholder="Add a note to this recipe…">'+esc(entry.note||'')+'</textarea></label>'+
     (index>=0?button('Swap this meal','swaps','recipe-swap ghost','swap','data-index="'+index+'"'):'')+
-    (r.source?'<p class="recipe-source"><a href="'+esc(r.source)+'" target="_blank" rel="noopener noreferrer">'+esc(r.sourceName||'Recipe source')+'</a>'+(r.licence?' · '+esc(r.licence):'')+'</p>':'')+'</article>';
+    (r.source&&r.sourceName!=='Original Mealday repository recipe'?'<p class="recipe-source"><a href="'+esc(r.source)+'" target="_blank" rel="noopener noreferrer">'+esc(r.sourceName||'Recipe source')+'</a>'+(r.licence?' · '+esc(r.licence):'')+'</p>':'')+'</article>';
   mountRecipeGallery();
 }
 function updateJournal(id,patch){
@@ -1500,6 +1502,14 @@ document.addEventListener('click',async event=>{
   else if(action==='pause-guide'&&detail){
     pausedStep=guidedStep;guidedStep=null;renderRecipeDetail(detail);
     screen.querySelector('[data-action=cook-entry]')?.focus();
+  }
+  else if(action==='recipe-info'&&detail){
+    const count=recipeServings??state.profile.people;
+    openDialog('Cooking estimates','', '<p>Allow about '+esc(detail.minutes)+' minutes. Your equipment and prep time can change how long it takes.</p><p>Ingredient quantities are estimates scaled to '+count+' '+(count===1?'serving':'servings')+'. Check whether weights refer to raw, cooked or drained ingredients.</p><p>Mealday hasn’t kitchen-tested this recipe yet.</p>');
+  }
+  else if(action==='recipe-more'&&detail){
+    openDialog('Recipe options','',button('Report a recipe issue','report-recipe','ghost wide'));
+    dialog.querySelector('[data-action="report-recipe"]').focus();
   }
   else if(action==='report-recipe'&&detail)openFeedback('support',true,detail);
   else if(action==='recipe-tab'&&detail){
