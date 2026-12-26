@@ -47,6 +47,8 @@ try {
         path: process.env.MEALDAY_SCREEN_DIR + '/real' + n + '.png',
       });
   };
+  // Simulate an unavailable or stale standalone stylesheet in a mobile tab.
+  await page.route("**/uae-filters.css*",route=>route.abort());
   await page.goto(origin);
   await page.locator('.entry-splash').waitFor();
   await snap('splash');
@@ -165,6 +167,8 @@ try {
     await page.setViewportSize({width,height});
     await root.locator(".dishes img").evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
     await snap("login"+width);
+    assert.equal(await root.locator(".login-banner").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(255, 202, 76)");
+    assert.equal(await root.locator(".cake").count(),0);
     assert((await root.locator(".wordmark").boundingBox()).y>=(await root.locator("section").boundingBox()).y);
     assert(await root.locator("section").evaluate(e=>e.scrollWidth<=e.clientWidth));
     assert((await root.locator("footer button").boundingBox()).y+50<=height);

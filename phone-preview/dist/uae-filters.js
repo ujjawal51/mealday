@@ -18,7 +18,10 @@ export function openUaeFilters({ profile: p, icon, save, onClose, onSaved, offer
   document.body.appendChild(host);
   document.body.classList.add('uae-filter-page');
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<link rel="stylesheet" href="/uae-filters.css"><main>
+  const styles = typeof MEALDAY_FILTER_CSS === "string"
+    ? `<style>${MEALDAY_FILTER_CSS}</style>`
+    : '<link rel="stylesheet" href="/uae-filters.css">';
+  root.innerHTML = `${styles}<main>
     <nav><button id="back" aria-label="Back">${icon('ArrowLeft')}</button>
       <button id="steps" aria-label="All filters"><span id="rail"><b></b></span></button>
       <button id="close" aria-label="Close filters">${icon('close')}</button></nav>
