@@ -60,10 +60,14 @@ try {
   await page.locator('.entry-welcome').waitFor();
   await page.selectOption('#entry-city','Sharjah');
   assert.equal(await page.locator('.home-previews, .preview-carousel').count(), 0);
-  for (const [width, height] of [[320,568],[360,640],[390,844],[430,932]]) {
+  for (const [width, height] of [[320,568],[360,640],[390,844],[430,932],[510,952],[576,1075],[768,1024]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
     await snap('home'+width);
+    const hero = await page.locator('.entry-sun').boundingBox();
+    assert.equal(hero.x,0);
+    assert.equal(hero.width,width);
+    assert.ok((await page.locator('.entry-actions button').first().boundingBox()).width<=400);
     const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
     assert.deepEqual(size, [width, height]);
   }
