@@ -108,12 +108,12 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
     const preset=s===4?'<div class="chips">'+['Mon–Fri','Sat–Sun','All week'].map((x,i)=>`<button class="preset" data-preset="${i}">${x}</button>`).join('')+'</div>':'';
     const tiles=[5,6,7,8].includes(s);
     const group=tiles?'tiles':[4,9].includes(s)?'pills':'list';
-    const glyphs={0:'MapPin',2:'ShoppingBag',5:['Clock','ShoppingBasket','CookingPot'],6:'Clock',8:['Utensils','egg','carrot','Leaf','fish','meat']};
+    const glyphs={2:'ShoppingBag',5:['Clock','ShoppingBasket','CookingPot'],6:'Clock',8:['Utensils','egg','carrot','Leaf','fish','meat']};
     const cards=opts(s).map((label,i)=>{
       const on=a[s].includes(i);
       const glyph=Array.isArray(glyphs[s])?glyphs[s][i]:glyphs[s];
       const logo=s===2 && storeLogos[label];
-      const art=logo?'<img src="/stores/'+logo+'.webp" alt="">':s===7?'<img src="/recipes/'+photos[i]+'.webp" alt="">':glyph?line(glyph):'';
+      const art=s===0?'<img class="landmark" src="/emirates/'+label.toLowerCase().replaceAll(' ','-')+'.webp" alt="">':logo?'<img src="/stores/'+logo+'.webp" alt="">':s===7?'<img src="/recipes/'+photos[i]+'.webp" alt="">':glyph?line(glyph):'';
       return `<button class="choice" data-i="${i}" aria-pressed="${on}">${art?'<span class="art">'+art+'</span>':''}${label}${tiles?'':'<i aria-hidden="true">'+(on?'✓':group==='pills'?'+':'')+'</i>'}</button>`;
     }).join('');
     const halal=s===8?`<div class="goals"><button id="halal" class="choice" aria-pressed="${rules.has('halal')}">${icon('check')} Halal meat only<i aria-hidden="true">${rules.has('halal')?'✓':''}</i></button></div>

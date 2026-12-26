@@ -275,3 +275,5 @@ main.login{max-width:none}
   .tiles .choice{width:calc((100% - 14px)/3);font-size:12px}
   .member{padding-inline:10px;gap:7px}
 }
+.list .art img.landmark{width:50px;height:50px}
+.list .choice:has(.landmark){padding:5px 12px 5px 4px}

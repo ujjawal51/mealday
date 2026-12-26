@@ -122,7 +122,14 @@ try {
     assert.equal(await title.innerText(),heading);
     console.log(n,heading);
     assert.equal(await root.locator('#steps').getAttribute('aria-label'),'All filters, step '+(n+1)+' of 10');
-    if(n===0)await pick(1);
+    if(n===0){
+      const landmarks=root.locator(".list .landmark");
+      assert.equal(await landmarks.count(),7);
+      await landmarks.evaluateAll(nodes=>Promise.all(nodes.map(img=>img.decode())));
+      assert.equal(new Set(await landmarks.evaluateAll(nodes=>nodes.map(img=>img.src))).size,7);
+      await pick(1);
+      assert.match(await root.locator(".list [aria-pressed=true]").innerText(),/Abu Dhabi/);
+    }
     if(n===1){
       assert.equal(await root.locator('output').count(),2);
       await root.locator('[aria-label="Increase Children"]').click();
