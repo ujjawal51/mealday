@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "ai.mealday.mobile.preview",
+    "sha256_cert_fingerprints": [
+      "45:51:44:7E:9D:80:1A:DD:F3:F6:66:C9:F8:BF:DE:53:B7:75:68:2E:42:7E:DF:A6:F3:D7:46:05:44:C9:B6:2B"
+    ]
+  }
+}]
