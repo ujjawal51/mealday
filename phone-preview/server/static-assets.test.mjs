@@ -26,3 +26,21 @@ test('Default root start selects the latest UI; HTML, modules, styles and every 
   const response=await fetch(base+path);assert.equal(response.status,200,path);assert.match(response.headers.get('content-type'),/^image\//,path);assert.ok((await response.arrayBuffer()).byteLength>0,path);
  }));
 });
+
+test('Static assets negotiate gzip, validate changes and reuse recipe photos',async t=>{
+ const server=createServer(createApp({store:{},origin:'http://localhost'}));server.listen(0,'127.0.0.1');await once(server,'listening');
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const base='http://127.0.0.1:'+server.address().port;
+ const css=await fetch(base+'/app.css');
+ assert.equal(css.headers.get('content-encoding'),'gzip');
+ const compressedSize=Number(css.headers.get('content-length'));
+ const plain=await fetch(base+'/app.css',{headers:{'Accept-Encoding':'gzip;q=0'}});
+ assert.equal(plain.headers.get('content-encoding'),null);
+ assert.equal(await css.text(),await plain.text());
+ assert(compressedSize<Number(plain.headers.get('content-length')));
+ const again=await fetch(base+'/app.css',{headers:{'If-None-Match':css.headers.get('etag')}});
+ assert.equal(again.status,304);
+ const photo=await fetch(base+'/recipes/arab-shakshuka.webp?card');
+ assert.equal(photo.status,200);
+ assert.match(photo.headers.get('cache-control'),/max-age=86400/);
+});

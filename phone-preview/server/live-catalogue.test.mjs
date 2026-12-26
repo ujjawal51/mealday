@@ -94,3 +94,21 @@ test('External recipe links are public GETs while account, auth, backup and writ
   }
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 });
+
+test('Card requests share the public snapshot, keeping user filters and saved ids separate',async t=>{
+ let reads=0;
+ const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');
+ const origin='http://127.0.0.1:'+server.address().port;
+ server.on('request',createApp({origin,store:{publishedRecipes:async()=>{reads++;return documents;}}}));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const browse=async(query,saved=false)=>{
+   const response=await fetch(origin+'/api/browse',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({saved,query})});
+   assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');
+   return response.json();
+ };
+ const [vegan,mixed,saved]=await Promise.all([browse('planDiet=Vegan&meal=breakfast'),browse('featured=1'),browse('ids=egg-toast',true)]);
+ assert(vegan.recipes.length&&vegan.recipes.every(r=>r.diet==='vegan'&&r.meals.includes('breakfast')));
+ assert.equal(mixed.recipes[0].id,'arab-shakshuka');
+ assert.deepEqual(saved.recipes.map(r=>r.id),['egg-toast']);
+ assert.equal(reads,1);
+});

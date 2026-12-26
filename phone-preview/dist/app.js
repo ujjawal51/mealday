@@ -130,6 +130,20 @@ async function request(path,body,offline=false,ledger=state.pantryDinners,useSto
   if(body&&['/api/plan','/api/swaps','/api/swap'].includes(path))body={...body,signals:recommendationSignals()};
   const url=new URL(path,location.origin);
   const init=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
+  // Recipe cards need summaries only. Load the offline planner only if the network fails.
+  if(!offline&&!body&&['/api/recipes','/api/saved-recipes'].includes(url.pathname)){
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4500);
+    try{
+      const response=await fetch('/api/browse',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({saved:url.pathname==='/api/saved-recipes',query:url.search}),signal:controller.signal});
+      if(response.ok){
+        const data=await response.json();
+        if(Array.isArray(data.recipes)){lastCatalogueMode='live';return data;}
+      }
+    }catch{/* Fall back to the last synced or packaged catalogue. */}
+    finally{clearTimeout(timeout);}
+    offline=true;
+  }
   const res=await api(new Request(url,init),url,offline,useStorePrices&&/^(?:\/api\/(?:plan|quote|swap|swaps))$/.test(path));
   const mode=res.headers.get('X-Mealday-Catalogue');
   if(mode&&mode!==lastCatalogueMode){
@@ -153,6 +167,10 @@ function catalogueNotice(){
   if(lastCatalogueMode==='live')return '';
   return '<p class="notice" role="status">'+(lastCatalogueMode==='cached-offline'?'Showing your last synced recipe catalogue.':'Showing packaged offline recipes.')+' Recent changes may be missing. '+button('Retry live recipes','refresh-recipes','ghost small')+'</p>';
 }
+function cardPhoto(meal){
+ const url=photo(meal);
+ return /^\/recipes\/[\w-]+\.webp$/.test(url)?url+'?card':url;
+}
 function photo(meal){
   const image=meal.imageUrl;
   return publicImage((image==='/recipe-image-unavailable.svg'||!image)&&illustratedPhotoIds.has(meal.id)?'/recipes/'+meal.id+'.webp':image);
@@ -164,7 +182,7 @@ const navStyle={home:['House','Home'],week:['CalendarDays','Plan'],pantry:['Refr
 function homeCard(r){
  const saved=state.favorites.some(x=>x.id===r.id), attrs='data-id="'+esc(r.id)+'"';
  const rating=state.recipeJournal?.[r.id]?.rating;
- return '<article class="md-card"><button '+attrs+' data-action="recipe"><img src="'+esc(photo(r))+'" alt="">'+
+ return '<article class="md-card"><button '+attrs+' data-action="recipe"><img loading="lazy" decoding="async" src="'+esc(cardPhoto(r))+'" alt="">'+
  '<span class="md-badge">'+(rating?icon('Star')+esc(rating):esc(r.cuisine))+'</span>'+
  '<strong>'+esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))+'<small>'+icon('Clock')+esc(r.minutes)+' min · '+esc(cap(r.diet))+'</small></strong></button>'+
  button('','md-save','md-save','Heart',attrs+' aria-label="'+(saved?'Unsave':'Save')+' recipe" aria-pressed="'+saved+'"')+'</article>';
@@ -174,16 +192,15 @@ async function loadHome(){
  const current=()=>view==='home'&&token===homeRequest;
  featured=[];
  screen.innerHTML=skeleton('Opening your day');
- const url='/dashboard.js?v=1';
+ const url='/dashboard.js?v=2';
+ const cards=request('/api/recipes?'+new URLSearchParams({featured:'1',...recipeRestriction(true)})).catch(()=>null);
  try{
   const {dashboard}=await import(url);
   if(!current())return;
   const paint=status=>{screen.innerHTML=dashboard({state,featured,status,esc,icon,button,photo,recipeLabel,mealSlot,homeCard,catalogueNotice});};
   paint();
-  let data;
-  try{
-   data=await request('/api/recipes?'+new URLSearchParams({featured:'1',...recipeRestriction(true)}));
-  }catch{
+  const data=await cards;
+  if(!data){
    if(current())paint('Recipes unavailable.');
    return;
   }
@@ -379,7 +396,7 @@ function week(){
     return `<article class="meal-row${first?'':' meal-row-continuation'}">
       ${dayLabel}
       <button class="meal-open" type="button" data-action="recipe" data-id="${esc(m.id)}">
-        <img loading="${index<3?'eager':'lazy'}" src="${photo(m)}" alt="">
+        <img loading="${index<3?'eager':'lazy'}" src="${cardPhoto(m)}" alt="">
         <div class="meal-body">
           ${badge?'<span class="meal-tag">'+esc(badge)+'</span>':''}
           <h3 class="meal-name">${esc(recipeLabel(m.id,m.componentNames?.[0]||m.name))}</h3>
@@ -414,7 +431,7 @@ function dayPlan(){
  const meals=(state.result?.meals||[]).map((meal,index)=>({meal,index})).filter(({meal})=>meal.day===day);
  return '<div class="day-plan">'+button('My week','go-week','ghost day-back','back')+
   '<header class="day-heading"><h1 tabindex="-1">'+esc(DAYS[day])+' · Meal plan</h1>'+button('Share plan','share-plan','week-share','share',!meals.length?'disabled':'')+'</header>'+
-  (meals.length?meals.map(({meal,index})=>'<article class="day-meal surface-card"><button class="meal-open" type="button" data-action="recipe" data-id="'+esc(meal.id)+'"><img src="'+photo(meal)+'" alt=""><span><small>'+esc(mealSlot(meal.meal))+'</small><strong>'+esc(recipeLabel(meal.id,meal.name))+'</strong><span class="meta">'+icon('time')+esc(meal.minutes)+' min · '+state.profile.people+' servings</span></span></button>'+mealComponents(meal)+'<div class="day-actions">'+button('View recipe','recipe','ghost small','','data-id="'+esc(meal.id)+'"')+button('Swap '+mealSlot(meal.meal),'swaps','ghost small','swap','data-index="'+index+'" aria-label="Swap '+esc(DAYS[day]+' '+meal.meal)+'"')+'</div></article>').join(''):emptyState('No meals planned for this day','Find a meal','open-recipes'))+
+  (meals.length?meals.map(({meal,index})=>'<article class="day-meal surface-card"><button class="meal-open" type="button" data-action="recipe" data-id="'+esc(meal.id)+'"><img src="'+cardPhoto(meal)+'" alt=""><span><small>'+esc(mealSlot(meal.meal))+'</small><strong>'+esc(recipeLabel(meal.id,meal.name))+'</strong><span class="meta">'+icon('time')+esc(meal.minutes)+' min · '+state.profile.people+' servings</span></span></button>'+mealComponents(meal)+'<div class="day-actions">'+button('View recipe','recipe','ghost small','','data-id="'+esc(meal.id)+'"')+button('Swap '+mealSlot(meal.meal),'swaps','ghost small','swap','data-index="'+index+'" aria-label="Swap '+esc(DAYS[day]+' '+meal.meal)+'"')+'</div></article>').join(''):emptyState('No meals planned for this day','Find a meal','open-recipes'))+
   button('Grocery list','go-shopping','green wide','shopping')+'</div>';
 }
 function isPlanLocked(){
@@ -593,7 +610,7 @@ const cuisineCollections=[
 ];
 function cuisineTiles(){
  return '<section class="cuisine-discover" aria-labelledby="cuisine-discover-title"><div class="cuisine-heading"><div><p>RECIPE COLLECTIONS</p><h2 id="cuisine-discover-title">Explore by cuisine</h2></div>'+button('All cuisines','cuisine-tile','ghost small','','data-id="" aria-pressed="'+(!library.cuisine&&!library.saved)+'"')+'</div><div class="cuisine-discover-grid">'+
-  cuisineCollections.map(([value,label,desc,img])=>'<button type="button" class="cuisine-tile" data-action="cuisine-tile" data-id="'+esc(value)+'" aria-pressed="'+(value===library.cuisine&&!library.saved)+'"><img src="/recipes/'+img+'.webp" alt="" loading="lazy" width="768" height="768"><span><strong>'+esc(label)+'</strong><small>'+esc(desc)+'</small></span></button>').join('')+'</div></section>';
+  cuisineCollections.map(([value,label,desc,img])=>'<button type="button" class="cuisine-tile" data-action="cuisine-tile" data-id="'+esc(value)+'" aria-pressed="'+(value===library.cuisine&&!library.saved)+'"><img src="/recipes/'+img+'.webp?card" alt="" loading="lazy" width="768" height="768"><span><strong>'+esc(label)+'</strong><small>'+esc(desc)+'</small></span></button>').join('')+'</div></section>';
 }
 function syncCuisineTiles(){
  for(const tile of screen.querySelectorAll('[data-action="cuisine-tile"]'))tile.setAttribute('aria-pressed',String(!library.saved&&tile.dataset.id===library.cuisine));
@@ -613,7 +630,7 @@ function recentRecipes(){
  const rows=library.recent;
  if(library.saved||library.q||!rows.length)return '';
  return '<section class="recent-discover"><h2>Recently viewed</h2><div class="recent-recipe-rail" tabindex="0" aria-label="Recently viewed recipes">'+
-  rows.map(r=>'<button class="recent-recipe" type="button" data-action="recipe" data-id="'+esc(r.id)+'"><img src="'+photo(r)+'" alt="" loading="lazy"><span><strong>'+esc(recipeLabel(r.id,r.name))+'</strong><small>'+esc(r.minutes)+' min</small></span></button>').join('')+'</div></section>';
+  rows.map(r=>'<button class="recent-recipe" type="button" data-action="recipe" data-id="'+esc(r.id)+'"><img src="'+cardPhoto(r)+'" alt="" loading="lazy"><span><strong>'+esc(recipeLabel(r.id,r.name))+'</strong><small>'+esc(r.minutes)+' min</small></span></button>').join('')+'</div></section>';
 }
 function skeleton(label){
  return '<div class="md-loading" role="status" aria-label="'+esc(label)+'"><i></i><i></i><i></i></div>';
@@ -661,7 +678,7 @@ function suggestRecipes(){
  const results=q?rows.filter(r=>!r.unavailable&&r.name.toLowerCase().includes(q)).slice(0,4):[];
  const recent=recentQueries().filter(s=>s.toLowerCase().includes(q)).slice(0,q?2:5);
  box.innerHTML=(recent.length?'<div class="recent-heading">Recent searches'+button('Clear','forget-search','ghost small')+'</div><div class="shelf-tags">'+recent.map(s=>button(esc(s),'recent-query','ghost small','','data-id="'+esc(s)+'"')).join('')+'</div>':'')+
- results.map(r=>button('<img src="'+photo(r)+'" alt="">'+esc(recipeLabel(r.id,r.name)),'recipe','quick-recipe','','data-id="'+esc(r.id)+'"')).join('');
+ results.map(r=>button('<img src="'+cardPhoto(r)+'" alt="">'+esc(recipeLabel(r.id,r.name)),'recipe','quick-recipe','','data-id="'+esc(r.id)+'"')).join('');
  box.hidden=!box.innerHTML;
 }
 document.addEventListener('focusin',e=>{
@@ -728,7 +745,7 @@ function renderRecipes(snapshot=false){
   const rows=library.saved?savedMatches():library.rows;
   const empty=library.saved?(state.favorites.length?'No saved recipes match your search and filters.':'Save recipes you like to find them here.'):'No recipes matched. Try another search or filter.';
   holder.innerHTML=shelf+catalogueNotice()+recentRecipes()+restrictionsHint()+(library.saved?'<p class="saved-result-count">'+rows.length+' of '+state.favorites.length+' saved recipes</p>':'')+(library.error&&!library.saved?'<p role="alert" class="notice">'+esc(library.error)+'</p>':'')+
-    (rows.length?'<div class="cards">'+rows.map(r=>'<article class="recipe-card"><img loading="lazy" src="'+photo(r)+'" alt=""><div class="recipe-card-body"><span class="meal-type">'+esc(r.cuisine)+'</span><h3>'+esc(recipeLabel(r.id,r.name))+'</h3>'+meta(r)+button(r.unavailable?'No longer published':'View recipe','recipe','ghost small','right','data-id="'+esc(r.id)+'"'+(r.unavailable?' disabled':''))+(library.saved?button(esc(collectionOf(r.id)||'+ Collection'),'collection-edit','ghost small shelf-edit','','data-id="'+esc(r.id)+'"'):'')+'</div></article>').join('')+'</div>':
+    (rows.length?'<div class="cards">'+rows.map(r=>'<article class="recipe-card"><img loading="lazy" src="'+cardPhoto(r)+'" alt=""><div class="recipe-card-body"><span class="meal-type">'+esc(r.cuisine)+'</span><h3>'+esc(recipeLabel(r.id,r.name))+'</h3>'+meta(r)+button(r.unavailable?'No longer published':'View recipe','recipe','ghost small','right','data-id="'+esc(r.id)+'"'+(r.unavailable?' disabled':''))+(library.saved?button(esc(collectionOf(r.id)||'+ Collection'),'collection-edit','ghost small shelf-edit','','data-id="'+esc(r.id)+'"'):'')+'</div></article>').join('')+'</div>':
     library.loading?skeleton('Loading recipes'):library.saved&&!state.favorites.length?emptyState(empty,'Explore recipes','open-recipes'):emptyState(empty,'Clear filters','clear-recipe-filters'))+
     (!library.saved&&library.next!==null?'<div class="more">'+button(library.loading?'Loading…':'More recipes','more','ghost','right',library.loading?'disabled':'')+'</div>':'');
   if(!library.loading)suggestRecipes();
@@ -1105,7 +1122,10 @@ async function showRecipe(id,initialVisual){
   try{
     if(recipeOnHold(id,saved?.baseRecipeId))throw Error('This recipe is paused for ingredient review.');
     const poster=recipePoster?Promise.resolve(recipePoster):import(recipePosterUrl).catch(()=>null);
-    const [{recipe,live},module]=await Promise.all([saved?{recipe:saved,live:false}:readRecipe(id),poster]);
+    const {recipe,live}=saved?{recipe:saved,live:false}:await readRecipe(id);
+    if(active!==recipeSequenceId||view!=='recipe')return;
+    if(typeof Image==='function'){const hero=new Image();hero.fetchPriority='high';hero.src=photo(recipe);}
+    const module=await poster;
     if(module&&!recipePoster){recipePoster=module;recipePoster.registerIngredientPoster();}
     if(active!==recipeSequenceId||view!=='recipe')return;
     if(recipeOnHold(recipe.id,recipe.baseRecipeId)||(recipeNeedsCorrection(recipe.id,recipe.baseRecipeId)&&recipe.ingredientRevision!==currentRecipeRevision))throw Error('This recipe is paused for ingredient review.');
@@ -1296,7 +1316,7 @@ async function swaps(index){
     if(!current())return;
     show(choices.length?'<div class="swap-filters"><label>Search meals<input class="control" type="search" id="swap-search" placeholder="Search available meals"></label><label>Sort meals<select class="control" id="swap-sort"><option value="grocery">Lowest grocery cost</option><option value="time">Shortest cooking time</option></select></label></div><div class="swap-track" aria-label="Available meals">'+choices.map((r,i)=>{
       const name=recipeLabel(r.id,r.name);
-      return '<article class="swap-option" data-total="'+r.total+'" data-minutes="'+r.minutes+'" data-name="'+esc(name.toLowerCase())+'"><img src="'+photo(r)+'" alt="" loading="lazy"><div class="swap-option-copy"><h3>'+esc(name)+'</h3><p>'+esc(r.minutes)+' min · '+state.profile.people+(state.profile.people===1?' serving':' servings')+'</p><table class="swap-pair"><thead><tr><th>Estimate</th><th>Current</th><th>Swap</th></tr></thead><tbody><tr><th>Week · AED</th><td>'+money(r.total-r.change)+'</td><td>'+money(r.total)+'</td></tr><tr><th colspan="3">Per serving</th></tr></tbody><tbody data-compare="'+i+'"><tr><td colspan="3">Loading nutrition…</td></tr></tbody></table><small>'+esc(swapCostText(-Math.round(r.change*100)))+'</small>'+(r.recommendationReason?'<small>'+esc(r.recommendationReason)+'</small>':'')+'</div>'+button('Choose this meal','apply-swap','green wide','','data-id="'+esc(r.id)+'" aria-label="Choose '+esc(name)+'"')+'</article>';
+      return '<article class="swap-option" data-total="'+r.total+'" data-minutes="'+r.minutes+'" data-name="'+esc(name.toLowerCase())+'"><img src="'+cardPhoto(r)+'" alt="" loading="lazy"><div class="swap-option-copy"><h3>'+esc(name)+'</h3><p>'+esc(r.minutes)+' min · '+state.profile.people+(state.profile.people===1?' serving':' servings')+'</p><table class="swap-pair"><thead><tr><th>Estimate</th><th>Current</th><th>Swap</th></tr></thead><tbody><tr><th>Week · AED</th><td>'+money(r.total-r.change)+'</td><td>'+money(r.total)+'</td></tr><tr><th colspan="3">Per serving</th></tr></tbody><tbody data-compare="'+i+'"><tr><td colspan="3">Loading nutrition…</td></tr></tbody></table><small>'+esc(swapCostText(-Math.round(r.change*100)))+'</small>'+(r.recommendationReason?'<small>'+esc(r.recommendationReason)+'</small>':'')+'</div>'+button('Choose this meal','apply-swap','green wide','','data-id="'+esc(r.id)+'" aria-label="Choose '+esc(name)+'"')+'</article>';
     }).join('')+'</div><p class="swap-empty" role="status" hidden>No matching meals.</p>':(cart?'<p class="empty">No replacement with available ingredients fits this meal.</p>':'<p class="empty">No other meal fits these settings. Try a longer cooking time or a higher budget.</p>'));
   if(choices.length)compareOptions(slot,choices);
   }catch(err){if(attempt===swapRequest&&dialog.open&&dialog.classList.contains('swap-sheet')&&swapIndex===index&&state.result===source)show('<p role="alert" class="notice">'+esc(err.message)+'</p>');}
@@ -2010,7 +2030,12 @@ function dismissSplash(){
 function welcome(){
   const logo='<span class="entry-brand">mealday<span>.</span><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M15 17Q-1 18 1 3Q15 2 15 17M17 17Q18 0 33 1Q32 15 17 17" fill="currentColor"/></svg></span>';
   if(splashPending){
-    if(!splashTimer)splashTimer=setTimeout(dismissSplash,1800);
+    if(!splashTimer){
+      splashTimer=setTimeout(dismissSplash,950);
+      if(typeof Image==='function'){
+        const dish=new Image();dish.fetchPriority='high';dish.src='/recipes/arab-shakshuka.webp';
+      }
+    }
     return '<button type="button" class="entry-splash" data-action="skip-splash" aria-label="Open Mealday">'+logo+'<span>Let’s get cooking.</span></button>';
   }
   const city=entryCity||(places.includes(state.profile.city)?state.profile.city:places[0]);

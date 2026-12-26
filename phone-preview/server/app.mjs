@@ -8,20 +8,62 @@ import {createQualityFood} from './qualityfood.mjs';
 import {priceRequest,quoteStorePrices,shops,planningStorePacks} from './store-prices.mjs';
 import {liveCatalogue,catalogueSummary,liveRecipeDetail,matchesCatalogueTag} from './live-catalogue.mjs';
 import {isIP} from 'node:net';
+import {installLiveCatalogue as installBrowse,api as browseApi} from '../dist/api.js?browse';
 import {gzip} from 'node:zlib';
 import {promisify} from 'node:util';
 const compress=promisify(gzip);
-import {randomUUID,timingSafeEqual} from 'node:crypto';
+import {createHash,randomUUID,timingSafeEqual} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {resolve,extname,sep} from 'node:path';
+import {resolve,extname,sep,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {token,digest,passwordHash,passwordMatches,validateAccount,validateSnapshot} from './security.mjs';
 import {validateFeedback} from './feedback.mjs';
 const DAY=86400000;
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.ico':'image/x-icon','.woff2':'font/woff2'};
-let plannerRevision;
+let plannerRevision,browseRevision;
+function acceptsGzip(req){
+  return String(req.headers['accept-encoding']||'').split(',').some(part=>/^\s*gzip\s*(?:;|$)/i.test(part)&&!/;\s*q\s*=\s*0(?:\.0*)?(?:\s*;|\s*$)/i.test(part));
+}
+const staticZip=new Map();
+async function sendAsset(req,res,file,path){
+  const ext=extname(file);
+  let bytes;
+  if(/^\/recipes\/[\w-]+\.webp$/.test(path)&&new URL(req.url,'http://local').searchParams.has('card')){
+    try{bytes=await readFile(resolve(dirname(file),'../thumbs',path.slice('/recipes/'.length)));}catch{/* Unbuilt local preview uses the original. */}
+  }
+  bytes??=await readFile(file);
+  const immutable=/^\/(?:client|engine|calories)-[0-9a-f]{12}\.js$/.test(path);
+  const media=['.webp','.png','.jpg','.woff2','.svg'].includes(ext);
+  const headers={'Content-Type':mime[ext]||'application/octet-stream','X-Content-Type-Options':'nosniff',
+    'Cache-Control':immutable?'public, max-age=31536000, immutable':ext==='.html'?'no-store':media?'public, max-age=86400':'no-cache',
+    'Referrer-Policy':'strict-origin-when-cross-origin'};
+  const tag=createHash('sha256').update(bytes).digest('hex');
+  if(ext!=='.html')headers.ETag='W/"'+tag+'"';
+  const compressible=bytes.length>1000&&['.js','.css','.html','.svg','.json'].includes(ext);
+  if(compressible)headers.Vary='Accept-Encoding';
+  if(headers.ETag&&matchesCatalogueTag(req.headers['if-none-match'],headers.ETag)){
+    res.writeHead(304,headers);return res.end();
+  }
+  if(compressible&&acceptsGzip(req)){
+    if(!staticZip.has(tag)){
+      if(staticZip.size>=96)staticZip.delete(staticZip.keys().next().value);
+      staticZip.set(tag,compress(bytes).catch(error=>{staticZip.delete(tag);throw error;}));
+    }
+    bytes=await staticZip.get(tag);headers['Content-Encoding']='gzip';
+  }
+  res.writeHead(200,{...headers,'Content-Length':bytes.length});res.end(req.method==='HEAD'?undefined:bytes);
+}
 export function createApp({store,origin,production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
-  const limits=new Map();let dummy,wireCache;
+  const limits=new Map();let dummy,wireCache,browsing;
+  // Only discovery shares short-lived public recipe data. Never cache user filters or quotes.
+  function browseSnapshot(){
+    if(!browsing||Date.now()>=browsing.until){
+      const next={until:Date.now()+15000,promise:liveCatalogue(store)};
+      browsing=next;
+      next.promise.catch(()=>{if(browsing===next)browsing=null;});
+    }
+    return browsing.promise;
+  }
   const googleCookieName=production?'__Host-mealday_google':'mealday_google';
   const googleCookie=(value,maxAge)=>`${googleCookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${production?'; Secure':''}`;
   const cookieName=production?'__Host-mealday_session':'mealday_session';
@@ -47,6 +89,21 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
         if(!['GET','HEAD'].includes(req.method)){
           if(req.headers.origin!==origin)return send(403,{error:'Origin rejected.'});
           if(!String(req.headers['content-type']||'').startsWith('application/json'))return send(415,{error:'JSON required.'});
+        }
+        if(path==='/api/browse'&&req.method==='POST'){
+          const {saved,query}=await body(65536);
+          if(typeof query!=='string'||typeof saved!=='boolean')return send(400,{error:'Invalid search.'});
+          const url=new URL(saved?'/api/saved-recipes':'/api/recipes',origin);
+          url.search=query;
+          const snapshot=await browseSnapshot();
+          if(snapshot.revision!==browseRevision){installBrowse(snapshot);browseRevision=snapshot.revision;}
+          // Use the same filter and eligibility checks as offline planning.
+          const result=await browseApi(new Request(url),url);
+          const data=await result.json();
+          if(!result.ok||!acceptsGzip(req))return send(result.status,data);
+          const bytes=await compress(JSON.stringify(data));
+          res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','Content-Encoding':'gzip','Vary':'Accept-Encoding','Content-Length':bytes.length});
+          return res.end(bytes);
         }
         if(path==='/api/feedback'){
           if(req.method!=='POST')return send(405,{error:'Method not allowed.'},{Allow:'POST'});
@@ -281,7 +338,7 @@ export function createApp({store,origin,production=false,allowRegistration=!prod
       }
       const file=resolve(staticRoot,'.'+decodeURIComponent(path==='/'?'/index.html':path));
       if(!file.startsWith(staticRoot+sep))return send(403,{error:'Forbidden.'});
-      try{const bytes=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':/^\/(?:client|engine|calories)-[0-9a-f]{12}\.js$/.test(path)?'public, max-age=31536000, immutable':extname(file)==='.html'?'no-store':'no-cache','Referrer-Policy':'strict-origin-when-cross-origin'});res.end(req.method==='HEAD'?undefined:bytes);}catch{return send(404,{error:'Not found.'});}
+      try{return await sendAsset(req,res,file,path);}catch{return send(404,{error:'Not found.'});}
     }catch(error){send(error.status||503,{error:error.status?error.message:'The database is unavailable. Your local data is still on this device.'});}
     async function body(maxBytes=2*1024*1024,tooLarge='Backup is too large.'){
       const chunks=[];let size=0;
