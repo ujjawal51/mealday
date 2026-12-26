@@ -239,10 +239,10 @@ body #screen .week-bottom .green{background:var(--tomato)!important;border-radiu
 }
 
 /* Grocery list */
-html body[data-view=shopping]{background:#fff8e9;--berry:#cb321e;--dark:#562017}
+html body:is([data-view=shopping],[data-view=settings]){background:#fff8e9;--berry:#cb321e;--dark:#562017}
 body[data-view=shopping] #main{padding: max(18px,env(safe-area-inset-top)) clamp(12px,4vw,20px) calc(178px + env(safe-area-inset-bottom));max-width:560px}
 #screen .grocery-header{display:flex;justify-content:space-between;align-items:center;padding:0;gap:10px}
-body #screen .grocery-header h1{font-size:clamp(24px,6.8vw,30px);font-weight:900;color:var(--dark);letter-spacing:-1.3px}
+body #screen :is(.grocery-header,.profile-page .settings-heading) h1{font-size:clamp(24px,6.8vw,30px);font-weight:900;color:var(--dark);letter-spacing:-1.3px}
 #screen .grocery-header .button,#screen .list-tools summary{position:static;transform:none;border:1px solid #f1dfce;color:var(--dark);border-radius:50%;display:grid;place-items:center;width:42px;height:42px;min-height:42px;background:white;padding:0;cursor:pointer}
 #screen .grocery-header .grocery-add{background:var(--berry);color:white;border:0}
 #screen .grocery-header svg{width:21px;height:21px}
@@ -299,7 +299,7 @@ body[data-view=home] #screen{background:#fff8e9}
 .dayboard .db-city,.db-heading button{color:#b4341c;font-size:13px;font-weight:700;gap:4px}
 .dayboard .db-city svg,.db-heading svg{width:15px}
 body #screen .dayboard h1{font-size:clamp(22px,6.3vw,29px);line-height:1.13;margin:5px 0 0;overflow-wrap:anywhere;letter-spacing:-1px}
-body #screen .dayboard h2{font-size:19px;margin:0;letter-spacing:-.55px}
+body #screen .dayboard h2,body #screen .profile-page .settings-section h2{font-size:19px;margin:0;letter-spacing:-.55px}
 .dayboard .db-heading{margin:24px 0 12px;justify-content:space-between;font-size:12px;color:#73584d}
 .dayboard .db-meal{display:flex;flex-direction:column;align-items:flex-start;width:100%;color:white;position:relative;isolation:isolate;overflow:hidden;border-radius:26px;min-height:clamp(224px,64vw,288px);padding:16px 18px 18px;text-align:left;background:#54251a;margin-bottom:22px}
 .db-meal img,.db-meal:after{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;z-index:-1}
@@ -326,32 +326,32 @@ body #screen .dayboard h2{font-size:19px;margin:0;letter-spacing:-.55px}
 .db-empty{padding:26px 16px;background:#ffebbc;border-radius:20px;margin-bottom:20px;display:grid;gap:12px;text-align:center}
 
 /* Profile */
-html body[data-view=settings],body[data-view=settings] #main,body[data-view=settings] #screen{background:#fafaf9;padding:0}
-#screen .profile-page{padding:0 clamp(14px,5vw,22px) calc(100px + env(safe-area-inset-bottom));color:#262524}
-#screen .profile-page .settings-heading{position:sticky;top:0;z-index:2;margin:0;background:#fafaf9;padding:calc(15px + env(safe-area-inset-top)) 0 12px}
-#screen .profile-page .settings-heading h1{font-size:23px;font-weight:700}
-#screen .profile-page .settings-heading p{font-size:10px;letter-spacing:1px;margin-bottom:5px;color:#6b6967}
-#screen .profile-page :is(.settings-profile,.setting-list),#profile-tools{background:white;border-radius:16px;border:1px solid #eee;}
-#screen .profile-page .settings-profile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:14px 16px;margin:0;box-shadow:0 2px 8px #30281604}
-#screen .profile-page .settings-profile>div{display:flex;align-items:center;gap:5px}
-#screen .profile-page .settings-profile h2{font-size:19px;font-weight:650;letter-spacing:-.45px;margin:0;overflow-wrap:anywhere;color:inherit}
-#screen .profile-page [data-action=edit-name]{background:#f6f6f5;color:#555;border:0;border-radius:50%;width:32px;min-height:32px;height:32px;min-width:32px;padding:0;flex:none}
-#screen .profile-page [data-action=edit-name] svg{width:15px;height:15px}
-#screen .profile-page .settings-profile p{grid-column:1/-1;color:#64615e;font-size:13px;margin:0;overflow-wrap:anywhere}
-.account-state{background:#fff0e9;color:#96351a;font-size:11px;font-weight:600;padding:5px 10px;border-radius:18px}
-#screen .profile-page .settings-section{margin:18px 0 0}
-#screen .profile-page .settings-section h2{font-size:10px;letter-spacing:1px;color:#62605e;font-weight:600;text-transform:uppercase;padding-left:3px;margin:0 0 7px}
-#screen .profile-page .setting-list{overflow:hidden}
-#screen .profile-page .setting-row{min-height:49px;padding:12px 15px;gap:10px;border-color:#f1f1f1}
-#screen .profile-page .setting-row strong,#profile-tools summary{font-weight:500;font-size:15px;letter-spacing:-.18px}
-#screen .profile-page .setting-row small{font-size:12px;color:#656360;margin-top:2px}
-#screen .profile-page .setting-chevron{display:block;color:#938f8c;font-size:18px}
-#screen .profile-page [data-action=delete-account] strong{color:#c32d26}
+body[data-view=settings] :is(#main,#screen){background:inherit;padding:0}
+body[data-view=settings] #main{max-width:560px}
+#screen .profile-page{padding:0 clamp(12px,4vw,20px) calc(100px + env(safe-area-inset-bottom));color:var(--dark)}
+#screen .profile-page .settings-heading{position:sticky;top:0;z-index:2;margin:0;background:#fff8e9;padding:max(18px,env(safe-area-inset-top)) 0 15px}
+#screen .profile-page .settings-heading p{display:none}
+#screen .profile-page .settings-heading h1{line-height:42px}
+#screen .profile-page .settings-profile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:13px 16px 17px;margin:0;background:#ffce58;border-radius:21px;color:var(--dark)}
+#screen .profile-page .settings-profile>div{display:flex;align-items:center;gap:9px}
+#screen .profile-page .settings-profile h2{font-size:21px;font-weight:750;letter-spacing:-.55px;margin:0;overflow-wrap:anywhere;color:inherit;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#screen .profile-page [data-action=edit-name]{background:#fff3ce;color:var(--dark);border:0;border-radius:50%;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;flex:none}
+#screen .profile-page [data-action=edit-name] svg{width:16px;height:16px}
+#screen .profile-page .settings-profile p{grid-column:1/-1;color:#67381b;font-weight:500;font-size:14px;margin:0;overflow-wrap:anywhere}
+#screen .profile-page .account-state{background:#fff3ce;color:var(--dark);font-size:12px;font-weight:750;padding:6px 11px;border-radius:18px}
+#screen .profile-page .settings-section{margin:21px 0 0}
+body #screen .profile-page .settings-section h2{color:var(--dark);font-weight:750;padding:0;margin-bottom:10px}
+#screen .profile-page .setting-list,#profile-tools{background:white;border-radius:21px;border:1px solid #f3dfcd;overflow:hidden}
+#screen .profile-page .setting-row{min-height:50px;padding:12px 16px;gap:10px;border-color:#f9e9dc}
+#screen .profile-page .setting-row strong,#profile-tools summary{font-weight:600;font-size:15px;letter-spacing:-.18px;color:#39241c}
+#screen .profile-page .setting-row small{font-size:12px;color:#795f50;margin-top:3px}
+#screen .profile-page .setting-chevron{display:block;color:#946048;font-size:20px}
+#screen .profile-page [data-action=delete-account] strong{color:var(--berry)}
 #screen .profile-page [data-action=delete-account] .setting-chevron{display:none}
 #profile-tools{margin-top:14px}
 #profile-tools summary{padding:15px;cursor:pointer}
-#screen #profile-tools .setting-list{border:0;border-top:1px solid #eee;border-radius:0 0 16px 16px}
-.profile-page .reminder-toggle{background:#e2e2e2;width:32px;height:18px;margin-right:3px}
-.profile-page .reminder-toggle>span{border-color:#eee;box-shadow:0 1px 3px #0002}
-.profile-page .scheduled{background:#d13320}
-.profile-page .scheduled>span{left:13px}
+#screen #profile-tools .setting-list{border:0;border-top:1px solid #f9e9dc;border-radius:0}
+.profile-page .reminder-toggle{background:#ddcdbf;width:34px;height:20px;margin-right:3px}
+.profile-page .reminder-toggle>span{top:-1px;left:-1px;border-color:#f4e6da;box-shadow:0 1px 3px #0002}
+.profile-page .scheduled{background:var(--berry)}
+.profile-page .scheduled>span{left:14px}
