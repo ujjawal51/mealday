@@ -437,13 +437,6 @@ function dayPlan(){
 function isPlanLocked(){
  return state.planLocked??shoppingItems().some(item=>state.checked.includes(item.key));
 }
-function planProtection(){
- if(!state.result?.plan?.length)return '';
- const locked=isPlanLocked();
- return '<section class="surface-card plan-protection"><div><strong>'+(locked?'Plan locked':'Keep this week’s plan')+'</strong><p>'+
-  (locked?'Rebuilding is paused. Review and confirm any individual meal swap.':'Lock your plan when you’re ready to shop.')+'</p></div>'+
-  button(locked?'Unlock plan':'Lock plan','toggle-plan-lock','ghost small','','aria-pressed="'+locked+'" '+(busy?'disabled':''))+'</section>';
-}
 function confirmRecipeVersions(previous,next){
  for(const [id,old] of Object.entries(previous?.recipes||{})){
   const latest=next.recipes?.[id];
@@ -1101,8 +1094,8 @@ function shopping(){
   (pricing?.status==='choose-location'&&!shoppingPricesOpen?button(esc(state.profile.city)+' · Choose price location','shopping-prices','ghost small'):'')+
   (shoppingFilter!=='all'?button('Show all items','shopping-filter','clear-list-filter','','data-id="all"'):'')+
   '<section class="shopping-list-card"><div class="shopping-groups">'+rows+extraRows+(!shown?emptyState(emptyText,'Add groceries','grocery-add'):'')+'</div></section>'+
-  planProtection()+pantryUsedSummary(state.result)+
- (state.result?'<section class="shopping-price-area" aria-label="Grocery pricing"><div class="surface-card shopping-head"><div><p class="section-caption">'+esc(planOnly?'Planning catalogue estimate':basketLabel)+'</p><strong>'+(basketCents===null?'—':'AED '+priceMoney(basketCents/100))+'</strong><p class="subtle">'+esc(state.profile.shop)+' · '+esc(state.profile.city||'Dubai')+'<br>Delivery and checkout fees not included</p></div></div>'+storePricePanel()+'<details class="surface-card price-explanation"><summary>Estimate &amp; pack details</summary><p>Catalogue estimates use assumed pack prices. Reviewed products include their source and the date checked.</p></details></section>':'')+'<div class="setting-list pantry-shortcut">'+settingRow('Already have something?','go-pantry','Update your pantry to adjust the grocery list')+'</div></div>';
+  pantryUsedSummary(state.result)+
+ (state.result?'<section class="shopping-price-area" aria-label="Grocery pricing"><div class="surface-card shopping-head"><div><p class="section-caption">'+esc(planOnly?'Planning catalogue estimate':basketLabel)+'</p><strong>'+(basketCents===null?'—':'AED '+priceMoney(basketCents/100))+'</strong><p class="subtle">'+esc(state.profile.shop)+' · '+esc(state.profile.city||'Dubai')+'<br>Delivery and checkout fees not included</p></div></div>'+storePricePanel()+'<details class="surface-card price-explanation"><summary>Estimate &amp; pack details</summary><p>Catalogue estimates use assumed pack prices. Reviewed products include their source and the date checked.</p></details></section>':'')+'</div>';
 
 }
 const retailers=new Map([

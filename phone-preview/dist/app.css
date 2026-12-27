@@ -522,7 +522,6 @@ body[data-view=shopping] .basket-row small { color:var(--meal-gray); font-size:1
 body[data-view=shopping] .basket-row .price { font-size:15px; color:#424242; }
 body[data-view=shopping] .basket-row.checked { background:#fff1e7; }
 body[data-view=shopping] .basket-row.checked strong { color:#7f746c; }
-.pantry-shortcut { margin-top:20px; }
 body[data-view=pantry] .panel,body[data-view=pantry] .pantry-entry {
   border:1px solid var(--meal-border);
   border-radius:var(--card-radius);
@@ -1443,9 +1442,6 @@ body[data-view=welcome] .mealday-home{background:#f6f6f6;--setup-bg:#f6f6f6}
 body[data-view=welcome] .home-previews .wizard-footer{background:#f6f6f6}
 @media (max-height:660px) and (orientation:portrait){.home-hero-art{height:clamp(190px,44svh,300px);object-fit:contain;background:#c7420c}.home-wordmark{margin-top:17px}}
 
-.plan-protection{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:12px;border:1px solid #eee5dd;border-radius:12px;background:#fff1e7;color:#261e19}
-.plan-protection p{margin:3px 0 0;font-size:13px;line-height:1.4}
-.plan-protection .button{flex:none;min-height:44px}
 .recipe-servings{display:grid;grid-template-columns:1fr 80px;align-items:center;gap:6px 12px;margin:15px 0;padding:12px;border:1px solid #eee5dd;border-radius:12px;background:#fff1e7}
 .recipe-servings .control{margin:0;min-width:0}
 .recipe-servings small{grid-column:1/-1;color:#7f746c}

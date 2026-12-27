@@ -35,13 +35,20 @@ try{
  };
  await page.getByRole('button',{name:'Rebuild plan',exact:true}).waitFor();
  await assertNoCarryoverCard();
+ await page.getByRole('button',{name:'Lock plan',exact:true}).waitFor();
  await page.getByRole('button',{name:/^Grocery list/}).click();
+ const assertListActions=async()=>{
+  assert.equal(await page.locator('#screen [data-action="toggle-plan-lock"]').count(),0);
+  assert.equal(await page.getByText('Already have something?',{exact:true}).count(),0);
+ };
+ await assertListActions();
  const paneerRow=page.getByRole('checkbox',{name:'Bought Paneer',exact:true}).locator('..');
  assert.match(await paneerRow.locator('.basket-needed').innerText(),/330 g needed/);
  assert.match(await paneerRow.locator('.basket-quantities').textContent(),/Recipe 350 · At home 20 · Needed 330 g/);
  await page.getByText('Using 1 ingredient you already have',{exact:true}).click();
  assert.match(await page.locator('.pantry-used').innerText(),/20 g from home\s+330 g still needed/);
  await paneerRow.getByRole('checkbox').check();
+ await assertListActions();
  await page.getByRole('button',{name:'Back to my week'}).click();
  await page.getByRole('button',{name:'Unlock plan',exact:true}).waitFor();
  await page.getByRole('button',{name:'Rebuild plan',exact:true}).click();
