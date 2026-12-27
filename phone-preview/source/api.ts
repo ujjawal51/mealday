@@ -149,7 +149,7 @@ function planResult(plan:Slot[],p:Profile,kitchen:Record<string,number>) {
   const items=basket(plan,p,kitchen);
   const purchases=items.filter(item=>item.packs>0);
   const storeBudget=p.groceryPacks?{shop:p.shop,city:p.city,locationName:p.groceryLocation,
-    reviewed:purchases.filter(item=>item.storeReference).length,items:purchases.length}:null;
+    reviewed:purchases.filter(item=>item.storeReference).length,branchEstimates:purchases.filter(item=>item.branchReference).length,items:purchases.length}:null;
   return {plan,recipes:Object.fromEntries(plan.map(({recipeId})=>[recipeId,recipeDetail(catalog.get(recipeId)!)])),meals:plan.map(s=>{
     const recipe=catalog.get(s.recipeId)!;
     return {...summary(recipe),ingredientCost:ingredientCost(recipe),day:s.day,meal:s.meal,matchedStyles:(p.preferredStyles||[]).filter(style=>styleCache.get(recipe.id)?.includes(style))};

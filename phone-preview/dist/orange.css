@@ -563,3 +563,10 @@ body #screen .recipe-actions .rating-star{width:clamp(26px,8vw,40px);min-height:
 #pack-editor .field{display:grid;gap:5px;margin:0}
 #pack-editor p{font-size:13px;margin:0}
 #pack-editor .lulu-check-link{display:block;color:#21644c;font-weight:700;padding:10px 0}
+
+/* Branch and checkout details */
+.market-branch{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0 14px;color:#753a2c;font-size:12px;font-weight:650}
+.market-branch select{min-width:0;max-width:100%;flex:1 1 150px;border:1px solid #eedcc5;border-radius:20px;background:white;color:#602821;font:inherit;padding:9px 10px;text-overflow:ellipsis}
+.market-save{display:flex;align-items:flex-start;gap:9px;margin:16px 0;font-size:14px;line-height:1.4}
+.market-save input{accent-color:#d73d26;width:19px;height:19px;flex:none}
+.shop-week .copy-market{padding:10px 16px;background:#fff;color:#9c301e;border:1px solid #eedcc5;border-radius:24px;font:inherit;font-weight:600;font-size:14px}

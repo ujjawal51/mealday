@@ -1,3 +1,4 @@
+import {staples} from '../dist/lulu-rules.js';
 // Read-only LuLu UAE catalogue access. Credentials never leave this server.
 const TTL=5*60000;
 const fail=(message,status=503)=>{throw Object.assign(Error(message),{status});};
@@ -5,7 +6,7 @@ const text=(v,n=200)=>typeof v==='string'&&v.trim()&&v.length<=n?v.trim():null;
 const amount=v=>typeof v==='number'&&Number.isFinite(v)&&v>0&&v<=100000&&Math.abs(v*100-Math.round(v*100))<1e-7?v:null;
 function sourceUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='gcc.luluhypermarket.com'&&u.pathname.startsWith('/en-ae/')&&!u.username&&!u.password?u.href:null;}catch{return null;}}
 export function plainPack(label){
- const match=typeof label==='string'&&label.trim().match(/^(\d+(?:\.\d+)?)\s*(kg|g|grams?|kilograms?|ml|l|litres?|liters?|pcs?|pieces?|eggs?)$/i);
+ const match=typeof label==='string'&&label.trim().match(/^(\d+(?:\.\d+)?)\s*(kg|g|grams?|kilograms?|ml|l|ltr|litres?|liters?|pcs?|pieces?|eggs?)$/i);
  if(!match)return null;
  let quantity=Number(match[1]),unit=match[2].toLowerCase();
  if(!Number.isFinite(quantity)||quantity<=0||quantity>1e6)return null;
@@ -135,10 +136,10 @@ const aliases=new Map([
  ['kg-8ce8bc528d64','cucumber'],['kg-0a15368abfdb','eggplant'],['kg-9988ed3c64cb','eggplant'],
  ['kg-05f2678bd869','tomato'],['kg-2ee50908bbed','tomato']
 ]);
-const specFor=key=>vegetables.get(aliases.get(key)||key);
+const specFor=key=>vegetables.get(aliases.get(key)||key)||staples.get(key);
 function validItem(item){
  const spec=specFor(item?.key);
- return spec&&item.unit===(spec.byCount?'lemons':'g')&&item.pack===(spec.byCount?3:spec.grams||500)
+ return spec&&item.unit===(spec.unit||(spec.byCount?'lemons':'g'))&&item.pack===(spec.pack||(spec.byCount?3:spec.grams||500))
   &&Number.isFinite(item.need)&&item.need>0&&item.need<=1e6;
 }
 function skuOf(product){
@@ -146,8 +147,24 @@ function skuOf(product){
  return new URL(product.url).pathname.match(/\/p\/(\d+)(?:-ea)?\/?$/i)?.[1];
 }
 function exactPack(product,spec){
- if(product?.currency!=='AED'||!amount(product.price)||!spec.name.test(product.name))return false;
+ if(product?.currency!=='AED'||!amount(product.price)||typeof product.name!=='string')return false;
  const code=skuOf(product);
+ if(spec.names){
+  const label=plainPack(product.packLabel);
+  if(!code||!label||label.unit!==(spec.unit==='eggs'?'count':spec.unit)||label.unit!==product.pack?.unit||label.quantity!==product.pack.quantity)return false;
+  const clean=value=>value.toLowerCase().trim().replace(/\s+/g,' ');
+  const brand=clean(product.brand||'');
+  let name=clean(product.name);
+  const suffix=name.match(/(?:\s|,\s*)(\d+(?:\.\d+)?\s*(?:kg|g|grams?|kilograms?|ml|l|ltr|litres?|liters?|pcs?|pieces?|eggs?))$/);
+  if(suffix){
+   const size=plainPack(suffix[1]);
+   if(size?.quantity!==label.quantity||size.unit!==label.unit)return false;
+   name=name.slice(0,suffix.index).trim().replace(/,$/,'');
+  }
+  if(brand&&name.startsWith(brand+' '))name=name.slice(brand.length+1);
+  return spec.names.includes(name.replace(/^lulu /,''));
+ }
+ if(!spec.name.test(product.name))return false;
  if(!code||!(code===spec.sku||spec.other?.includes(code)))return false;
  const grams=['18587','1924814'].includes(code)?250:spec.grams||500;
  const label=plainPack(product.packLabel);
@@ -155,47 +172,63 @@ function exactPack(product,spec){
  return product.pack?.unit==='g'&&product.pack.quantity===grams&&label?.unit==='g'&&label.quantity===grams
   &&(!weightInName||plainPack(weightInName[1])?.quantity===grams);
 }
-function choosePack(products,spec){
- const valid=products.filter(p=>exactPack(p,spec)&&luluPackQuote(p,1,'g'));
- for(const sku of [spec.sku,...(spec.other||[])]){
-  const group=valid.filter(p=>skuOf(p)===sku);
-  if(group.length===1)return group[0];
-  if(group.length>1)return null;
- }
- return null;
+function candidates(products,spec){
+ const valid=products.filter(p=>exactPack(p,spec)&&luluPackQuote(p,1,spec.unit||'g'));
+ // Conflicting copies of the same SKU are ambiguous, even if one is cheaper.
+ return valid.filter(p=>valid.filter(q=>skuOf(p)===skuOf(q)).length===1);
 }
 async function readPack(spec,lulu,comparison,previous){
  if(lulu?.status().configured){
   try{
    // A known supplier product ID costs one credit to refresh instead of two
    // for a new search. Revalidate the identity, weight and stock every time.
-   if(previous?.source==='ReefAPI'&&exactPack(previous.product,spec)&&lulu.product){
+   if(!spec.names&&!spec.other&&previous?.source==='ReefAPI'&&exactPack(previous.product,spec)&&lulu.product){
     const data=await lulu.product({productId:previous.product.id,need:1,unit:'g'});
-    const product=choosePack(data.products,spec);
+    const [product]=candidates(data.products,spec);
     if(product)return {product,source:'ReefAPI',checkedAt:data.checkedAt};
    }
    const data=await lulu.search({query:spec.query});
-   const product=choosePack(data.products,spec);
-   if(product)return {product,source:'ReefAPI',checkedAt:data.checkedAt};
+   const products=candidates(data.products,spec);
+   if(products.length)return {product:products[0],products,source:'ReefAPI',checkedAt:data.checkedAt};
    console.warn('LuluCatalogue no exact match',spec.sku,data.products.length);
   }catch(error){console.warn('LuluCatalogue ReefAPI',spec.sku,error.status||503);}
  }
  if(comparison?.status().configured){
   try{
-   const data=await comparison.compare({query:spec.query+' '+(spec.grams===1000?'1 kg':spec.sku==='18587'?'250 g':'500 g'),need:spec.grams||500,unit:'g'});
-   const hit=choosePack(data.matches.flatMap(m=>m.offers.filter(o=>o.store==='LuLu').map(o=>({...o,packLabel:m.size,pack:plainPack(m.size),
+   const data=await comparison.compare({query:spec.names?spec.query:spec.query+' '+(spec.grams===1000?'1 kg':spec.sku==='18587'?'250 g':'500 g'),need:spec.pack||spec.grams||500,unit:spec.unit||'g'});
+   const hits=candidates(data.matches.flatMap(m=>m.offers.filter(o=>o.store==='LuLu').map(o=>({...o,packLabel:m.size,pack:plainPack(m.size),
     currency:'AED',stock:null,maxOrderQuantity:null,id:o.url}))),spec);
-   if(hit){
-    const {checkedAt,validUntil,quote,...product}=hit;
-    return {product,source:'AZ Labs',checkedAt};
+   if(hits.length){
+    const checkedAt=new Date(Math.min(...hits.map(p=>Date.parse(p.checkedAt)))).toISOString();
+    const products=hits.map(({checkedAt,validUntil,quote,...product})=>product);
+    return {product:products[0],products,source:'AZ Labs',checkedAt};
    }
    console.warn('LuluCatalogue AZ Labs unmatched',spec.sku,JSON.stringify(data.matches.map(m=>[m.size,m.offers.map(o=>[o.store,skuOf(o),o.inStock])])));
   }catch(error){console.warn('LuluCatalogue AZ Labs',spec.sku,error.status||503);}
  }
  return null;
 }
+// Planning reuses recent observations only. No search credits or personal data.
+const lifetime=6*3600000;
+export async function cachedLuluPlan(store,ingredients,restricted=false,now=Date.now()){
+ if(!store.readLuluPacks)return {};
+ const map=new Map([...vegetables,...(restricted?[]:staples)].filter(([,s])=>!s.byCount).map(([key,s])=>[s.sku,{key,s}]));
+ const packs={};
+ for(const {_id,entry} of await store.readLuluPacks([...map.keys()])){
+  const spec=map.get(_id),at=Date.parse(entry?.checkedAt);
+  if(!spec||!(at<=now&&at+lifetime>now)||!['ReefAPI','AZ Labs'].includes(entry.source))continue;
+  const {s,key}=spec,unit=s.unit||'g';
+  if(ingredients[key]?.unit!==unit||(s.names&&ingredients[key].name!==s.name))continue;
+  const options=candidates(entry.products||[entry.product],s).map(p=>{
+   const stockPacks=Math.min(p.stock??Infinity,p.maxOrderQuantity??Infinity);
+   return {pack:p.pack.quantity,price:p.price,...(Number.isFinite(stockPacks)?{stockPacks}:{})};
+  });
+  if(options.length)packs[key]={...options[0],unit,options,checkedAt:entry.checkedAt,validUntil:new Date(at+lifetime).toISOString(),online:true};
+ }
+ return packs;
+}
 export function createLuluCatalogue(lulu,comparison,{store,now=Date.now}={}){
- const cache=new Map(),pending=new Map(),lifetime=6*3600000;
+ const cache=new Map(),pending=new Map();
  // Across requests use at most two concurrent lookups, including aliases.
  const slots=[Promise.resolve(),Promise.resolve()];
  let index=0;
@@ -236,10 +269,15 @@ export function createLuluCatalogue(lulu,comparison,{store,now=Date.now}={}){
   const rows=await Promise.all(input.items.map(async ({key,need})=>{
    const spec=specFor(key),{entry,until}=await lookup(spec);
    if(!entry||!Number.isFinite(until)||until<=now())return null;
-   const {product,source,checkedAt}=entry;
-   const quote=spec.byCount?null:luluPackQuote(product,need,'g');
-   if(!quote&&!(spec.byCount&&luluPackQuote(product,1,'g')))return null;
-   return {key,quote,products:[product],source,checkedAt,validUntil:new Date(until).toISOString(),
+   const {source,checkedAt}=entry;
+   const ranked=candidates(entry.products||[entry.product],spec)
+    .map(p=>({p,q:luluPackQuote(p,spec.byCount?1:need,spec.unit||'g')}))
+    .filter(x=>x.q);
+   if(!ranked.length)return null;
+   if(!spec.byCount)ranked.sort((a,b)=>a.q.subtotal-b.q.subtotal||
+    a.q.packs*a.p.pack.quantity-b.q.packs*b.p.pack.quantity||a.q.packs-b.q.packs);
+   const quote=spec.byCount?null:ranked[0].q;
+   return {key,quote,products:ranked.map(x=>x.p),source,checkedAt,validUntil:new Date(until).toISOString(),
     ...(spec.byCount?{choosePacks:true}:{}),locationVerified:false,checkoutVerified:false};
   }));
   return {items:rows.filter(Boolean)};

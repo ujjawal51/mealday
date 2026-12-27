@@ -13,7 +13,8 @@ export function priceRequest(body){
  if(body.locationId!==undefined&&body.locationId!==''&&!validId(body.locationId))fail('Invalid store location.');
  const seen=new Set();
  const items=body.items.map(i=>{if(!i||!validId(i.key)||seen.has(i.key)||!Number.isFinite(i.need)||i.need<=0||i.need>1e6||!safeText(i.unit,30))fail('Invalid or duplicate ingredient quantity.');seen.add(i.key);return {key:i.key,need:i.need,unit:i.unit};});
- return {shop:body.shop,city:body.city,locationId:body.locationId||'',items};
+ if(body.branchId!==undefined&&body.branchId!==''&&(typeof body.branchId!=='string'||!/^\d{1,6}$/.test(body.branchId)))fail('Invalid price branch.');
+ return {shop:body.shop,city:body.city,...(body.branchId!==undefined?{branchId:String(body.branchId)}:{}),locationId:body.locationId||'',items};
 }
 export function validateOffer(record,ingredient,now=Date.now()){
  const errors=[];const r=record||{};
@@ -63,8 +64,7 @@ export function quoteStorePrices(body,records,ingredients,now=Date.now()){
  return {shop:request.shop,city:request.city,locationId,locationName:location?.name||null,locations,status:!items.length?'no-purchases':!location&&locations.length>0?'choose-location':complete?'complete-records':matched?'partial-records':'no-records',matched,totalLines:items.length,items,recordedSubtotal:complete?knownCents/100:null,knownSubtotal:knownCents/100,calculatedAt:new Date(now).toISOString(),checkoutVerified:false,scope:'Dated product-price records only. Delivery charges, substitutions, checkout total and current delivery availability are not verified.'};
 }
 
-// Planning uses one location and one pack reference per ingredient. This keeps
-// whole-basket pricing consistent as more meals are added to the week.
+// Keep all eligible pack sizes for a location until the planner knows the actual quantity.
 export function planningStorePacks(input,records,ingredients,index,now=Date.now()){
  const request=priceRequest({...input,items:[]});
  if(!shops.includes(request.shop)||request.shop==='QualityFood')return {packs:{},locationName:null};
@@ -84,11 +84,13 @@ export function planningStorePacks(input,records,ingredients,index,now=Date.now(
   if(!Number.isFinite(pack)||pack<0.000001)continue;
   if(!locations.has(r.locationId))locations.set(r.locationId,{name:r.locationName,packs:new Map()});
   const {packs}=locations.get(r.locationId),previous=packs.get(identity.key);
-  if(!previous||r.price/pack<previous.price/previous.pack||
-     (r.price/pack===previous.price/previous.pack&&r.price<previous.price)){
-   packs.set(identity.key,{pack,price:r.price,unit:index.canonical[identity.key].unit,
-     checkedAt:r.checkedAt,validUntil:r.validUntil});
-  }
+  const offer={pack,price:r.price,unit:index.canonical[identity.key].unit,checkedAt:r.checkedAt,validUntil:r.validUntil,
+    ...(Number.isInteger(r.stockPacks)?{stockPacks:r.stockPacks}:{})};
+  const options=previous?.options||[];
+  options.push(offer);
+  const best=!previous||r.price/pack<previous.price/previous.pack||
+    (r.price/pack===previous.price/previous.pack&&r.price<previous.price)?offer:previous;
+  packs.set(identity.key,{...best,options});
  }
  const location=request.locationId?locations.get(request.locationId):
    locations.size===1?locations.values().next().value:null;

@@ -18,7 +18,7 @@ async function planningPrices(request,offline){
     const {profile}=await request.clone().json();
     const response=await fetch('/api/supermarkets/planning-prices',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({shop:profile.shop,city:profile.city}),signal:AbortSignal.timeout(6000),
+      body:JSON.stringify({shop:profile.shop,city:profile.city,restricted:profile.allergies?.some(a=>a!=='None'),branchId:window.MealdayPricing?.branchId(profile)}),signal:AbortSignal.timeout(6000),
     });
     if(!response.ok)return empty;
     const data=await response.json(),now=Date.now();

@@ -55,7 +55,7 @@
  function kitchen(){try{return JSON.parse(localStorage.getItem('mealday.android.v1'))||{};}catch{return {};}}
  function owner(){try{return JSON.parse(localStorage.getItem('mealday.cloud.v1'))?.owner||'';}catch{return '';}}
  function items(){return (kitchen().result?.items||[]).filter(i=>i.packs>0);}
- function currentKey(){const k=kitchen();return JSON.stringify([owner(),k.profile?.shop,k.profile?.city,items().map(i=>[i.key,i.name,i.need,i.have||0,i.unit])]);}
+ function currentKey(){const k=kitchen();return JSON.stringify([owner(),k.profile?.shop,k.profile?.city,window.MealdayPricing?.branchId(k.profile),items().map(i=>[i.key,i.name,i.need,i.have||0,i.unit])]);}
  function close(){sequence++;const d=document.getElementById('lulu-product-dialog');if(d){d.close();d.remove();}}
  function stale(choice){return !choice||!(Date.parse(choice.validUntil)>Date.now());}
  function selectPacks(choice,info){
@@ -83,7 +83,7 @@
   }
   if(expired&&document.visibilityState!=='hidden')pricing?.refresh?.();
   clearTimeout(expiryTimer);if(choices.size)expiryTimer=setTimeout(()=>schedule(),Math.max(1,Math.min(...[...choices.values()].map(c=>Date.parse(c.validUntil)))-Date.now()+20));
-  if(document.body.dataset.view!=='shopping'||kitchen().profile?.shop!=='LuLu'){document.getElementById('lulu-price-panel')?.remove();return;}
+  if(document.body.dataset.view!=='shopping'||kitchen().profile?.shop!=='LuLu'||!pricing?.eligible()){document.getElementById('lulu-price-panel')?.remove();return;}
   const base=document.querySelector('.store-prices');if(!base)return;
   let panel=document.getElementById('lulu-price-panel');
   if(!panel){
@@ -133,6 +133,7 @@
      if(info.dataset.url!==product.url||info.dataset.stamp!==stamp){
       const link=node('a',product.name);link.href=product.url;link.target='_blank';link.rel='noopener noreferrer';
       info.replaceChildren(link,node('span',stamp));
+      if(!packChoice&&choice.products.length>1)info.append(node('span','Lowest total of '+choice.products.length+' matching packs'));
       if(packChoice)selectPacks(choice,info);
       info.dataset.url=product.url;info.dataset.stamp=stamp;
      }

@@ -35,6 +35,9 @@ export async function connectStore(uri,dbName){
       }
     },
     // One shared record per fixed catalogue SKU. Never store customer quantities.
+    async readLuluPacks(ids){
+      return db.collection('lulu_catalogue').find({_id:{$in:ids}},{projection:{entry:1}}).toArray();
+    },
     async readLuluPack(sku){
       const doc=await db.collection('lulu_catalogue').findOne({_id:sku});
       return doc?.entry;

@@ -1,4 +1,5 @@
-import {producePrices,createLuluCatalogue} from './lulu-prices.mjs';
+import {branchPlan,branchGuides} from './branch-prices.mjs';
+import {producePrices,createLuluCatalogue,cachedLuluPlan} from './lulu-prices.mjs';
 import {addGuides} from './market-guides.mjs';
 import {createIngredientIndex} from './ingredient-index.mjs';
 import {findPantryDinners} from './pantry-dinners.mjs';
@@ -55,7 +56,22 @@ async function sendAsset(req,res,file,path){
   }
   res.writeHead(200,{...headers,'Content-Length':bytes.length});res.end(req.method==='HEAD'?undefined:bytes);
 }
-export function createApp({store,origin,marketGuides=async()=>[],production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
+export function createApp({store,origin,branchPrices,marketGuides=async()=>[],production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
+  async function reference(input,rows){
+    const date=Math.max(0,...rows.filter(r=>!r.url).map(r=>r.time));
+    return branchPrices?.(input,date);
+  }
+  async function planning(input,records,ingredients,restricted){
+    const reviewed=planningStorePacks(input,records,ingredients,createIngredientIndex(ingredients),Date.now());
+    if(records.length||input.locationId)return reviewed;
+    if(input.shop==='LuLu'&&!input.branchId){
+      try{return {...reviewed,packs:await cachedLuluPlan(store,ingredients,restricted),checkoutVerified:false,locationVerified:false};}
+      catch{return reviewed;}
+    }
+    if(!branchPrices)return reviewed;
+    const branch=await reference(input,await marketGuides(input.city));
+    return branch?.info.id?branchPlan(branch,ingredients):reviewed;
+  }
   const cataloguePrices=createLuluCatalogue(luluPrices,comparison,{store});
   const limits=new Map();let dummy,wireCache,browsing;
   // Only discovery shares short-lived public recipe data. Never cache user filters or quotes.
@@ -134,9 +150,9 @@ export function createApp({store,origin,marketGuides=async()=>[],production=fals
           const {shop,city}=input.profile;
           let pricing;
           if(store.storePriceRecords&&shops.includes(shop)&&shop!=='QualityFood'){
-            const scope=priceRequest({shop,city,items:[]});
+            const scope=priceRequest({shop,city,branchId:input.branchId,items:[]});
             const records=await store.storePriceRecords(shop,city,Object.keys(snapshot.ingredients));
-            pricing=planningStorePacks(scope,records,snapshot.ingredients,createIngredientIndex(snapshot.ingredients),Date.now());
+            pricing=await planning(scope,records,snapshot.ingredients,input.profile.allergies?.some?.(a=>a!=='None'));
           }
           // No awaits between installing this catalogue and computing the estimate.
           if(snapshot.revision!==plannerRevision){installLiveCatalogue(snapshot);plannerRevision=snapshot.revision;}
@@ -169,25 +185,29 @@ export function createApp({store,origin,marketGuides=async()=>[],production=fals
         }
         if(path==='/api/supermarkets/planning-prices'){
           if(req.method!=='POST')return send(405,{error:'Send a grocery price request.'},{Allow:'POST'});
-          const input=priceRequest({...await body(4096,'Planning price request is too large.'),items:[]});
-          const now=Date.now();
+          const payload=await body(4096,'Planning price request is too large.');
+          const input=priceRequest({...payload,items:[]});
           if(!store.storePriceRecords||!shops.includes(input.shop)||input.shop==='QualityFood')return send(200,{packs:{},locationName:null});
           const snapshot=await liveCatalogue(store);
           const records=await store.storePriceRecords(input.shop,input.city,Object.keys(snapshot.ingredients));
-          return send(200,planningStorePacks(input,records,snapshot.ingredients,createIngredientIndex(snapshot.ingredients),now));
+          return send(200,await planning(input,records,snapshot.ingredients,payload.restricted===true));
         }
         if(path==='/api/supermarkets/records'){
           if(req.method!=='POST')return send(405,{error:'Send a grocery price request.'},{Allow:'POST'});
-          const {city,item}=await body(4096,'Price comparison request is too large.')??{};
+          const {city,item,branches}=await body(4096,'Price comparison request is too large.')??{};
           const targets=shops.filter(shop=>shop!=='QualityFood');
-          const requests=targets.map(shop=>priceRequest({shop,city,items:[item]}));
+          const requests=targets.map(shop=>priceRequest({shop,city,branchId:branches?.[shop],items:[item]}));
           const records=await Promise.all(requests.map(input=>store.storePriceRecords?.(input.shop,city,[item.key])??[]));
           const catalogue=records.some(list=>list.length)?await liveCatalogue(store):{ingredients:{}};
           const guides=await marketGuides(city);
-          return send(200,{city,stores:requests.map((input,index)=>{
-            const quote=addGuides(quoteStorePrices(input,records[index],catalogue.ingredients),input,guides);
+          const storeQuotes=await Promise.all(requests.map(async(input,index)=>{
+            const quote=quoteStorePrices(input,records[index],catalogue.ingredients);
+            const branch=!quote.locations.length?await reference(input,guides):null;
+            if(branch?.info.id)branchGuides(quote,input,branch);
+            else addGuides(quote,input,guides);
             return {shop:input.shop,locationName:quote.locationName,item:quote.items[0]};
-          })});
+          }));
+          return send(200,{city,stores:storeQuotes});
         }
         if(path==='/api/supermarkets/lulu-catalogue'){
           if(req.method!=='POST')return send(405,{error:'Send a grocery price request.'},{Allow:'POST'});
@@ -201,7 +221,9 @@ export function createApp({store,origin,marketGuides=async()=>[],production=fals
           const records=store.storePriceRecords?await store.storePriceRecords(input.shop,input.city,input.items.map(i=>i.key)):[];
           const catalogue=records.length?await liveCatalogue(store):{ingredients:{}};
           const guides=input.shop==='QualityFood'||input.shop==='Any supermarket'?[]:await marketGuides(input.city);
-          return send(200,addGuides(quoteStorePrices(input,records,catalogue.ingredients),input,guides));
+          const quote=quoteStorePrices(input,records,catalogue.ingredients);
+          const local=!quote.locations.length&&!input.locationId?await reference(input,guides):null;
+          return send(200,local?.info.id?branchGuides(quote,input,local):branchGuides(addGuides(quote,input,guides),input,local));
         }
         if(path==='/api/catalogue'||path==='/api/recipes'||path.startsWith('/api/recipe/')){
           if(req.method!=='GET')return send(405,{error:'Method not allowed.'},{Allow:'GET'});

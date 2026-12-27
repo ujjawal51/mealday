@@ -37,7 +37,7 @@ export function mountComparison(host,rows,profile){
       status.textContent=catalogueStores.length?'AZ Labs catalogue search · '+catalogueStores.join(', '):'Online catalogue lookup is unavailable.';
     });
     fetch('/api/supermarkets/records',{method:'POST',signal,headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({city:profile.city,item:{key:row.key,need:row.need,unit:row.unit}})})
+      body:JSON.stringify({city:profile.city,branches:Object.fromEntries(['LuLu','Carrefour','Nesto','Spinneys'].map(shop=>[shop,window.MealdayPricing?.branchId({...profile,shop})])),item:{key:row.key,need:row.need,unit:row.unit}})})
       .then(async response=>{if(!response.ok)throw Error();return response.json();})
       .then(result=>{
         if(!reviewed.isConnected||!dialog.open)return;

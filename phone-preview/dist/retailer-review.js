@@ -6,8 +6,12 @@ const retailerLink = (url,label,css='') => '<a class="'+css+'" href="'+escape(ur
 const luluSearch = name => 'https://gcc.luluhypermarket.com/en-ae/list/?search_text='+encodeURIComponent(name.replace(/\([^)]*\)/g,'').trim());
 const quantity = row => row.need==null ? row.quantity : Number(row.need.toFixed(2))+' '+row.unit;
 
-export function mount(host,{retailer,url,rows,extras,profile,back}){
-  const isLulu=retailer==='LuLu';
+export function mount(host,{retailer,url,rows,extras,profile,back,pricing,online=true}){
+  const isLulu=retailer==='LuLu'&&online;
+  const branch=pricing?.branch?.id?pricing.branch:null;
+  const guide=row=>pricing?.items?.find(item=>item.key===row.key)?.guide;
+  const matched=rows.map(guide).filter(g=>g?.branchId&&Date.parse(g.validUntil)>Date.now());
+  const subtotal=matched.reduce((sum,g)=>sum+Math.round(g.subtotal*100),0)/100;
   const lulu=isLulu?window.MealdayLuluPrices:null;
   host.innerHTML='<header class="sw-header"><button type="button" class="sw-back" aria-label="Back to grocery list">←</button>'+
     '<div><p>'+escape(retailer)+'</p><h1>Shop ingredients</h1></div></header>';
@@ -20,18 +24,36 @@ export function mount(host,{retailer,url,rows,extras,profile,back}){
     '<p class="sw-notice">'+(isLulu
       ? 'LuLu UAE catalogue prices are for reference. Set your delivery address and add your items on LuLu to confirm local stock, prices, fees and checkout.'
       : 'Use your list to add the quantities below on '+escape(retailer)+'. Check prices and delivery with the store.')+'</p>'+
+    (branch?'<p class="sw-notice">'+escape(branch.name)+' · '+escape(branch.city)+' · Branch estimates only</p>':'')+
+    '<button type="button" class="copy-market">Copy shopping list</button>'+
     ((profile.allergies||[]).some(name=>name!=='None')?'<p class="sw-notice">Review the product’s allergen label before buying.</p>':'')+
     (isLulu?'<p class="sw-progress" role="status"></p>':'')+
     '<div class="sw-retailer-list">'+[...rows,...extras].map((row,index)=>{
-      const required=quantity(row);
+      const required=quantity(row),g=guide(row);
       return '<article class="sw-retailer-row"><h2>'+escape(row.name)+'</h2>'+
         (required?'<p class="sw-need">Need '+escape(required)+'</p>':'')+
+        (branch&&g?.branchId&&Date.parse(g.validUntil)>Date.now()?'<p class="sw-price">'+escape(g.name)+' · '+g.packs+' × '+escape(g.packLabel)+' · Est. '+money(g.subtotal)+'</p><small>'+escape(g.date)+' · '+retailerLink(g.url,'Source')+'</small>':'')+
         (isLulu&&index<rows.length?'<div class="sw-lulu-selection"></div><button type="button" class="sw-choice" data-lulu-row="'+index+'">Find LuLu products</button>':'')+
         (index<rows.length?'<button type="button" class="sw-choice" data-compare-row="'+index+'">Compare supermarket prices</button>':'')+
-        (isLulu?retailerLink(luluSearch(row.name),'Search on LuLu website'):'')+'</article>';
+        (retailer==='LuLu'?retailerLink(luluSearch(row.name),'Search on LuLu website'):'')+'</article>';
     }).join('')+'</div>'+
-    '<div class="sw-bar"><div class="sw-total" aria-live="polite">'+(isLulu?'<small>LuLu catalogue subtotal</small><strong></strong>':'<small>'+(rows.length+extras.length)+' items left to buy</small>')+
+    '<div class="sw-bar"><div class="sw-total" aria-live="polite">'+(isLulu?'<small>LuLu catalogue subtotal</small><strong></strong>':matched.length?'<small>Branch est. · '+matched.length+'/'+(rows.length+extras.length)+'</small><strong>'+money(subtotal)+'</strong>':'<small>'+(rows.length+extras.length)+' items left to buy</small>')+
     '</div>'+retailerLink(url,'Open '+retailer,'sw-cart')+'</div>');
+  const copy=host.querySelector('.copy-market');
+  copy.onclick=async()=>{
+    const text=[retailer+' · '+profile.city+(branch?' · '+branch.name:''),...[...rows,...extras].map(row=>{
+      const choice=lulu?.choice(row.key),product=choice?.products?.[0],g=guide(row);
+      if(product&&choice.quote)return choice.quote.packs+' × '+product.packLabel+' · '+product.name+' · '+money(choice.quote.subtotal)+'\n'+product.url;
+      if(branch&&g?.branchId&&Date.parse(g.validUntil)>Date.now())return g.packs+' × '+g.packLabel+' · '+g.name+' · Est. '+money(g.subtotal);
+      return row.name+' · '+(quantity(row)||'Check quantity')+' · Check price'+(retailer==='LuLu'?'\n'+luluSearch(row.name):'');
+    })].join('\n');
+    try{await navigator.clipboard.writeText(text);copy.textContent='List copied';}
+    catch{
+      const field=host.querySelector('textarea.market-text')||document.createElement('textarea');
+      field.className='control market-text';field.readOnly=true;field.value=text;field.rows=6;
+      field.setAttribute('aria-label','Copy shopping list text');copy.after(field);field.select();
+    }
+  };
   const closeComparison=mountComparison(host,rows,profile);
   if(!isLulu)return closeComparison;
   const progress=host.querySelector('.sw-progress'), total=host.querySelector('.sw-total strong');
