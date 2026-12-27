@@ -49,7 +49,7 @@ export function createLuluPrices({key='',reserve,fetchImpl=fetch,now=Date.now}={
    if(!reserve||!await reserve(action==='search'?2:1,new Date(now()).toISOString().slice(0,10)))fail('Today’s LuLu lookup limit has been reached. Please try tomorrow.',429);
    let envelope;
    try{
-    const response=await fetchImpl('https://api.reefapi.com/luluhypermarket/v1/'+action,{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-api-key':key},body:JSON.stringify({...args,country:'ae',language:'en',...(action==='search'?{page:1,page_size:10}:{})}),signal:AbortSignal.timeout(15000)});
+    const response=await fetchImpl('https://api.reefapi.com/luluhypermarket/v1/'+action,{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-api-key':key},body:JSON.stringify({...args,country:'ae',language:'en',...(action==='search'?{page:1,page_size:20}:{})}),signal:AbortSignal.timeout(15000)});
     if(!response.ok){console.warn('LuluCatalogue ReefAPI HTTP',response.status);if([401,402,403,429].includes(response.status))blockedUntil=now()+60000;fail('LuLu provider could not complete the lookup. Check service credentials or credits.');}
     const decoder=new TextDecoder();let raw='',size=0;for await(const bytes of response.body){size+=bytes.length;if(size>1024*1024)fail('LuLu response was too large.');raw+=decoder.decode(bytes,{stream:true});}
     envelope=JSON.parse(raw+decoder.decode());
@@ -63,7 +63,7 @@ export function createLuluPrices({key='',reserve,fetchImpl=fetch,now=Date.now}={
    if(!Number.isFinite(stamp)||stamp>received+60000||stamp<received-TTL)fail('LuLu returned a missing or outdated price timestamp.');
    const rows=action==='search'?data.results:[data.product||data];
    if(!Array.isArray(rows))fail('LuLu returned an unsupported product response.');
-   const products=rows.slice(0,10).map(normalizeLuluProduct).filter(Boolean);
+   const products=rows.slice(0,20).map(normalizeLuluProduct).filter(Boolean);
    if(action==='search'&&['Carrots','Onion India'].includes(args.query)&&rows.length&&!products.length)
     console.warn('LuluCatalogue unmatched format',Object.keys(rows[0]||{}).filter(k=>/^[a-z_]{1,32}$/.test(k)));
    if(action==='product'&&(!products.length||products[0].id!==args.product_id))fail('The selected LuLu product could not be verified.');
@@ -119,75 +119,125 @@ export async function producePrices(input,lulu,comparison){
  return {items:rows.filter(Boolean)};
 }
 
-// Only two fixed public SKUs can trigger shared lookups. No customer text,
-// quantities, location or account information is sent to either supplier.
-function exactPack(product,spec){
- if(product?.currency!=='AED'||!amount(product.price)||!spec.name.test(product.name)||!sourceUrl(product.url))return false;
- const code=new URL(product.url).pathname.match(/\/p\/(\d+)(?:-ea)?\/?$/i)?.[1];
- return code===spec.sku&&product.pack?.unit==='g'&&product.pack.quantity===spec.grams;
+// Public catalogue requests use fixed supplier queries. Never forward a name,
+// URL, price, quantity or arbitrary product ID supplied by a shopper.
+const vegetables=new Map([
+ ...produce,
+ ['pepper',{query:'Capsicum Green',sku:'18558',other:['18796'],name:/^(?:fresh )?(?:capsicum green|green capsicum)(?: import)?(?: 500\s*g)?$/i}],
+ ['beans',{query:'Green Beans',sku:'1040646',other:['1090908'],name:/^(?:fresh )?(?:green beans|french beans)(?: egyptian)?(?: 500\s*g)?$/i}],
+ ['cucumber',{query:'Cucumber',sku:'18574',name:/^(?:fresh )?cucumber(?: 500\s*g)?$/i}],
+ ['eggplant',{query:'Eggplant',sku:'18584',other:['376689','18825'],name:/^(?:fresh )?eggplant(?: round| pink| holland)?(?: 500\s*g)?$/i}],
+ ['tomato',{query:'Tomato',sku:'1469649',other:['1325897','372444','812197'],name:/^(?:fresh )?tomato(?:es)?(?: uae| iran| jordan| bunch)?(?: 500\s*g)?$/i}],
+ ['lemon',{query:'Lemon',sku:'19001',other:['520922','1924814'],name:/^(?:fresh )?lemons?(?: turkey| egypt)?(?: big)?(?: (?:500|250)\s*g)?$/i,byCount:true}]
+]);
+const aliases=new Map([
+ ['kg-f370339ada05','beans'],['kg-b981e5a260df','beans'],['kg-f43412c70665','pepper'],
+ ['kg-8ce8bc528d64','cucumber'],['kg-0a15368abfdb','eggplant'],['kg-9988ed3c64cb','eggplant'],
+ ['kg-05f2678bd869','tomato'],['kg-2ee50908bbed','tomato']
+]);
+const specFor=key=>vegetables.get(aliases.get(key)||key);
+function validItem(item){
+ const spec=specFor(item?.key);
+ return spec&&item.unit===(spec.byCount?'lemons':'g')&&item.pack===(spec.byCount?3:spec.grams||500)
+  &&Number.isFinite(item.need)&&item.need>0&&item.need<=1e6;
 }
-async function readPack(spec,lulu,comparison){
+function skuOf(product){
+ if(!sourceUrl(product?.url))return null;
+ return new URL(product.url).pathname.match(/\/p\/(\d+)(?:-ea)?\/?$/i)?.[1];
+}
+function exactPack(product,spec){
+ if(product?.currency!=='AED'||!amount(product.price)||!spec.name.test(product.name))return false;
+ const code=skuOf(product);
+ if(!code||!(code===spec.sku||spec.other?.includes(code)))return false;
+ const grams=code==='1924814'?250:spec.grams||500;
+ return product.pack?.unit==='g'&&product.pack.quantity===grams&&plainPack(product.packLabel)?.quantity===grams;
+}
+function choosePack(products,spec){
+ const valid=products.filter(p=>exactPack(p,spec)&&luluPackQuote(p,1,'g'));
+ for(const sku of [spec.sku,...(spec.other||[])]){
+  const group=valid.filter(p=>skuOf(p)===sku);
+  if(group.length===1)return group[0];
+  if(group.length>1)return null;
+ }
+ return null;
+}
+async function readPack(spec,lulu,comparison,previous){
  if(lulu?.status().configured){
   try{
+   // A known supplier product ID costs one credit to refresh instead of two
+   // for a new search. Revalidate the identity, weight and stock every time.
+   if(previous?.source==='ReefAPI'&&exactPack(previous.product,spec)&&lulu.product){
+    const data=await lulu.product({productId:previous.product.id,need:1,unit:'g'});
+    const product=choosePack(data.products,spec);
+    if(product)return {product,source:'ReefAPI',checkedAt:data.checkedAt};
+   }
    const data=await lulu.search({query:spec.query});
-   const hits=data.products.filter(p=>exactPack(p,spec));
-   if(hits.length===1)return {product:hits[0],source:'ReefAPI',checkedAt:data.checkedAt};
-   if(hits.length>1)return null;
-   console.warn('LuluCatalogue no exact match',spec.sku,data.products.length);
-  }catch(error){console.warn('LuluCatalogue ReefAPI',spec.sku,error.status?error.message:'Lookup unavailable');}
+   const product=choosePack(data.products,spec);
+   if(product)return {product,source:'ReefAPI',checkedAt:data.checkedAt};
+   console.warn('LuluCatalogue no exact match',spec.sku,JSON.stringify(data.products.map(p=>[skuOf(p),p.name.slice(0,60),p.packLabel,p.inStock])));
+  }catch(error){console.warn('LuluCatalogue ReefAPI',spec.sku,error.status||503);}
  }
  if(comparison?.status().configured){
   try{
-   const data=await comparison.compare({query:spec.query+' '+(spec.grams===1000?'1 kg':'500 g'),need:spec.grams,unit:'g'});
-   const hits=data.matches.flatMap(m=>m.offers.filter(o=>o.store==='LuLu').map(o=>({...o,packLabel:m.size,pack:plainPack(m.size),
-    currency:'AED',stock:null,maxOrderQuantity:null,id:spec.sku}))).filter(p=>exactPack(p,spec));
-   if(hits.length===1){
-    const {checkedAt,validUntil,quote,...product}=hits[0];
+   const data=await comparison.compare({query:spec.query+' '+(spec.grams===1000?'1 kg':'500 g'),need:spec.grams||500,unit:'g'});
+   const hit=choosePack(data.matches.flatMap(m=>m.offers.filter(o=>o.store==='LuLu').map(o=>({...o,packLabel:m.size,pack:plainPack(m.size),
+    currency:'AED',stock:null,maxOrderQuantity:null,id:o.url}))),spec);
+   if(hit){
+    const {checkedAt,validUntil,quote,...product}=hit;
     return {product,source:'AZ Labs',checkedAt};
    }
    console.warn('LuluCatalogue AZ Labs unmatched',spec.sku,data.matches.length);
-  }catch(error){console.warn('LuluCatalogue AZ Labs',spec.sku,error.status?error.message:'Lookup unavailable');}
+  }catch(error){console.warn('LuluCatalogue AZ Labs',spec.sku,error.status||503);}
  }
  return null;
 }
 export function createLuluCatalogue(lulu,comparison,{store,now=Date.now}={}){
  const cache=new Map(),pending=new Map(),lifetime=6*3600000;
+ // Across requests use at most two concurrent lookups, including aliases.
+ const slots=[Promise.resolve(),Promise.resolve()];
+ let index=0;
  async function load(spec){
+  let saved;
   try{
-   const saved=await store?.readLuluPack?.(spec.sku);
+   saved=await store?.readLuluPack?.(spec.sku);
    const at=Date.parse(saved?.checkedAt);
    if(at<=now()&&at+lifetime>now()&&['AZ Labs','ReefAPI'].includes(saved.source)&&exactPack(saved.product,spec))return saved;
   }catch{console.warn('LuluCatalogue cache read failed',spec.sku);}
-  const entry=await readPack(spec,lulu,comparison);
+  const slot=index++%slots.length;
+  const result=slots[slot].then(()=>readPack(spec,lulu,comparison,saved));
+  slots[slot]=result.then(()=>{},()=>{});
+  const entry=await result;
   if(entry){
    try{await store?.cacheLuluPack?.(spec.sku,entry);}
    catch{console.warn('LuluCatalogue cache write failed',spec.sku);}
   }
   return entry;
  }
- async function lookup(key){
-  const old=cache.get(key);
-  if(old&&old.until>now())return old.entry;
-  if(pending.has(key))return pending.get(key);
-  const work=load(produce.get(key)).then(entry=>{
-   // Bound calls even for misses. Existing provider daily limits still apply.
+ async function lookup(spec){
+  const old=cache.get(spec.sku);
+  if(old&&old.until>now())return old;
+  if(pending.has(spec.sku))return pending.get(spec.sku);
+  const work=load(spec).then(entry=>{
    const until=entry?Date.parse(entry.checkedAt)+lifetime:now()+3600000;
-   cache.set(key,{entry,until});
-   return entry;
+   const row={entry,until};
+   cache.set(spec.sku,row);
+   return row;
   });
-  pending.set(key,work);
-  try{return await work;}finally{pending.delete(key);}
+  pending.set(spec.sku,work);
+  try{return await work;}finally{pending.delete(spec.sku);}
  }
  return async input=>{
-  validateProduce(input);
+  if(input?.shop!=='LuLu'||!Array.isArray(input.items)||!input.items.length||input.items.length>8||
+     new Set(input.items.map(i=>i?.key)).size!==input.items.length||!input.items.every(validItem))
+   fail('Choose a supported LuLu produce pack.',400);
   const rows=await Promise.all(input.items.map(async ({key,need})=>{
-   const entry=await lookup(key);
-   if(!entry)return null;
-   const {product,source,checkedAt}=entry,until=cache.get(key).until;
-   const quote=luluPackQuote(product,need,'g');
-   if(!quote||!Number.isFinite(until)||until<=now())return null;
+   const spec=specFor(key),{entry,until}=await lookup(spec);
+   if(!entry||!Number.isFinite(until)||until<=now())return null;
+   const {product,source,checkedAt}=entry;
+   const quote=spec.byCount?null:luluPackQuote(product,need,'g');
+   if(!quote&&!(spec.byCount&&luluPackQuote(product,1,'g')))return null;
    return {key,quote,products:[product],source,checkedAt,validUntil:new Date(until).toISOString(),
-    locationVerified:false,checkoutVerified:false};
+    ...(spec.byCount?{choosePacks:true}:{}),locationVerified:false,checkoutVerified:false};
   }));
   return {items:rows.filter(Boolean)};
  };

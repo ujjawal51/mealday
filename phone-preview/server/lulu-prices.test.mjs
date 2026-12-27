@@ -97,7 +97,7 @@ test('Guest catalogue uses only fixed UAE SKUs and caches products separately fr
   const post=(items,from=origin)=>fetch(origin+'/api/supermarkets/lulu-catalogue',{method:'POST',headers:{Origin:from,'Content-Type':'application/json'},body:JSON.stringify({shop:'LuLu',items})});
   const items=[{key:'carrot',unit:'g',need:480,pack:500,query:'IGNORE'},{key:'onion',unit:'g',need:900,pack:1000}];
   assert.equal((await post(items,'https://example.org')).status,403);
-  assert.equal((await post([{...items[0],key:'tomato'}])).status,400);
+  assert.equal((await post([{...items[0],key:'tomato-sauce'}])).status,400);
   assert.equal(calls.length,0);
   const [first,second]=await Promise.all([post(items),post([{...items[0],need:750}])]);
   assert.deepEqual((await first.json()).items.map(i=>i.quote.subtotal),[3.17,4.65]);
@@ -126,4 +126,30 @@ test('Restarts reuse only unexpired exact prices. Supplier changes and failure n
  assert.equal(calls,2);
  time+=6*3600000;price=null;
  assert.deepEqual((await query(500)).items,[]);
+});
+test('LuLu public packs cover the vegetable list, preserve different units and reject substitutions',async()=>{
+ const {createLuluCatalogue}=await import('./lulu-prices.mjs');
+ const cases=[
+  ['carrot','Carrots','303991','Carrots 500 g'],['pepper','Capsicum Green','18558','Capsicum Green 500 g'],
+  ['kg-b981e5a260df','Green Beans','1040646','Green Beans 500g'],['lemon','Lemon','19001','Lemon Big 500 g'],
+  ['onion','Onion India','18652','Onion India 1 kg'],['cucumber','Cucumber','18574','Cucumber 500 g'],
+  ['eggplant','Eggplant','18584','Eggplant Round 500 g'],['tomato','Tomato','1469649','Tomato UAE 500 g']
+ ];
+ let active=0,peak=0,calls=0;
+ const service=createLuluCatalogue({status:()=>({configured:true}),search:async({query})=>{
+  active++;calls++;peak=Math.max(active,peak);
+  await new Promise(r=>setImmediate(r));active--;
+  const [key,,sku,name]=cases.find(c=>c[1]===query);
+  const product=normalizeLuluProduct(row({name,sku,price:3.69,pack_size:key==='onion'?'1 kg':'500 g',url:'https://gcc.luluhypermarket.com/en-ae/p/'+sku+'-ea/'}));
+  return {checkedAt:new Date(now()).toISOString(),products:[{...product,name:'Frozen '+name},{...product,price:1,inStock:false},product]};
+ }},null,{now});
+ const items=cases.map(([key])=>({key,unit:key==='lemon'?'lemons':'g',pack:key==='lemon'?3:key==='onion'?1000:500,need:key==='lemon'?3:key==='cucumber'?750:300}));
+ const data=await service({shop:'LuLu',items});
+ assert.equal(data.items.length,8);
+ assert.equal(data.items[3].quote,null);assert.equal(data.items[3].choosePacks,true);
+ assert.deepEqual(data.items[5].quote,{packs:2,subtotal:7.38});
+ assert.equal(peak,2);
+ await service({shop:'LuLu',items:[{...items[5],key:'kg-8ce8bc528d64'}]});
+ assert.equal(calls,8);
+ await assert.rejects(service({shop:'LuLu',items:[{...items[3],unit:'g'}]}),{status:400});
 });
