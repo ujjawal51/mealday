@@ -144,9 +144,14 @@
    const pack=host.querySelector('.basket-pack'),kind=host.querySelector('.basket-price-kind');
    if(pack){if(!pack.dataset.original)pack.dataset.original=pack.textContent;setText(pack,choice?.quote?choice.quote.packs+' × '+choice.products[0].packLabel:pack.dataset.original);}
    const buy=host.querySelector('.basket-buy-quantity');
-   if(buy){if(!buy.dataset.original)buy.dataset.original=buy.textContent;const detail=packChoice?item.need+' lemon'+(item.need===1?'':'s')+' needed':choice?.quote?
-     (choice.quote.packs>1?choice.quote.packs+' × '+product.packLabel+' · '+money(product.price)+' each':product.packLabel):buy.dataset.original;
-    setText(buy,detail);}
+   if(buy){
+    if(!buy.dataset.original)buy.dataset.original=buy.textContent;
+    const packs=choice?.quote?.packs;
+    const unitPrice=packs>1&&host.closest('.show-prices')?' · '+money(product.price)+' each':'';
+    const detail=packs?(packs>1?packs+' × ':'')+product.packLabel+unitPrice:
+     packChoice?'Per '+product.packLabel:buy.dataset.original;
+    setText(buy,detail);
+   }
    if(kind){if(!kind.dataset.original)kind.dataset.original=kind.textContent;setText(kind,choice?.quote?'LuLu UAE online reference':kind.dataset.original);}
    const version=JSON.stringify([choice?.products[0]?.id,choice?.checkedAt,choice?.quote,!!provider?.configured]);
    let box=host.querySelector('.lulu-ingredient');
@@ -154,10 +159,13 @@
    box?.remove();box=node('div',undefined,'store-product-record lulu-ingredient');box.dataset.version=version;
    if(choice){
     if(choice.quote&&!item.storeReference)box.append(node('small','Original estimate · '+money(item.cost)+' for '+item.packs+' × '+item.pack+' '+item.unit,'lulu-old-estimate'));
-    if(choice.source)box.append(node('small',choice.source+' · UAE online catalogue'));
-    const p=choice.products[0],link=node('a',p.name);link.href=p.url;link.target='_blank';link.rel='noopener noreferrer';box.append(link);
+    const p=choice.products[0];
+    if(!product){
+     const link=node('a',p.name);link.href=p.url;link.target='_blank';link.rel='noopener noreferrer';box.append(link);
+     box.append(node('small',(choice.source||'ReefAPI')+' · '+date(choice.checkedAt)+' UAE'));
+    }
     box.append(node('p',choice.quote?choice.quote.packs+' × '+p.packLabel+' = '+money(choice.quote.subtotal)+' · LuLu UAE online':money(p.price)+' per '+p.packLabel+' · pack total unavailable'));
-    box.append(node('small','Retrieved '+date(choice.checkedAt)+' UAE · '+(p.inStock===true?'Reported in stock':p.inStock===false?'Reported out of stock':'Availability unknown')+' · delivery-area availability unverified.'));
+    box.append(node('small',(p.inStock===true?'Reported in stock':p.inStock===false?'Reported out of stock':'Availability unknown')+' · delivery-area availability unverified.'));
     if(!choice.quote&&!packChoice)box.append(node('small','Usable quantity, stock or required product details could not be confirmed. This product is excluded from the selected subtotal.'));
    }
    const button=node('button',choice?'Change / recheck LuLu product':'Find LuLu price','button ghost small');button.type='button';button.disabled=!provider?.configured;button.hidden=!owner();

@@ -14,7 +14,7 @@ try{
  await context.addInitScript(value=>{if(!localStorage.getItem('mealday.android.v1'))localStorage.setItem('mealday.android.v1',JSON.stringify(value));Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{window.sharedShopping=payload.text;}});},state);
  const page=await context.newPage();await page.goto(origin);await page.locator('.nav [data-view="shopping"]').click();
  await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();
- await page.waitForFunction(()=>[...document.querySelectorAll('.ingredient-image')].every(img=>img.complete&&img.naturalWidth>0));
+ await page.waitForFunction(()=>[...document.querySelectorAll('.ingredient-image')].every(img=>img.matches("img")?img.complete&&img.naturalWidth>0:getComputedStyle(img).backgroundImage!=="none"));
  assert.equal(await page.locator('.priced-grocery-item').count(),8);assert.match(await page.locator('.shopping-progress-label').innerText(),/0 \/ 8 items bought/);
  assert.match(await page.locator('.grocery-group').first().locator('h3').innerText(),/FRUIT & VEG/);
  assert.equal(await page.locator('.ingredient-image').first().getAttribute('src'),'/groceries/onion.webp');
@@ -25,16 +25,17 @@ try{
  for(const width of [320,390,430]){
    await page.setViewportSize({width,height:740});
    const bar=page.locator('.grocery-bar');
-   const y=(await bar.boundingBox()).y;
-   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
-   assert.equal((await bar.boundingBox()).y,y);
-   assert((await page.locator('.priced-grocery-item').last().boundingBox()).y<y);
+   const top=await bar.boundingBox();
+   assert(top.y+top.height<=(await page.locator('.grocery-controls').boundingBox()).y);
+   assert.equal(await bar.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(0, 69, 47)');
+   await page.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
+   const after=await bar.boundingBox(),last=await page.locator('.priced-grocery-item').last().boundingBox();
+   assert(after.y>=0&&after.y<=top.y);
+   assert(last.y+last.height<=(await page.locator('.nav').boundingBox()).y);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  }
- await page.locator('.list-tools summary').click();
  assert.equal(await page.getByRole('button',{name:'Copy list',exact:true}).isVisible(),true);
- await page.locator('.list-tools summary').click();
  assert.equal(await page.getByRole('button',{name:'+ Add groceries',exact:true}).isVisible(),true);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  // Capture the actual rendered reference layout using public fixture data only.
@@ -42,25 +43,25 @@ try{
  await page.getByRole('checkbox',{name:'Bought Onion',exact:true}).check();
  assert.equal(await page.locator('.grocery-bar strong').innerText(),'AED 48.00');
  await page.waitForFunction(()=>document.querySelector('.shopping-progress').value===1);
- await page.getByRole('button',{name:'To buy',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),7);
- await page.getByRole('button',{name:'Bought',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),1);
+ await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'To buy',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),7);
+ await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Bought',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),1);
  assert.equal(await page.getByRole('checkbox',{name:'Bought Onion',exact:true}).isChecked(),true);
- await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Reset bought items',exact:true}).click();await page.getByText('No items bought yet.',{exact:true}).waitFor();
- await page.getByRole('button',{name:'All',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),8);
+ await page.getByRole('button',{name:'Reset bought items',exact:true}).click();await page.getByText('No items bought yet.',{exact:true}).waitFor();
+ await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'All',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),8);
  await page.getByRole('checkbox',{name:'Bought Kitchen towels',exact:true}).check();
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Shop or share',exact:true}).click();
  await page.getByRole('button',{name:'LuLu',exact:true}).click();
  assert.equal(new URL(await page.getByRole('link',{name:'Find Green chilli at LuLu',exact:true}).getAttribute('href')).searchParams.get('search_text'),'Green chilli');
  assert.equal(await page.getByRole('link',{name:'Find Kitchen towels at LuLu'}).count(),0);
  await page.getByRole('button',{name:'Grocery list',exact:true}).click();
- await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Share',exact:true}).click();
+ await page.getByRole('button',{name:'Share',exact:true}).click();
  const share=await page.evaluate(()=>window.sharedShopping);assert.match(share,/\[x\] Kitchen towels/);assert.match(share,/Tuna \(drained weight\) — 4 × 120 g/);assert.match(share,/catalogue estimate AED 5.00/);
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));assert.equal(saved.recipeJournal.tomato.note,'Keep this note');assert.equal(saved.result.items.length,7);
  // A rejected share falls back to a copyable list, without losing any kitchen data.
  await page.evaluate(()=>{Object.defineProperty(navigator,'share',{value:undefined});Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('Fixture clipboard unavailable');}}});});
- await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Share',exact:true}).click();await page.getByRole('textbox',{name:'Grocery list to share'}).waitFor();
+ await page.getByRole('button',{name:'Share',exact:true}).click();await page.getByRole('textbox',{name:'Grocery list to share'}).waitFor();
  await page.locator('#dialog').evaluate(d=>d.close());
- await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Reset bought items',exact:true}).click();assert.equal(await page.getByRole('checkbox',{name:'Bought Kitchen towels',exact:true}).isChecked(),false);
+ await page.getByRole('button',{name:'Reset bought items',exact:true}).click();assert.equal(await page.getByRole('checkbox',{name:'Bought Kitchen towels',exact:true}).isChecked(),false);
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Prices & product options',exact:true}).click();
  assert.equal(await page.locator('.basket-row .price').first().isVisible(),true);
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Compare with my checkout',exact:true}).click();
@@ -98,7 +99,7 @@ try{
  const extra=await page.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')).extraGroceries.find(i=>i.name==='Olive oil'));
  assert.equal(extra.quantity,'2 lb');
  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('Fixture clipboard unavailable');}}}));
- await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Copy list',exact:true}).click();
+ await page.getByRole('button',{name:'Copy list',exact:true}).click();
  await page.getByRole('heading',{name:'Copy grocery list',exact:true}).waitFor();assert.match(await page.locator('#dialog textarea').inputValue(),/Olive oil — 2 lb/);await page.locator('#dialog').evaluate(d=>d.close());
  await page.getByRole('button',{name:'Back to my week',exact:true}).click();await page.waitForSelector('body[data-view=week]');
  assert.equal(await page.locator('.nav').isVisible(),true);await page.locator('.nav [data-view=shopping]').click();

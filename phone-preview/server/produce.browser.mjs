@@ -45,8 +45,12 @@ try{
  await guest.addInitScript(data=>localStorage.setItem('mealday.android.v1',JSON.stringify(data)),state);
  await guest.goto(origin+'/?shop=LuLu&pack=carrot,g,500,2.85&pack=onion,g,1000,5.65#shopping');
  await guest.locator('.lulu-primary-price').first().waitFor();
+ assert.equal(await guest.locator('.lulu-pack-info a').first().isVisible(),false);
+ const toggleDetails=async()=>{await guest.locator('.list-tools summary').click();await guest.locator('[data-action="shopping-prices"]').click();};
+ await toggleDetails();
  assert.equal(await guest.locator('.lulu-pack-info a').first().innerText(),'Carrots 500 g');
  assert.match(await guest.locator('.lulu-pack-info').last().innerText(),/ReefAPI .*UAE/);
+ await toggleDetails();
  await guest.locator('[data-action="review-packs"]').click();
  assert.equal(await guest.locator('.grocery-bar strong').textContent(),'AED 7.82');
  await guest.locator('[data-action="confirm-packs"]').click();
@@ -62,6 +66,7 @@ try{
  await guest.keyboard.press('Escape');
  await guest.route('**/api/supermarkets/lulu-catalogue',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
  await guest.reload();
+ await toggleDetails();
  await guest.getByText('LuLu price unavailable').first().waitFor();
  assert.equal(await guest.locator('.grocery-bar strong').textContent(),'—');
  assert.equal(await guest.locator('[data-source="Your price"]').count(),2);
@@ -92,12 +97,15 @@ try{
  assert.equal(await bar.locator('strong').innerText(),'AED 22.59');
  assert.equal(await veg.locator('.basket-row .lulu-primary-price').count(),8);
  assert.equal(await veg.locator('.basket-row .price[data-id="other"]').innerText(),'Check price');
- assert.match(await veg.locator('.basket-row .price[data-id="lemon"]').innerText(),/Per 500 g/);
+ const lemon=veg.locator('.basket-row:has([data-grocery="lemon"]) .basket-buy-quantity');
+ assert.equal(await lemon.innerText(),'Per 500 g');
+ assert.equal(await veg.locator('.basket-row:has([data-grocery="cucumber"]) .basket-buy-quantity').innerText(),'2 × 500 g');
  const count=veg.locator('.lulu-pack-count');
  assert.equal(await count.locator('option').count(),3);
  await count.selectOption('2');
  await bar.getByText('Subtotal · 8/9 priced').waitFor();
  assert.equal(await bar.locator('strong').innerText(),'AED 27.61');
+ assert.equal(await lemon.innerText(),'2 × 500 g');
  assert.equal(await veg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await veg.getByRole('button',{name:'Shop at LuLu'}).click();
  await veg.locator('.sw-total strong').filter({hasText:'AED 27.61 · 8/9 items priced'}).waitFor();
