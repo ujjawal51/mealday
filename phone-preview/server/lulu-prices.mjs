@@ -124,7 +124,7 @@ export async function producePrices(input,lulu,comparison){
 const vegetables=new Map([
  ...produce,
  ['pepper',{query:'Capsicum Green',sku:'18558',other:['18796'],name:/^(?:fresh )?(?:capsicum green|green capsicum)(?: import)?(?: 500\s*g)?$/i}],
- ['beans',{query:'Green Beans',sku:'1040646',other:['1090908'],name:/^(?:fresh )?(?:green beans|french beans)(?: egyptian)?(?: 500\s*g)?$/i}],
+ ['beans',{query:'French Beans',sku:'18587',other:['1881268','1040646','1090908'],name:/^(?:fresh )?(?:green beans|french beans)(?: egyptian| india)?(?: (?:500|250)\s*g)?$/i}],
  ['cucumber',{query:'Cucumber',sku:'18574',name:/^(?:fresh )?cucumber(?: 500\s*g)?$/i}],
  ['eggplant',{query:'Eggplant',sku:'18584',other:['376689','18825'],name:/^(?:fresh )?eggplant(?: round| pink| holland)?(?: 500\s*g)?$/i}],
  ['tomato',{query:'Tomato',sku:'1469649',other:['1325897','372444','812197'],name:/^(?:fresh )?tomato(?:es)?(?: uae| iran| jordan| bunch)?(?: 500\s*g)?$/i}],
@@ -149,8 +149,11 @@ function exactPack(product,spec){
  if(product?.currency!=='AED'||!amount(product.price)||!spec.name.test(product.name))return false;
  const code=skuOf(product);
  if(!code||!(code===spec.sku||spec.other?.includes(code)))return false;
- const grams=code==='1924814'?250:spec.grams||500;
- return product.pack?.unit==='g'&&product.pack.quantity===grams&&plainPack(product.packLabel)?.quantity===grams;
+ const grams=['18587','1924814'].includes(code)?250:spec.grams||500;
+ const label=plainPack(product.packLabel);
+ const weightInName=product.name.match(/(\d+(?:\.\d+)?\s*(?:g|kg))$/i);
+ return product.pack?.unit==='g'&&product.pack.quantity===grams&&label?.unit==='g'&&label.quantity===grams
+  &&(!weightInName||plainPack(weightInName[1])?.quantity===grams);
 }
 function choosePack(products,spec){
  const valid=products.filter(p=>exactPack(p,spec)&&luluPackQuote(p,1,'g'));
@@ -174,19 +177,19 @@ async function readPack(spec,lulu,comparison,previous){
    const data=await lulu.search({query:spec.query});
    const product=choosePack(data.products,spec);
    if(product)return {product,source:'ReefAPI',checkedAt:data.checkedAt};
-   console.warn('LuluCatalogue no exact match',spec.sku,JSON.stringify(data.products.map(p=>[skuOf(p),p.name.slice(0,60),p.packLabel,p.inStock])));
+   console.warn('LuluCatalogue no exact match',spec.sku,data.products.length);
   }catch(error){console.warn('LuluCatalogue ReefAPI',spec.sku,error.status||503);}
  }
  if(comparison?.status().configured){
   try{
-   const data=await comparison.compare({query:spec.query+' '+(spec.grams===1000?'1 kg':'500 g'),need:spec.grams||500,unit:'g'});
+   const data=await comparison.compare({query:spec.query+' '+(spec.grams===1000?'1 kg':spec.sku==='18587'?'250 g':'500 g'),need:spec.grams||500,unit:'g'});
    const hit=choosePack(data.matches.flatMap(m=>m.offers.filter(o=>o.store==='LuLu').map(o=>({...o,packLabel:m.size,pack:plainPack(m.size),
     currency:'AED',stock:null,maxOrderQuantity:null,id:o.url}))),spec);
    if(hit){
     const {checkedAt,validUntil,quote,...product}=hit;
     return {product,source:'AZ Labs',checkedAt};
    }
-   console.warn('LuluCatalogue AZ Labs unmatched',spec.sku,data.matches.length);
+   console.warn('LuluCatalogue AZ Labs unmatched',spec.sku,JSON.stringify(data.matches.map(m=>[m.size,m.offers.map(o=>[o.store,skuOf(o),o.inStock])])));
   }catch(error){console.warn('LuluCatalogue AZ Labs',spec.sku,error.status||503);}
  }
  return null;

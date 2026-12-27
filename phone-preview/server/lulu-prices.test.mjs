@@ -131,7 +131,7 @@ test('LuLu public packs cover the vegetable list, preserve different units and r
  const {createLuluCatalogue}=await import('./lulu-prices.mjs');
  const cases=[
   ['carrot','Carrots','303991','Carrots 500 g'],['pepper','Capsicum Green','18558','Capsicum Green 500 g'],
-  ['kg-b981e5a260df','Green Beans','1040646','Green Beans 500g'],['lemon','Lemon','19001','Lemon Big 500 g'],
+  ['kg-b981e5a260df','French Beans','18587','French Beans 250 g'],['lemon','Lemon','19001','Lemon Big 500 g'],
   ['onion','Onion India','18652','Onion India 1 kg'],['cucumber','Cucumber','18574','Cucumber 500 g'],
   ['eggplant','Eggplant','18584','Eggplant Round 500 g'],['tomato','Tomato','1469649','Tomato UAE 500 g']
  ];
@@ -140,12 +140,13 @@ test('LuLu public packs cover the vegetable list, preserve different units and r
   active++;calls++;peak=Math.max(active,peak);
   await new Promise(r=>setImmediate(r));active--;
   const [key,,sku,name]=cases.find(c=>c[1]===query);
-  const product=normalizeLuluProduct(row({name,sku,price:3.69,pack_size:key==='onion'?'1 kg':'500 g',url:'https://gcc.luluhypermarket.com/en-ae/p/'+sku+'-ea/'}));
+  const product=normalizeLuluProduct(row({name,sku,price:3.69,pack_size:key==='onion'?'1 kg':sku==='18587'?'250 g':'500 g',url:'https://gcc.luluhypermarket.com/en-ae/p/'+sku+'-ea/'}));
   return {checkedAt:new Date(now()).toISOString(),products:[{...product,name:'Frozen '+name},{...product,price:1,inStock:false},product]};
  }},null,{now});
  const items=cases.map(([key])=>({key,unit:key==='lemon'?'lemons':'g',pack:key==='lemon'?3:key==='onion'?1000:500,need:key==='lemon'?3:key==='cucumber'?750:300}));
  const data=await service({shop:'LuLu',items});
  assert.equal(data.items.length,8);
+ assert.deepEqual(data.items[2].quote,{packs:2,subtotal:7.38});
  assert.equal(data.items[3].quote,null);assert.equal(data.items[3].choosePacks,true);
  assert.deepEqual(data.items[5].quote,{packs:2,subtotal:7.38});
  assert.equal(peak,2);
