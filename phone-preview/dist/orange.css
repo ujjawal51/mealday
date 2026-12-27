@@ -494,3 +494,9 @@ body #screen .recipe-actions .rating-star{width:clamp(26px,8vw,40px);min-height:
 #due-reminders .button{color:#562017;min-height:44px;background:transparent;box-shadow:none;border:0}
 #due-reminders svg{width:17px;height:17px}
 @media(max-width:360px){#screen .saved-tools{grid-template-columns:1fr}}
+#screen .basket-row button.price{font-family:inherit;line-height:1.35;justify-content:center;min-height:44px;cursor:pointer;border:0;background:transparent;padding:0;text-decoration:underline dotted #ba9981;text-underline-offset:4px}
+#screen .basket-row button.price:focus-visible{outline:2px solid #cc422c;border-radius:5px}
+#screen .basket-row .price[data-source="Your price"]{color:#176946}
+#pack-editor{display:grid;gap:12px}
+#pack-editor .field{display:grid;gap:5px;margin:0}
+#pack-editor p{font-size:13px;margin:0}

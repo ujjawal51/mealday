@@ -1,3 +1,4 @@
+import {producePrices} from './lulu-prices.mjs';
 import {addGuides} from './market-guides.mjs';
 import {createIngredientIndex} from './ingredient-index.mjs';
 import {findPantryDinners} from './pantry-dinners.mjs';
@@ -299,15 +300,16 @@ export function createApp({store,origin,marketGuides=async()=>[],production=fals
         }
         if(!session)return send(401,{error:'Sign in to access your backup.'});
         if(req.method!=='GET'&&req.headers['x-csrf-token']!==session.csrf)return send(403,{error:'Session verification failed. Refresh and try again.'});
-        if(['/api/lulu/search','/api/lulu/product','/api/supermarkets/compare'].includes(path)){
-          const comparing=path==='/api/supermarkets/compare';
+        if(['/api/lulu/search','/api/lulu/product','/api/lulu/produce','/api/supermarkets/compare'].includes(path)){
+          const comparing=path==='/api/supermarkets/compare',produce=path==='/api/lulu/produce';
           if(req.method!=='POST')return send(405,{error:'Use POST for a price lookup.'},{Allow:'POST'});
-          if(comparing?!comparison:!luluPrices)return send(503,{error:'Supermarket price lookup is unavailable.'});
+          if(!produce&&(comparing?!comparison:!luluPrices))return send(503,{error:'Supermarket price lookup is unavailable.'});
           const stamp=Date.now(),rateKey=(comparing?'compare:':'lulu:')+session.userId;let rate=limits.get(rateKey);
           if(!rate||rate.until<stamp){if(limits.size>=10000)limits.clear();rate={count:0,until:stamp+60000};limits.set(rateKey,rate);}
           if(++rate.count>10)return send(429,{error:'Please wait a minute before another price lookup.'});
           let raw='',size=0;for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413,{error:'Price lookup request is too large.'});raw+=chunk.toString();}
           let input;try{input=JSON.parse(raw);}catch{return send(400,{error:'Invalid price request.'});}
+          if(produce)return send(200,await producePrices(input,luluPrices,comparison));
           return send(200,comparing?await comparison.compare(input):await luluPrices[path.endsWith('/search')?'search':'product'](input));
         }
         if(path==='/api/account'&&req.method==='DELETE'){

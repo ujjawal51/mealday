@@ -23,12 +23,12 @@ function normalized(data,now){
     const name=text(match?.name,200),size=text(match?.size,75);
     if(!name||!size||!Array.isArray(match.offers))return [];
     const offers=match.offers.slice(0,20).flatMap(offer=>{
-      const store=retailers.get(offer?.store),title=text(offer?.name,200),price=offer?.price;
+      const store=retailers.get(offer?.store),title=text(offer?.name??name,200),price=offer?.price;
       const checked=Date.parse(offer?.fetchedAt);
       if(!store||!title||!Number.isFinite(price)||price<=0||price>100000||
         Math.abs(price*100-Math.round(price*100))>1e-7||!Number.isFinite(checked)||checked>now||checked+ttl<=now)return [];
       const area=text(data.pricedAt?.[offer.store],100)||null;
-      const inStock=offer.inStock===true&&offer.stockState==='in_stock'?true:offer.inStock===false?false:null;
+      const inStock=offer.inStock!==false&&offer.stockState==='in_stock'?true:offer.inStock===false||offer.stockState==='out_of_stock'?false:null;
       return [{store:store[0],name:title,price,area,inStock,url:productUrl(offer.productUrl??offer.url,store[1]),
         checkedAt:new Date(checked).toISOString(),validUntil:new Date(checked+ttl).toISOString()}];
     });

@@ -70,3 +70,43 @@ export function createLuluPrices({key='',reserve,fetchImpl=fetch,now=Date.now}={
  }
  return {status,search:input=>request('search',input),product:async input=>{const value=await request('product',input);return {...value,quote:luluPackQuote(value.products[0],input.need,input.unit)};}};
 }
+
+// Only plain produce with one unambiguous retail pack is safe to price without
+// asking the shopper to choose a variety, country of origin or product format.
+const produce=new Map([
+ ['carrot',{query:'Carrots',grams:500,name:/^(?:fresh )?carrots?(?: (?:500\s*g|0\.5\s*kg))?$/i}],
+ ['onion',{query:'Onion',grams:1000,name:/^(?:fresh )?onions?(?: (?:1000\s*g|1\s*kg))?$/i}]
+]);
+export async function producePrices(input,lulu,comparison){
+ if(input?.shop!=='LuLu'||!Array.isArray(input.items)||input.items.length<1||input.items.length>2||
+    new Set(input.items.map(i=>i?.key)).size!==input.items.length||
+    !input.items.every(i=>produce.has(i?.key)&&i.unit==='g'&&i.pack===produce.get(i.key).grams&&Number.isFinite(i.need)&&i.need>0&&i.need<=1e6))
+   fail('Choose a supported LuLu produce pack.',400);
+ const rows=await Promise.all(input.items.map(async row=>{
+  const spec=produce.get(row.key);
+  const eligible=p=>spec.name.test(p.name)&&p.pack?.unit==='g'&&p.pack.quantity===spec.grams&&p.url&&luluPackQuote(p,row.need,'g');
+  const result=(p,source,checkedAt,validUntil)=>({key:row.key,products:[p],source,checkedAt,validUntil,
+   quote:luluPackQuote(p,row.need,'g'),locationVerified:false,checkoutVerified:false});
+  if(lulu?.status().configured){
+   try{
+    const data=await lulu.search({query:spec.query});
+    const options=data.products.filter(eligible);
+    if(options.length===1)return result(options[0],'ReefAPI',data.checkedAt,data.validUntil);
+    if(options.length>1||data.products.some(p=>spec.name.test(p.name)&&p.pack?.quantity===spec.grams))return null;
+   }catch{/* Try the second catalogue within its own daily limit. */}
+  }
+  if(comparison?.status().configured){
+   try{
+    const data=await comparison.compare({query:spec.query+' '+spec.grams+' g',need:row.need,unit:'g'});
+    const options=data.matches.flatMap(m=>m.offers.filter(o=>o.store==='LuLu'&&o.quote)
+     .map(o=>({...o,packLabel:m.size,pack:plainPack(m.size),stock:null,maxOrderQuantity:null,id:o.url}))).filter(eligible);
+    if(options.length===1){
+     const p=options[0];
+     return result(p,'AZ Labs',p.checkedAt,p.validUntil);
+    }
+   }catch{/* An unmatched or unavailable price stays an estimate. */}
+  }
+  return null;
+ }));
+ return {items:rows.filter(Boolean)};
+}

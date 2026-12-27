@@ -41,11 +41,12 @@ export function mount(host,{retailer,url,rows,extras,profile,back}){
     const configured=lulu?.configured();
     const status=configured?'Search for the product and pack you want.':configured===undefined&&lulu?'Checking LuLu price lookup…':'Price lookup unavailable. Use the LuLu website links below.';
     if(progress.textContent!==status)progress.textContent=status;
-    let matched=0,cents=0;
+    let matched=0,cents=0,personal=false;
     rows.forEach((row,index)=>{
-      const choice=lulu?.choice(row.key),product=choice?.products[0],quote=choice?.quote;
+      const local=lulu?.personal?.(row.key),choice=lulu?.choice(row.key),product=choice?.products[0],quote=local||choice?.quote;
+      if(local)personal=true;
       if(quote){matched++;cents+=Math.round(quote.subtotal*100);}
-      const html=product
+      const html=local?'<p class="sw-price">'+local.packs+' × '+escape(local.packLabel)+' · '+money(local.subtotal)+'</p><small>Your price · Edit in Grocery list</small>':product
         ? retailerLink(product.url,product.name)+'<p class="sw-price">'+(quote
           ? quote.packs+' × '+escape(product.packLabel)+' · '+money(quote.subtotal)
           : money(product.price)+' per '+escape(product.packLabel)+' · pack total unavailable')+'</p>'+
@@ -58,8 +59,10 @@ export function mount(host,{retailer,url,rows,extras,profile,back}){
       }
       const button=buttons[index], label=product?'Show alternatives':'Find LuLu products';
       if(button.textContent!==label)button.textContent=label;
-      button.disabled=!configured;
+      button.disabled=!configured;button.hidden=!!local;
     });
+    const label=host.querySelector('.sw-total small'),caption=personal?'LuLu subtotal · includes your prices':'LuLu catalogue subtotal';
+    if(label.textContent!==caption)label.textContent=caption;
     const text=matched
       ? money(cents/100)+' · '+matched+'/'+(rows.length+extras.length)+' items priced'
       : 'No packs priced yet';

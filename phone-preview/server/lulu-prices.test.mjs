@@ -56,3 +56,27 @@ test('Price requests require signed-in session, same-origin JSON and CSRF; statu
  assert.deepEqual(await (await fetch(origin+'/api/lulu/status')).json(),{configured:true});assert.equal(count,0);
  assert.equal((await call()).status,200);assert.equal(count,1);
 });
+
+test('Auto-pricing accepts only an unambiguous exact LuLu produce pack, never a variant or another store',async()=>{
+ const {producePrices}=await import('./lulu-prices.mjs');
+ const request={shop:'LuLu',items:[{key:'carrot',pack:500,unit:'g',need:501}]};
+ const supplier=rows=>createLuluPrices({key:'test',now,reserve:async()=>true,fetchImpl:async()=>Response.json(envelope(rows))});
+ const matched=await producePrices(request,supplier([row({price:2.85}),row({name:'Carrot juice'})]));
+ assert.deepEqual(matched.items[0].quote,{packs:2,subtotal:5.7});
+ assert.equal(matched.items[0].checkoutVerified,false);
+ for(const candidates of [[row(),row({product_id:'other'})],[row({pack_size:'1 kg'})],[row({in_stock:false})],[row({stock:1})],[row({name:'Organic baby carrots 500 g'})]]){
+  assert.equal((await producePrices(request,supplier(candidates))).items.length,0);
+ }
+ await assert.rejects(producePrices({...request,shop:'Spinneys'},supplier([row()])),{status:400});
+ await assert.rejects(producePrices({...request,items:[{...request.items[0],pack:250}]},supplier([row()])),{status:400});
+});
+test('Only matching UAE LuLu offers can fill a missing produce price from AZ Labs',async()=>{
+ const {producePrices}=await import('./lulu-prices.mjs');
+ const {createSupermarketComparison}=await import('./supermarket-comparison.mjs');
+ const offers=['ae_spinneys','ae_lulu'].map(store=>({store,price:store==='ae_lulu'?5.65:4,stockState:'in_stock',fetchedAt:new Date(now()).toISOString(),url:store==='ae_lulu'?'https://gcc.luluhypermarket.com/en-ae/fixture':'https://www.spinneys.com/fixture'}));
+ const comparison=createSupermarketComparison({key:'fixture',now,reserve:async()=>true,fetchImpl:async()=>Response.json({country:'AE',currency:'AED',matches:[{name:'Onion 1 kg',size:'1 kg',offers}]})});
+ const req={shop:'LuLu',items:[{key:'onion',pack:1000,need:300,unit:'g'}]};
+ const {items}=await producePrices(req,null,comparison);
+ assert.equal(items[0].source,'AZ Labs');
+ assert.equal(items[0].quote.subtotal,5.65);
+});
