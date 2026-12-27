@@ -56,7 +56,7 @@ async function sendAsset(req,res,file,path){
   res.writeHead(200,{...headers,'Content-Length':bytes.length});res.end(req.method==='HEAD'?undefined:bytes);
 }
 export function createApp({store,origin,marketGuides=async()=>[],production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
-  const cataloguePrices=createLuluCatalogue(luluPrices,comparison);
+  const cataloguePrices=createLuluCatalogue(luluPrices,comparison,{store});
   const limits=new Map();let dummy,wireCache,browsing;
   // Only discovery shares short-lived public recipe data. Never cache user filters or quotes.
   function browseSnapshot(){

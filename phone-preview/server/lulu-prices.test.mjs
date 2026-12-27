@@ -106,3 +106,24 @@ test('Guest catalogue uses only fixed UAE SKUs and caches products separately fr
   assert.deepEqual(calls,['Carrots','Onion India']);
  }finally{server.closeAllConnections();server.close();}
 });
+test('Restarts reuse only unexpired exact prices. Supplier changes and failure never pin a previous price',async()=>{
+ const {createLuluCatalogue}=await import('./lulu-prices.mjs');
+ let time=now(),price=2.71,calls=0;
+ const records=new Map();
+ const store={readLuluPack:async k=>records.get(k),cacheLuluPack:async(k,v)=>records.set(k,v)};
+ const supplier={status:()=>({configured:true}),search:async()=>{
+  calls++;
+  const product=normalizeLuluProduct(row({sku:'303991_EA',price,url:'https://gcc.luluhypermarket.com/en-ae/p/303991-ea/'}));
+  return {products:product?[product]:[],checkedAt:new Date(time).toISOString()};
+ }};
+ const query=need=>createLuluCatalogue(supplier,null,{store,now:()=>time})({shop:'LuLu',items:[{key:'carrot',unit:'g',pack:500,need}]});
+ assert.equal((await query(420)).items[0].quote.subtotal,2.71);
+ assert.equal((await query(501)).items[0].quote.subtotal,5.42);
+ assert.equal(calls,1);
+ assert(!('quote' in records.get('303991')));
+ time+=6*3600000;price=3.02;
+ assert.equal((await query(500)).items[0].quote.subtotal,3.02);
+ assert.equal(calls,2);
+ time+=6*3600000;price=null;
+ assert.deepEqual((await query(500)).items,[]);
+});

@@ -43,7 +43,7 @@ export function mount(host,{retailer,url,rows,extras,profile,back}){
     if(progress.textContent!==status)progress.textContent=status;
     let matched=0,cents=0,personal=false;
     rows.forEach((row,index)=>{
-      const local=lulu?.personal?.(row.key),choice=lulu?.choice(row.key),product=choice?.products[0],quote=local||choice?.quote;
+      const choice=lulu?.choice(row.key),local=choice?.quote?null:lulu?.personal?.(row.key),product=choice?.products[0],quote=local||choice?.quote;
       if(local)personal=true;
       if(quote){matched++;cents+=Math.round(quote.subtotal*100);}
       const html=local?'<p class="sw-price">'+local.packs+' × '+escape(local.packLabel)+' · '+money(local.subtotal)+'</p><small>Your price · Edit in Grocery list</small>':product

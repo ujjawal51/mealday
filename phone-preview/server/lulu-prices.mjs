@@ -122,7 +122,7 @@ export async function producePrices(input,lulu,comparison){
 // Only two fixed public SKUs can trigger shared lookups. No customer text,
 // quantities, location or account information is sent to either supplier.
 function exactPack(product,spec){
- if(!spec.name.test(product.name)||!sourceUrl(product.url))return false;
+ if(product?.currency!=='AED'||!amount(product.price)||!spec.name.test(product.name)||!sourceUrl(product.url))return false;
  const code=new URL(product.url).pathname.match(/\/p\/(\d+)(?:-ea)?\/?$/i)?.[1];
  return code===spec.sku&&product.pack?.unit==='g'&&product.pack.quantity===spec.grams;
 }
@@ -133,7 +133,7 @@ async function readPack(spec,lulu,comparison){
    const hits=data.products.filter(p=>exactPack(p,spec));
    if(hits.length===1)return {product:hits[0],source:'ReefAPI',checkedAt:data.checkedAt};
    if(hits.length>1)return null;
-   console.warn('LuluCatalogue no exact match',spec.sku,data.products.map(p=>[p.sku,p.name.slice(0,60),p.packLabel,p.inStock]));
+   console.warn('LuluCatalogue no exact match',spec.sku,data.products.length);
   }catch(error){console.warn('LuluCatalogue ReefAPI',spec.sku,error.status?error.message:'Lookup unavailable');}
  }
  if(comparison?.status().configured){
@@ -141,21 +141,37 @@ async function readPack(spec,lulu,comparison){
    const data=await comparison.compare({query:spec.query+' '+(spec.grams===1000?'1 kg':'500 g'),need:spec.grams,unit:'g'});
    const hits=data.matches.flatMap(m=>m.offers.filter(o=>o.store==='LuLu').map(o=>({...o,packLabel:m.size,pack:plainPack(m.size),
     currency:'AED',stock:null,maxOrderQuantity:null,id:spec.sku}))).filter(p=>exactPack(p,spec));
-   if(hits.length===1)return {product:hits[0],source:'AZ Labs',checkedAt:hits[0].checkedAt};
-   console.warn('LuluCatalogue AZ Labs unmatched',spec.sku,data.matches.map(m=>[m.size,m.offers.map(o=>o.store)]));
+   if(hits.length===1){
+    const {checkedAt,validUntil,quote,...product}=hits[0];
+    return {product,source:'AZ Labs',checkedAt};
+   }
+   console.warn('LuluCatalogue AZ Labs unmatched',spec.sku,data.matches.length);
   }catch(error){console.warn('LuluCatalogue AZ Labs',spec.sku,error.status?error.message:'Lookup unavailable');}
  }
  return null;
 }
-export function createLuluCatalogue(lulu,comparison,now=Date.now){
- const cache=new Map(),pending=new Map();
+export function createLuluCatalogue(lulu,comparison,{store,now=Date.now}={}){
+ const cache=new Map(),pending=new Map(),lifetime=6*3600000;
+ async function load(spec){
+  try{
+   const saved=await store?.readLuluPack?.(spec.sku);
+   const at=Date.parse(saved?.checkedAt);
+   if(at<=now()&&at+lifetime>now()&&['AZ Labs','ReefAPI'].includes(saved.source)&&exactPack(saved.product,spec))return saved;
+  }catch{console.warn('LuluCatalogue cache read failed',spec.sku);}
+  const entry=await readPack(spec,lulu,comparison);
+  if(entry){
+   try{await store?.cacheLuluPack?.(spec.sku,entry);}
+   catch{console.warn('LuluCatalogue cache write failed',spec.sku);}
+  }
+  return entry;
+ }
  async function lookup(key){
   const old=cache.get(key);
   if(old&&old.until>now())return old.entry;
   if(pending.has(key))return pending.get(key);
-  const work=readPack(produce.get(key),lulu,comparison).then(entry=>{
+  const work=load(produce.get(key)).then(entry=>{
    // Bound calls even for misses. Existing provider daily limits still apply.
-   const until=entry?Date.parse(entry.checkedAt)+6*3600000:now()+3600000;
+   const until=entry?Date.parse(entry.checkedAt)+lifetime:now()+3600000;
    cache.set(key,{entry,until});
    return entry;
   });

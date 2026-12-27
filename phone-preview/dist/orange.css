@@ -500,3 +500,6 @@ body #screen .recipe-actions .rating-star{width:clamp(26px,8vw,40px);min-height:
 #pack-editor{display:grid;gap:12px}
 #pack-editor .field{display:grid;gap:5px;margin:0}
 #pack-editor p{font-size:13px;margin:0}
+#screen .basket-row .lulu-pack-info{grid-column:2/-1;grid-row:3;display:flex;flex-wrap:wrap;gap:3px 10px;align-items:baseline;color:#745b51;font-size:11px;line-height:1.4;margin-top:2px}
+#screen .basket-row .lulu-pack-info a{color:#21644c;font-weight:600;text-underline-offset:2px;overflow-wrap:anywhere}
+#screen .basket-row .lulu-price-source{font-size:11px;font-weight:650;color:#21644c}

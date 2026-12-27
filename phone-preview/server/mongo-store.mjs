@@ -34,6 +34,14 @@ export async function connectStore(uri,dbName){
         return Object.entries(submission).every(([key,value])=>previous[key]===value);
       }
     },
+    // One shared record per fixed catalogue SKU. Never store customer quantities.
+    async readLuluPack(sku){
+      const doc=await db.collection('lulu_catalogue').findOne({_id:sku});
+      return doc?.entry;
+    },
+    async cacheLuluPack(sku,entry){
+      await db.collection('lulu_catalogue').updateOne({_id:sku},{$set:{entry}},{upsert:true});
+    },
     async reservePriceCredits(day,cost,limit,provider='reef'){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isInteger(cost)||cost<1||!Number.isInteger(limit)||limit<cost)return false;
       const usage=db.collection('price_api_usage'),id=provider+':'+day;
