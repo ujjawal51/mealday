@@ -112,6 +112,8 @@ try{
  await page.getByRole('button',{name:'Method',exact:true}).click();await page.locator('.recipe-instructions').waitFor();
  assert.equal(await page.getByRole('button',{name:'Method',exact:true}).getAttribute('aria-pressed'),'true');
  await page.getByRole('button',{name:'Start cooking',exact:true}).click();await page.locator('.guided-cook').waitFor();
+ await page.locator('.guided-cook .recipe-scene').waitFor();
+ assert.match(await page.locator('.guided-cook .recipe-scene').evaluate(el=>getComputedStyle(el).backgroundImage),/recipe-scenes\.webp/);
  await page.locator('.guided-cook summary').click();
  assert.equal(await page.locator('.guided-cook details[open]').count(),1);
  await page.locator('.guided-cook summary').click();

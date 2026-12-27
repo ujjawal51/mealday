@@ -1,0 +1,66 @@
+/* Phone-first extensions to the Mealday palette. */
+body #screen .daily-budget,body #screen .expiry-alert{width:100%;display:block;border:1px solid #f2dfcc;border-radius:19px;color:#59241b;background:#fff;padding:14px 16px;margin:-6px 0 21px;font-size:13px;text-align:start;line-height:1.35}
+#screen .daily-budget>span,body #screen .expiry-alert{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+#screen .daily-budget strong{font-size:14px}
+#screen .daily-budget b,#screen .daily-budget>span:last-child strong{color:#b53520}
+.daily-budget progress{width:100%;height:9px;border:none;display:block;appearance:none;overflow:hidden;background:#fce7d4;border-radius:10px;accent-color:#ed492f;margin:10px 0}
+.daily-budget progress::-webkit-progress-bar{background:#fce7d4}
+.daily-budget progress::-webkit-progress-value{background:#eb492c;border-radius:10px}
+body #screen .expiry-alert{background:#ffedbe;border:0;margin:0 0 12px}
+body #screen .move-grip{position:absolute;inset-inline-end:3px;top:0;display:grid;place-items:center;min-width:44px;height:44px;border-radius:16px;color:#956659;background:transparent;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;padding:0;border:none}
+body #screen .meal-row:has(.move-grip) .meal-tag{max-width:calc(100% - 32px);display:inline-block;overflow-wrap:anywhere}
+body #screen .meal-row:has(.move-grip) .meal-body{min-width:0}
+body #screen .meal-row.moving{opacity:.48}
+body #screen .meal-row.move-over{outline:2px solid #ec492b;background:#ffedd8}
+.move-preview{position:fixed;top:0;left:0;max-width:min(66vw,280px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#582017;color:white;border-radius:18px;padding:12px 18px;z-index:1000;pointer-events:none;font-size:15px;box-shadow:0 4px 20px #43160640}
+#dialog .move-target,.locale-list button{display:grid;text-align:start;width:100%;border-radius:16px;margin:8px 0;background:#fff;border:1px solid #f0ded4;color:#562017;padding:14px;gap:3px;font:inherit}
+#dialog .move-target span{font-size:14px;color:#775449}
+.locale-list button[aria-pressed=true]{background:#fff0da;border-color:#e94b30;color:#a33320;font-weight:700}
+#dialog .plan-access a{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center;white-space:normal}
+#screen .market-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin:4px 0 10px}
+#screen .market-tools .market-branch{flex:1 1 165px;margin:0;min-width:0;gap:3px}
+#screen .market-tools>.button{margin:0;min-height:42px;background:transparent;border:0;font-size:13px;color:#ad341b;padding:5px 7px}
+#screen .market-tools>.button svg{width:16px}
+#screen .basket-row .ingredient-image.replaced-thumb,#screen .lulu-photo[hidden],.fridge-editor [hidden]{display:none!important}
+body #screen .ingredient-image.lulu-photo{object-fit:contain;border-radius:8px;background:white}
+#screen .kitchen-links{grid-template-columns:repeat(3,minmax(0,1fr))}
+body #screen .kitchen-links .button{font-size:13px;line-height:1.25;min-width:0}
+body #screen .kitchen-links .button:first-child{background:#ffdf87;color:#672119;border-color:#ffdf87}
+#dialog .fridge-actions{display:flex;gap:9px;margin-bottom:12px}
+.fridge-actions label,.fridge-picks button,.food-suggest button,.expiry-line button{display:block;flex:1 1 auto;border:1px solid #f3d7bf;background:#fffdfa;padding:12px 8px;border-radius:15px;text-align:center;font-size:14px;cursor:pointer;color:#953019;font-weight:650}
+.fridge-preview{border-radius:17px;width:100%;height:auto;max-height:28dvh;object-fit:contain;background:#2a1612}
+.fridge-picks,.food-suggest div{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 12px}
+.fridge-picks button,.food-suggest button{padding:8px 10px;border-radius:25px;font-size:13px;flex:none;max-width:100%;white-space:normal}
+.food-suggest{margin:8px 8px 0;color:#63271a;font-size:14px}
+#dialog .fridge-lines section{padding:12px 0;border-top:1px solid #f3d7bf;display:grid;grid-template-columns:1fr 1.2fr;gap:8px}
+.fridge-lines section>div,.expiry-line{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1}
+.fridge-lines section>div button{border:0;background:transparent;font-size:22px;color:#992d19;min-width:40px;min-height:36px}
+#dialog .fridge-lines .field,#dialog .fridge-lines input,#dialog .expiry-field input{min-width:0;width:100%;max-width:100%;margin:0;box-sizing:border-box}
+#dialog .fridge-lines .field{font-size:13px;justify-content:space-between;display:flex;flex-direction:column}
+#dialog .fridge-lines input{padding:8px;font-size:16px;min-height:44px}
+.expiry-line{margin:10px 0;gap:8px}
+.expiry-line button:first-child{display:grid;text-align:start;border:none;background:none;max-width:68%;gap:4px;color:#59241b}
+#screen .step-scene,#screen .recipe-instructions .step-dish{display:block;width:100%;height:auto;aspect-ratio:1.5;object-fit:cover;border-radius:18px;margin:12px 0;position:relative;overflow:hidden}
+#screen .step-scene{background:#fff1d9 url('/cooking-scenes.webp') var(--tech) / 301% 301% no-repeat}
+#screen .step-scene.recipe-scene{background-image:url('/recipe-scenes.webp');background-size:402% 402%}
+#screen .step-scene small{position:absolute;bottom:10px;inset-inline-start:10px;font-size:12px;color:white;background:#35180edb;padding:5px 10px;border-radius:15px;font-weight:600}
+#screen .recipe-instructions li{display:block;line-height:1.52;list-style:decimal;margin-bottom:24px}
+#screen .recipe-instructions ol{counter-reset:cook-step;padding:0}
+#screen .recipe-instructions li:before{counter-increment:cook-step;content:counter(cook-step,decimal-leading-zero);color:#bc371d;font-weight:800}
+#screen .recipe-instructions .step-scene,#screen .recipe-instructions .step-dish{margin-top:6px}
+html[dir=rtl]{--app-font:Tahoma,"Arial",sans-serif}
+html[dir=rtl] :is(h1,h2,h3,strong,small,p,button,span){letter-spacing:normal!important}
+html[dir=rtl] #screen :is(.setting-row,.settings-profile,.db-meal,.db-other,.kitchen-item,.meal-open,.basket-copy,.meal-body,.recipe-instructions){text-align:start}
+html[dir=rtl] .setting-chevron{transform:scaleX(-1)}
+html[dir=rtl] #screen .meal-row>.plan-meal-swap{left:auto;right:calc(var(--thumb) - 24px)}
+html[dir=rtl] :is(.basket-buy-quantity,.overview-cost,.grocery-amount,.daily-budget span span){direction:ltr;unicode-bidi:isolate}
+html[dir=rtl] :is(.recipe-instructions li>span:last-child,.guided-cook>p,.meal-name,.recipe-card h3){unicode-bidi:plaintext}
+@media(max-width:380px){#dialog .fridge-lines section{grid-template-columns:1fr}#screen .market-tools .market-branch{flex-basis:100%}}
+
+html[dir=rtl] .db-meal strong,html[dir=rtl] .basket-needed{unicode-bidi:plaintext}
+html[dir=rtl] .grocery-amount span{direction:rtl}
+html[dir=rtl] .fridge-lines input{direction:ltr}
+
+#dialog .fridge-actions label{position:relative;overflow:hidden;cursor:pointer}
+#dialog .fridge-actions input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#dialog .fridge-actions label:focus-within{outline:2px solid #b93113;outline-offset:2px}

@@ -1,7 +1,7 @@
 // Use the UAE calendar even when a shopper's device is abroad.
-export function dashboard({state,featured,status,esc,icon,button,photo,recipeLabel,mealSlot,homeCard,catalogueNotice}){
+export function dashboard({state,budget,expiry,featured,status,esc,icon,button,photo,recipeLabel,mealSlot,homeCard,catalogueNotice}){
  const p=state.profile, now=new Date(), timeZone='Asia/Dubai';
- const date=now.toLocaleDateString('en-GB',{timeZone,weekday:'long',day:'numeric',month:'short'});
+ const date=now.toLocaleDateString(document.documentElement.lang==='ar'?'ar-AE':'en-GB',{timeZone,weekday:'long',day:'numeric',month:'short'});
  const hour=Number(now.toLocaleTimeString('en-GB',{timeZone,hour:'2-digit',hourCycle:'h23'}));
  const day=(new Date(now.getTime()+4*3600000).getUTCDay()+6)%7;
  const slot=hour<11?'breakfast':hour<16?'lunch':'dinner';
@@ -29,6 +29,7 @@ export function dashboard({state,featured,status,esc,icon,button,photo,recipeLab
  <small>${icon('Clock')}${esc(pick.minutes)} min · ${planned?esc(p.people)+(p.people===1?' serving':' servings'):esc(pick.cuisine)}</small>
  <b>View recipe ${icon('right')}</b></button>`:`<div role="status" class="db-empty">${status||'Finding today’s meal…'}${status?button('Browse recipes','md-search','ghost'):''}</div>`}
  ${others.map(m=>`<button class="db-other" ${recipe(m)}><img src="${esc(photo(m))}" alt=""><span><small>${esc(mealSlot(m.meal))}</small>${title(m)}</span>${icon('right')}</button>`).join('')}
+ ${budget||''}${expiry||''}
  <h2>Quick actions</h2><div class="db-quick">${quick.map(([text,action,symbol])=>`<button data-action="${action}"><span>${icon(symbol)}</span>${text}</button>`).join('')}</div>
  <div class="db-heading"><h2>For you</h2><button data-action="md-meal">See all ${icon('right')}</button></div>
  <div class="db-categories">${['Breakfast','Lunch','Dinner'].map(s=>`<button data-action="md-meal" data-id="${s.toLowerCase()}">${s}</button>`).join('')}</div>

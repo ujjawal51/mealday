@@ -1,0 +1,82 @@
+import {fixturePacks} from './retail-browser-fixture.mjs';
+// Fresh guest on the production entrypoint, with the published catalogue and no external writes.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {chromium} from 'playwright';
+import {createApp} from './app.mjs';
+import {catalogueDocuments} from './recipe-catalogue.mjs';
+const rows=catalogueDocuments();
+const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');
+const origin='http://127.0.0.1:'+server.address().port;
+server.on('request',createApp({qualityFood:fixturePacks,origin,store:{publishedRecipes:async()=>rows,storePriceRecords:async()=>[]}}));
+const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+const meals=['arab-ful','arab-shakshuka'].map((id,day)=>({id,name:['Ful','Shakshuka'][day],day,meal:'dinner',minutes:25,cuisine:'Arab',imageUrl:'/recipes/'+id+'.webp'}));
+const state={profile:{name:'Sam',people:1,budget:120,days:[0,1],mealTypes:['dinner'],city:'Dubai',shop:'Carrefour',diet:'Any',minutes:90,allergies:[]},favorites:[],checked:[],pantry:{},result:{plan:meals.map(m=>({day:m.day,meal:'dinner',recipeId:m.id})),meals,items:[{key:'rice',name:'Basmati rice',need:900,packs:1,pack:1000,cost:14,unit:'g',category:'Pantry'}],pricingMode:'estimate',total:55}};
+const errors=[];
+async function start(data,view){
+ const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',hasTouch:true});
+ page.on('pageerror',e=>errors.push(e.message));
+ page.setDefaultTimeout(7000);
+ await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+ await page.addInitScript(s=>{if(!localStorage.getItem('mealday.android.v1'))localStorage.setItem('mealday.android.v1',JSON.stringify(s));},data);
+ await page.goto(origin+'/#'+view);
+ return page;
+}
+const nav=(page,v)=>page.locator('.nav [data-view="'+v+'"]').click();
+const stored=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));
+const fits=page=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+try{
+ const p=await start(state,'week');
+ await p.locator('[data-move="0"]').waitFor();
+ const grip=p.locator('[data-move="0"]');
+ const a=await grip.boundingBox(),b=await p.locator('.meal-row').nth(1).boundingBox();
+ await p.mouse.move(a.x+a.width/2,a.y+a.height/2);
+ await p.mouse.down();await p.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:10});await p.mouse.up();
+ let changed=await stored(p);
+ assert.equal(changed.result.plan[0].recipeId,meals[1].id);
+ assert.equal(changed.result.meals[0].day,0);
+ assert.deepEqual(changed.result.items,state.result.items);
+ await p.reload();await grip.tap();await p.locator('.move-target').tap();
+ assert.equal((await stored(p)).result.meals[0].id,meals[0].id);
+ await nav(p,'home');await p.locator('.daily-budget progress').waitFor();
+ assert.equal(await p.locator('.daily-budget progress').getAttribute('value'),'55');
+ assert.match(await p.locator('.daily-budget').innerText(),/65.00 left/);
+ await p.locator('[data-action=md-search]').first().click();
+ await p.fill('#search','egg, tomato');
+ await p.locator('.food-suggest button').first().waitFor();
+ await p.locator('.quick-recipe').first().waitFor();
+ assert.deepEqual(...await p.evaluate(()=>['egg, tomato','بيض، طماطم'].map(s=>MealdayUX.matches(s))));
+ await nav(p,'settings');
+ const lang=async i=>{await p.locator('[data-action=language]').click();await p.locator('[data-locale="'+i+'"]').click();};
+ await lang(1);await p.reload();await p.locator('html[dir=rtl] .nav [data-view=home]').waitFor();
+ assert.match(await p.locator('.nav').innerText(),/الرئيسية/);
+ await p.setViewportSize({width:320,height:710});
+ for(const view of ['home','week','shopping','pantry','settings']){
+  await nav(p,view);await p.locator('body[data-view="'+view+'"]').waitFor();
+  assert(await fits(p),'RTL overflow '+view);
+ }
+ await lang(0);await p.locator('html[dir=ltr]').waitFor();
+ await p.locator('[data-action=subscription]').click();
+ assert.equal(await p.locator('.plan-access a').getAttribute('href'),'https://play.google.com/store/account/subscriptions');
+ await p.close();
+ const k=await start({...state,result:null},'home');
+ await nav(k,'pantry');await k.locator('[data-kitchen-item]').first().waitFor({state:'attached'});
+ await k.locator('[data-action=fridge-photo]').click();
+ await k.locator('.fridge-editor input[type=file]').last().setInputFiles(new URL('../dist/groceries/egg.webp',import.meta.url).pathname);
+ await k.locator('.fridge-preview').waitFor();
+ await k.locator('[data-pick=egg]').click();
+ await k.locator('[name=stock]').fill('6');
+ const tomorrow=new Date(Date.now()+28*3600000).toISOString().slice(0,10);
+ await k.locator('[name=expiry]').fill(tomorrow);
+ assert.equal((await stored(k)).pantry.egg,undefined);
+ await k.locator('.fridge-editor [type=submit]').click();
+ await k.locator('.expiry-alert').waitFor();
+ assert.equal((await stored(k)).pantry.egg,6);
+ await k.locator('.expiry-alert').click();
+ const download=k.waitForEvent('download');await k.locator('[data-alert]').first().click();
+ assert.equal((await download).suggestedFilename(),'mealday-expiry.ics');
+ await k.reload();await nav(k,'home');await k.locator('.expiry-alert').waitFor();
+ assert.deepEqual(errors,[]);
+ console.log('Meal moves, weekly budget, ingredient search, Arabic, profile, photo review, expiry and calendar passed.');
+}finally{await browser.close();server.closeAllConnections();server.close();}

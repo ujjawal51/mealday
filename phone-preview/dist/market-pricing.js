@@ -23,10 +23,21 @@
  const signature=(s,location)=>JSON.stringify([s.profile.shop,s.profile.city,branchId(s.profile),location,
   s.result?.plan?.map(p=>[p.recipeId,p.day,p.meal]),s.result?.items?.map(i=>[i.key,i.name,i.unit,i.need]),
   s.extraGroceries?.map(i=>[i.id,i.name,i.quantity])]);
+ // A rearrangement keeps the same recipes, occupied slots and item quantities.
+ function sameBasket(a,b){
+  if(a===b)return true;
+  const canonical=str=>{
+   const parts=JSON.parse(str),plan=parts[4];
+   if(!Array.isArray(plan))return str;
+   parts[4]=[plan.map(x=>x[0]).sort(),plan.map(x=>[x[1],x[2]]).sort()];
+   return JSON.stringify(parts);
+  };
+  return canonical(a)===canonical(b);
+ }
  function receipt(s,location){
   try{
    const r=JSON.parse(read(receiptKey()));
-   if(r&&r.signature===signature(s,location)&&r.at<=Date.now()&&Date.now()-r.at<7*86400000&&
+   if(r&&sameBasket(r.signature,signature(s,location))&&r.at<=Date.now()&&Date.now()-r.at<7*86400000&&
      Number.isSafeInteger(r.total)&&r.total>=0&&r.total<=6000000)return r;
   }catch{}
  }

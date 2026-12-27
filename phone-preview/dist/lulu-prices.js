@@ -1,6 +1,36 @@
 // LuLu product lookup is separate from Mealday's generic grocery estimates.
 (()=>{
  'use strict';
+ // Retailer CDN photos indexed by the numeric product ID, never by a generic ingredient name.
+ const productImages={
+  "18558": "https://bf1af2.akinoncloudcdn.com/products/2024/10/01/151282/21ca3441-41d4-4094-9e88-de02b6a8f39a_size256_cropCenter.jpg",
+  "18574": "https://bf1af2.akinoncloudcdn.com/products/2024/10/01/151300/96e9809f-7585-43b9-a901-b4b9c5fe154e_size256_cropCenter.jpg",
+  "18584": "https://bf1af2.akinoncloudcdn.com/products/2024/10/01/151287/fdfe3c83-8101-4a59-a9b2-e4ca10108121_size256x256.jpg",
+  "18587": "https://bf1af2.akinoncloudcdn.com/products/2024/10/01/151277/1a845ebb-cc3d-4cde-b775-fc40b4fd4335_size256_cropCenter.jpg",
+  "18652": "https://bf1af2.akinoncloudcdn.com/products/2024/10/01/151188/40731652-6590-4443-a875-7278a56188b0_size256x256.jpg",
+  "18796": "https://bf1af2.akinoncloudcdn.com/products/2024/10/01/151145/cdd37573-8241-4d03-b530-5c21548b3ce2_size256_cropCenter.jpg",
+  "19001": "https://bf1af2.akinoncloudcdn.com/products/2024/10/01/146192/2e555051-03d2-47e9-bd9a-f026da57b680_size256x256.jpg",
+  "303991": "https://bf1af2.akinoncloudcdn.com/products/2024/10/01/150734/9394491b-e83e-46a1-814b-6efad55dfb48_size256x256.jpg",
+  "372444": "https://bf1af2.akinoncloudcdn.com/products/2024/10/01/150875/f2be79fb-1e85-46bc-a896-513ddc294e26_size256x256.jpg",
+  "376689": "https://bf1af2.akinoncloudcdn.com/products/2024/10/01/150864/21e13b22-b2d2-4c1d-a586-8ab5e0c1a412_size256x256.jpg",
+  "520922": "https://bf1af2.akinoncloudcdn.com/products/2024/10/01/145504/08b3efe7-86a7-4ef2-ba4e-52d053a85f99_size256x256.jpg"
+};
+ const thumbnails=new WeakMap();
+ function updateImage(row,p){
+  const original=row.querySelector('.ingredient-image:not(.lulu-photo)');
+  if(!original)return;
+  let thumb=thumbnails.get(row);
+  const sku=p?.url?.match(/^https:\/\/gcc\.luluhypermarket\.com\/en-ae\/(?:[^?#]+\/)?p\/(\d+)(?:-ea)?\/?(?:[?#]|$)/i)?.[1];
+  const url=productImages[sku];
+  if(thumb&&thumb.dataset.sku!==sku){thumb.remove();thumbnails.delete(row);thumb=null;}
+  if(!url){original.hidden=false;original.classList.remove('replaced-thumb');return;}
+  if(thumb){if(thumb.dataset.done==='ok')original.classList.add('replaced-thumb');return;}
+  thumb=new Image(96,96);thumb.className='ingredient-image lulu-photo';thumb.alt=p.name;thumb.dataset.sku=sku;thumb.hidden=true;
+  thumb.referrerPolicy='no-referrer';thumb.decoding='async';thumb.loading='eager';
+  thumb.onload=()=>{if(thumb.dataset.done==='failed'||!thumb.isConnected)return;thumb.dataset.done='ok';original.classList.add('replaced-thumb');thumb.hidden=false;};
+  thumb.onerror=()=>{thumb.dataset.done='failed';thumb.hidden=true;original.classList.remove('replaced-thumb');};
+  thumbnails.set(row,thumb);original.after(thumb);thumb.src=url;
+ }
  const subscribers=new Set();
  let pricing;
  const lookups=new Map();
@@ -110,6 +140,7 @@
    const id=input.dataset.grocery,item=items().find(i=>i.key===id),host=input.closest('.priced-grocery-item');if(!item||!host)continue;
    const choice=active(id),primary=host.querySelector('.basket-row .price'),originalRecord=host.querySelector('.store-product-record:not(.lulu-ingredient)');
    const packChoice=choice?.choosePacks,product=(choice?.quote||packChoice)&&choice.products[0];
+   updateImage(host,product);
    if(primary){
     if(!primary.dataset.luluOriginal){primary.dataset.luluOriginal=primary.textContent;primary.dataset.originalSource=primary.dataset.source;}
     primary.classList.toggle('lulu-primary-price',!!product);
@@ -224,6 +255,11 @@
  }
  window.MealdayLuluPrices={
   choice:key=>context===currentKey()?active(key):null,
+  refresh:()=>{
+   for(const [id,choice] of choices)if(choice.source&&!choice.choosePacks)choices.delete(id);
+   for(const [id,row] of lookups)if(!row.pending)lookups.delete(id);
+   schedule();
+  },
   canSearch:()=>!!owner()&&!!provider?.configured,
   setPricing:callbacks=>{pricing=callbacks;},
   check,

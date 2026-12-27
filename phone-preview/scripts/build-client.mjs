@@ -12,6 +12,7 @@ await writeFile(new URL('recipe-photos.js',dist),'export const recipePhotos = '+
 await writeFile(new URL('illustrated-photo-ids.js',dist),'export const illustratedPhotoIds = new Set('+JSON.stringify(imageManifest.images.map(a=>a.id))+');\n');
 await build({entryPoints:[fileURLToPath(new URL('../../src/mealCompleteness.ts',import.meta.url))],bundle:true,platform:'neutral',format:'esm',outfile:fileURLToPath(new URL('meal-completeness.js',dist)),target:['es2020'],minify:true});
 await build({entryPoints:[fileURLToPath(new URL('../source/api.ts',import.meta.url))],bundle:true,platform:'neutral',format:'esm',outfile:fileURLToPath(new URL('api.js',dist)),target:['es2020'],minify:true});
+await import('./build-food-index.mjs');
 const engine=await build({entryPoints:[fileURLToPath(new URL('../dist/recipe-engine-entry.js',import.meta.url))],bundle:true,write:false,format:'iife',target:['es2018'],minify:true,legalComments:'inline'});
 const engineData=engine.outputFiles[0].contents;
 const engineName='engine-'+createHash('sha256').update(engineData).digest('hex').slice(0,12)+'.js';

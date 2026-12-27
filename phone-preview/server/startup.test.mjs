@@ -7,7 +7,7 @@ async function boot(stored=null,{fetch:fetcher=async()=>new Response('{}',{statu
  const classes={toggle(){},contains(){return false;}};
  const node=()=>({innerHTML:'',dataset:{},classList:classes,setAttribute(){},removeAttribute(){},addEventListener(){},focus(){},querySelector(){return null;}});
  const screen=node(),nav=node(),dialog=node(),main=node(),toast=node();
- dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
+ dialog.querySelectorAll=()=>[];dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
  screen.querySelector=s=>s==='.wizard-body'?{scrollTop:0}:null;screen.querySelectorAll=()=>[];
  const nodes={'#screen':screen,'.nav':nav,'#dialog':dialog,'#main':main,'#toast':toast};
  const buttons=['week','recipes','plan','settings'].map(view=>({...node(),dataset:{view},classList:{toggle(){}},setAttribute(){},removeAttribute(){}}));
@@ -15,8 +15,14 @@ async function boot(stored=null,{fetch:fetcher=async()=>new Response('{}',{statu
  const events={};
  const context=vm.createContext({console,Intl,URL,URLSearchParams,Request,Response,AbortController,FormData:class{constructor(form){this.fields=form.fields;}get(key){return this.fields[key]??null;}},crypto,TextEncoder,TextDecoder,HTMLImageElement:class{},setInterval(){},clearInterval(){},setTimeout(){},clearTimeout(){},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},location:{origin:'https://mealday.test',hash:''},history:{replaceState(){}},fetch:fetcher,document:{body:{dataset:{}},hidden:false,querySelector:s=>nodes[s]||null,querySelectorAll:()=>buttons,getElementById:id=>nodes['#'+id],addEventListener:(name,fn)=>{events[name]=fn;}}});
  vm.runInContext('window=this;window.addEventListener=function(name,fn){ };window.scrollTo=function(){};Object.hasOwn=undefined;structuredClone=undefined;',context);
+ context.document.documentElement={};
+ context.MutationObserver=class{observe(){}};
  const html=await readFile(new URL('index.html',dist),'utf8'),entry=html.match(/src="\/(client-[a-f0-9]+\.js)"/)[1];
  assert.ok(html.indexOf('/startup.js')<html.indexOf('/'+entry));
+ for(const script of ['day-tools.js','kitchen-tools.js','languages.js']){
+  assert.ok(html.includes('/'+script)&&html.indexOf('/'+script)<html.indexOf('/'+entry));
+  vm.runInContext(await readFile(new URL(script,dist),'utf8'),context);
+ }
  vm.runInContext(await readFile(new URL('startup.js',dist),'utf8'),context);
  try{vm.runInContext(await readFile(new URL(entry,dist),'utf8'),context);}catch(e){throw Error(e.message);}
  return {screen,buttons,context,storage,events,dialog};
@@ -70,14 +76,14 @@ test('Settings actions open real controls and saved-meal reset preserves notes a
  await events.click({target:{closest:()=>({dataset:{view:'settings'}})}});
  assert.match(screen.innerHTML,/<h1>Settings<\/h1>/);assert.match(screen.innerHTML,/Download kitchen backup/);
  await click('weekly-reminder');assert.match(dialog.innerHTML,/id="reminder-form"/);assert.match(dialog.innerHTML,/type="time"/);assert.match(dialog.innerHTML,/Save reminder/);assert.match(dialog.innerHTML,/Save &amp; download calendar reminder/);
- await click('close');await click('language');assert.match(dialog.innerHTML,/Active language/);
+ await click('close');await click('language');assert.match(dialog.innerHTML,/data-locale="1"[^>]*>العربية/);
  await click('close');await click('edit-name');assert.match(dialog.innerHTML,/id="name-form"/);
  await click('close');await click('cloud-account');assert.match(dialog.innerHTML,/Download kitchen backup/);assert.match(dialog.innerHTML,/Check cloud connection/);
  await click('close');
  await click('reset-suggestions');assert.match(dialog.innerHTML,/confirm-suggestions/);await click('confirm-suggestions');
  await click('rate-app');assert.match(dialog.innerHTML,/Enjoying Mealday/);await click('rating-continue');assert.match(dialog.innerHTML,/feedback-form/);await click('close');
  await click('request-feature');assert.match(dialog.innerHTML,/What would you like Mealday/);await click('close');
- await click('subscription');assert.match(dialog.innerHTML,/No billing is connected/);await click('close');
+ await click('subscription');assert.match(dialog.innerHTML,/play\.google\.com\/store\/account\/subscriptions/);await click('close');
  await click('delete-account');assert.equal(dialog.open,false);assert.doesNotMatch(dialog.innerHTML,/delete-account-form/);
  await click('clear-saved');assert.match(dialog.innerHTML,/confirm-saved/);await click('confirm-saved');
  const saved=JSON.parse(storage.get('mealday.android.v1'));assert.equal(saved.suggestionsReset,true);assert.deepEqual(saved.planHistory,[]);assert.equal(saved.favorites.length,0);assert.equal(saved.recipeJournal.rice.rating,5);assert.equal(saved.recipeJournal.rice.note,'Keep');

@@ -24,11 +24,16 @@ try{
  const context=await browser.newContext({viewport:{width:360,height:740}});
  await context.addCookies([{name:'mealday_session',value:'a'.repeat(43),url:origin}]);
  const page=await context.newPage();page.setDefaultTimeout(6500);
+ await page.route('https://bf1af2.akinoncloudcdn.com/**',route=>route.fulfill({path:new URL('../dist/groceries/carrot.webp',import.meta.url).pathname}));
  await page.goto(origin);await page.waitForSelector('body[data-view="week"]');
  await page.locator('[data-action="go-shopping"]').click();
  const total=async amount=>page.locator('.grocery-bar strong').filter({hasText:'AED '+amount}).waitFor();
  await total('7.82');assert.equal(calls,2);
  assert.equal(await page.locator('.lulu-primary-price').count(),2);
+ await page.locator('.lulu-photo[data-sku="303991"][data-done=ok]').waitFor();
+ assert.equal(await page.locator('.lulu-photo[data-sku="18652"]').count(),1);
+ await page.locator('[data-action="refresh-market"]').click();
+ await total('7.82');
  await page.locator('[data-action="edit-pack"][data-id="carrot"]').click();
  await page.locator('#pack-editor input[name="price"]').fill('3.11');
  await page.locator('#pack-editor input[name="pack"]').fill('250');
