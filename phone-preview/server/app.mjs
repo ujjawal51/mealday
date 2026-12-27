@@ -1,4 +1,4 @@
-import {producePrices} from './lulu-prices.mjs';
+import {producePrices,createLuluCatalogue} from './lulu-prices.mjs';
 import {addGuides} from './market-guides.mjs';
 import {createIngredientIndex} from './ingredient-index.mjs';
 import {findPantryDinners} from './pantry-dinners.mjs';
@@ -56,6 +56,7 @@ async function sendAsset(req,res,file,path){
   res.writeHead(200,{...headers,'Content-Length':bytes.length});res.end(req.method==='HEAD'?undefined:bytes);
 }
 export function createApp({store,origin,marketGuides=async()=>[],production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
+  const cataloguePrices=createLuluCatalogue(luluPrices,comparison);
   const limits=new Map();let dummy,wireCache,browsing;
   // Only discovery shares short-lived public recipe data. Never cache user filters or quotes.
   function browseSnapshot(){
@@ -187,6 +188,10 @@ export function createApp({store,origin,marketGuides=async()=>[],production=fals
             const quote=addGuides(quoteStorePrices(input,records[index],catalogue.ingredients),input,guides);
             return {shop:input.shop,locationName:quote.locationName,item:quote.items[0]};
           })});
+        }
+        if(path==='/api/supermarkets/lulu-catalogue'){
+          if(req.method!=='POST')return send(405,{error:'Send a grocery price request.'},{Allow:'POST'});
+          return send(200,await cataloguePrices(await body(2048,'Price request is too large.')));
         }
         if(path==='/api/store-prices'){
           if(req.method!=='POST')return send(405,{error:'Send a grocery price request.'},{Allow:'POST'});

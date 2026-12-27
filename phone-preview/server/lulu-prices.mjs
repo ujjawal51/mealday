@@ -50,17 +50,22 @@ export function createLuluPrices({key='',reserve,fetchImpl=fetch,now=Date.now}={
    let envelope;
    try{
     const response=await fetchImpl('https://api.reefapi.com/luluhypermarket/v1/'+action,{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-api-key':key},body:JSON.stringify({...args,country:'ae',language:'en',...(action==='search'?{page:1,page_size:10}:{})}),signal:AbortSignal.timeout(15000)});
-    if(!response.ok){if([401,402,403,429].includes(response.status))blockedUntil=now()+60000;fail('LuLu provider could not complete the lookup. Check service credentials or credits.');}
+    if(!response.ok){console.warn('LuluCatalogue ReefAPI HTTP',response.status);if([401,402,403,429].includes(response.status))blockedUntil=now()+60000;fail('LuLu provider could not complete the lookup. Check service credentials or credits.');}
     const decoder=new TextDecoder();let raw='',size=0;for await(const bytes of response.body){size+=bytes.length;if(size>1024*1024)fail('LuLu response was too large.');raw+=decoder.decode(bytes,{stream:true});}
     envelope=JSON.parse(raw+decoder.decode());
    }catch(error){if(error.status)throw error;fail('LuLu price service could not be reached. Please try again.');}
    const data=envelope?.data;
    if(envelope?.ok!==true||envelope?.meta?.mode!=='live'||data?.country!=='ae'||data?.currency!=='AED')fail('LuLu returned an unsupported country, currency or response.');
-   const received=now(),stamp=Date.parse(envelope.meta.fetched_at);
+   // Live, uncached responses may only include latency and a record count.
+   // In that case we know the retrieval time, not the store's last update.
+   const received=now(),stamp=envelope.meta.fetched_at===undefined&&envelope.meta.cache_hit===false
+    ?received:Date.parse(envelope.meta.fetched_at);
    if(!Number.isFinite(stamp)||stamp>received+60000||stamp<received-TTL)fail('LuLu returned a missing or outdated price timestamp.');
    const rows=action==='search'?data.results:[data.product||data];
    if(!Array.isArray(rows))fail('LuLu returned an unsupported product response.');
    const products=rows.slice(0,10).map(normalizeLuluProduct).filter(Boolean);
+   if(action==='search'&&['Carrots','Onion India'].includes(args.query)&&rows.length&&!products.length)
+    console.warn('LuluCatalogue unmatched format',Object.keys(rows[0]||{}).filter(k=>/^[a-z_]{1,32}$/.test(k)));
    if(action==='product'&&(!products.length||products[0].id!==args.product_id))fail('The selected LuLu product could not be verified.');
    const value={...status(),products,checkedAt:new Date(stamp).toISOString(),validUntil:new Date(Math.min(stamp,received)+TTL).toISOString(),cached:false};
    cache.delete(cacheKey);cache.set(cacheKey,value);if(cache.size>100)cache.delete(cache.keys().next().value);
@@ -74,14 +79,17 @@ export function createLuluPrices({key='',reserve,fetchImpl=fetch,now=Date.now}={
 // Only plain produce with one unambiguous retail pack is safe to price without
 // asking the shopper to choose a variety, country of origin or product format.
 const produce=new Map([
- ['carrot',{query:'Carrots',grams:500,name:/^(?:fresh )?carrots?(?: (?:500\s*g|0\.5\s*kg))?$/i}],
- ['onion',{query:'Onion',grams:1000,name:/^(?:fresh )?onions?(?: (?:1000\s*g|1\s*kg))?$/i}]
+ ['carrot',{query:'Carrots',sku:'303991',grams:500,name:/^(?:fresh )?carrots?(?: (?:500\s*g|0\.5\s*kg))?$/i}],
+ ['onion',{query:'Onion India',sku:'18652',grams:1000,name:/^(?:fresh )?onions?(?: india)?(?: (?:1000\s*g|1\s*kg))?$/i}]
 ]);
-export async function producePrices(input,lulu,comparison){
+function validateProduce(input){
  if(input?.shop!=='LuLu'||!Array.isArray(input.items)||input.items.length<1||input.items.length>2||
     new Set(input.items.map(i=>i?.key)).size!==input.items.length||
     !input.items.every(i=>produce.has(i?.key)&&i.unit==='g'&&i.pack===produce.get(i.key).grams&&Number.isFinite(i.need)&&i.need>0&&i.need<=1e6))
    fail('Choose a supported LuLu produce pack.',400);
+}
+export async function producePrices(input,lulu,comparison){
+ validateProduce(input);
  const rows=await Promise.all(input.items.map(async row=>{
   const spec=produce.get(row.key);
   const eligible=p=>spec.name.test(p.name)&&p.pack?.unit==='g'&&p.pack.quantity===spec.grams&&p.url&&luluPackQuote(p,row.need,'g');
@@ -109,4 +117,62 @@ export async function producePrices(input,lulu,comparison){
   return null;
  }));
  return {items:rows.filter(Boolean)};
+}
+
+// Only two fixed public SKUs can trigger shared lookups. No customer text,
+// quantities, location or account information is sent to either supplier.
+function exactPack(product,spec){
+ if(!spec.name.test(product.name)||!sourceUrl(product.url))return false;
+ const code=new URL(product.url).pathname.match(/\/p\/(\d+)(?:-ea)?\/?$/i)?.[1];
+ return code===spec.sku&&product.pack?.unit==='g'&&product.pack.quantity===spec.grams;
+}
+async function readPack(spec,lulu,comparison){
+ if(lulu?.status().configured){
+  try{
+   const data=await lulu.search({query:spec.query});
+   const hits=data.products.filter(p=>exactPack(p,spec));
+   if(hits.length===1)return {product:hits[0],source:'ReefAPI',checkedAt:data.checkedAt};
+   if(hits.length>1)return null;
+   console.warn('LuluCatalogue no exact match',spec.sku,data.products.map(p=>[p.sku,p.name.slice(0,60),p.packLabel,p.inStock]));
+  }catch(error){console.warn('LuluCatalogue ReefAPI',spec.sku,error.status?error.message:'Lookup unavailable');}
+ }
+ if(comparison?.status().configured){
+  try{
+   const data=await comparison.compare({query:spec.query+' '+(spec.grams===1000?'1 kg':'500 g'),need:spec.grams,unit:'g'});
+   const hits=data.matches.flatMap(m=>m.offers.filter(o=>o.store==='LuLu').map(o=>({...o,packLabel:m.size,pack:plainPack(m.size),
+    currency:'AED',stock:null,maxOrderQuantity:null,id:spec.sku}))).filter(p=>exactPack(p,spec));
+   if(hits.length===1)return {product:hits[0],source:'AZ Labs',checkedAt:hits[0].checkedAt};
+   console.warn('LuluCatalogue AZ Labs unmatched',spec.sku,data.matches.map(m=>[m.size,m.offers.map(o=>o.store)]));
+  }catch(error){console.warn('LuluCatalogue AZ Labs',spec.sku,error.status?error.message:'Lookup unavailable');}
+ }
+ return null;
+}
+export function createLuluCatalogue(lulu,comparison,now=Date.now){
+ const cache=new Map(),pending=new Map();
+ async function lookup(key){
+  const old=cache.get(key);
+  if(old&&old.until>now())return old.entry;
+  if(pending.has(key))return pending.get(key);
+  const work=readPack(produce.get(key),lulu,comparison).then(entry=>{
+   // Bound calls even for misses. Existing provider daily limits still apply.
+   const until=entry?Date.parse(entry.checkedAt)+6*3600000:now()+3600000;
+   cache.set(key,{entry,until});
+   return entry;
+  });
+  pending.set(key,work);
+  try{return await work;}finally{pending.delete(key);}
+ }
+ return async input=>{
+  validateProduce(input);
+  const rows=await Promise.all(input.items.map(async ({key,need})=>{
+   const entry=await lookup(key);
+   if(!entry)return null;
+   const {product,source,checkedAt}=entry,until=cache.get(key).until;
+   const quote=luluPackQuote(product,need,'g');
+   if(!quote||!Number.isFinite(until)||until<=now())return null;
+   return {key,quote,products:[product],source,checkedAt,validUntil:new Date(until).toISOString(),
+    locationVerified:false,checkoutVerified:false};
+  }));
+  return {items:rows.filter(Boolean)};
+ };
 }

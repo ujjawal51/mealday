@@ -51,7 +51,7 @@ export function createSupermarketComparison({key='',reserve,fetchImpl=fetch,now=
         const url=new URL('https://azlabs.ai/api/v1/grocery/compare');
         url.search=new URLSearchParams({country:'ae',q:query,limit:'5'});
         const response=await fetchImpl(url,{headers:{Authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(12000)});
-        if(!response.ok)fail('Supermarket comparison is unavailable. Try again later.');
+        if(!response.ok){console.warn('LuluCatalogue AZ Labs HTTP',response.status);fail('Supermarket comparison is unavailable. Try again later.');}
         let raw='',size=0;
         const decoder=new TextDecoder();
         for await(const bytes of response.body){

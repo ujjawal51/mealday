@@ -80,3 +80,29 @@ test('Only matching UAE LuLu offers can fill a missing produce price from AZ Lab
  assert.equal(items[0].source,'AZ Labs');
  assert.equal(items[0].quote.subtotal,5.65);
 });
+
+test('Guest catalogue uses only fixed UAE SKUs and caches products separately from shopper totals',async()=>{
+ const calls=[];
+ const luluPrices=createLuluPrices({key:'fixture',reserve:async()=>true,fetchImpl:async(_,init)=>{
+  const {query}=JSON.parse(init.body);calls.push(query);
+  const carrot=query==='Carrots';
+  const item=row({sku:carrot?'303991':'18652',name:carrot?'Carrots 500 g':'Onion India 1 kg',pack_size:carrot?'500 g':'1 kg',
+   url:'https://gcc.luluhypermarket.com/en-ae/p/'+(carrot?'303991-ea/':'18652-ea/'),price:carrot?3.17:4.65});
+  const data=envelope([row(),item]);data.meta={mode:'live',cache_hit:false};
+  return Response.json(data);
+ }});
+ const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');
+ const origin='http://127.0.0.1:'+server.address().port;server.on('request',createApp({store:{},origin,luluPrices}));
+ try{
+  const post=(items,from=origin)=>fetch(origin+'/api/supermarkets/lulu-catalogue',{method:'POST',headers:{Origin:from,'Content-Type':'application/json'},body:JSON.stringify({shop:'LuLu',items})});
+  const items=[{key:'carrot',unit:'g',need:480,pack:500,query:'IGNORE'},{key:'onion',unit:'g',need:900,pack:1000}];
+  assert.equal((await post(items,'https://example.org')).status,403);
+  assert.equal((await post([{...items[0],key:'tomato'}])).status,400);
+  assert.equal(calls.length,0);
+  const [first,second]=await Promise.all([post(items),post([{...items[0],need:750}])]);
+  assert.deepEqual((await first.json()).items.map(i=>i.quote.subtotal),[3.17,4.65]);
+  assert.equal((await second.json()).items[0].quote.subtotal,6.34);
+  assert.equal((await (await post([{...items[0],need:5000}])).json()).items.length,0);
+  assert.deepEqual(calls,['Carrots','Onion India']);
+ }finally{server.closeAllConnections();server.close();}
+});
