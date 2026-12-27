@@ -5,7 +5,7 @@ import {once} from 'node:events';
 import {chromium} from 'playwright';
 import {createApp} from './app.mjs';
 import {createLuluPrices} from './lulu-prices.mjs';
-let calls=0,fail=false,userId='fixture';const state={profile:{name:'Test chef',shop:'LuLu',city:'Dubai',people:1,days:[0],mealTypes:['dinner'],budget:100},favorites:[],pantry:{},checked:[],result:{total:16,meals:[],plan:[],items:[{key:'tomato',name:'Tomatoes',unit:'g',required:750,need:600,have:150,packs:2,pack:500,cost:10,category:'Vegetables'},{key:'peas',name:'Frozen peas',unit:'g',need:210,have:0,packs:1,pack:400,cost:6,category:'Vegetables'}]}};
+let calls=0,fail=false,userId='fixture';const state={profile:{name:'Test chef',shop:'LuLu',city:'Dubai',people:1,days:[0],mealTypes:['dinner'],budget:100},favorites:[],pantry:{},checked:[],result:{total:16,meals:[],plan:[],items:[{key:'fixture-tomato',name:'Tomatoes',unit:'g',required:750,need:600,have:150,packs:2,pack:500,cost:10,category:'Vegetables'},{key:'peas',name:'Frozen peas',unit:'g',need:210,have:0,packs:1,pack:400,cost:6,category:'Vegetables'}]}};
 const product={product_id:'test-tomato',sku:'123',name:'Tomato Jordan 500 g',pack_size:'500 g',price:3.48,currency:'AED',url:'https://gcc.luluhypermarket.com/en-ae/tomato/p/123/',in_stock:true,stock:10};
 const luluPrices=createLuluPrices({key:'PRIVATE_FIXTURE_KEY',reserve:async()=>true,fetchImpl:async(url,init)=>{
  calls++;if(fail)throw Error('PRIVATE_FIXTURE_KEY');const large={...product,product_id:'large',name:'Tomato 1.5 kg',pack_size:'1.5 kg',price:11.95};const data={country:'ae',currency:'AED',...(url.endsWith('/search')?{results:[product,large]}:{product:JSON.parse(init.body).product_id==='large'?large:product})};
@@ -27,24 +27,24 @@ try{
  await page.getByRole('button',{name:'Use this product',exact:true}).first().click();
  await page.waitForFunction(()=>document.querySelector('.basket-row .price')?.textContent.includes('AED 6.96'));
  assert.match(await page.locator('.lulu-ingredient').first().innerText(),/2 × 500 g/);
- assert.equal(await page.locator('.basket-buy-quantity').first().innerText(),'2 × 500 g');
+ assert.equal(await page.locator('.basket-buy-quantity').first().innerText(),'2 × 500 g · AED 3.48 each');
  assert.match(await page.locator('.lulu-old-estimate').innerText(),/AED 10.00/);
- assert.match(await page.locator('.shopping-head strong').innerText(),/AED 12.96/);
- assert.match(await page.locator('.shopping-head .section-caption').textContent(),/includes estimates/);
- assert.match(await page.locator('.basket-row .price').last().innerText(),/AED 6.00/);
+ assert.match(await page.locator('.shopping-head strong').innerText(),/AED 6.96/);
+ assert.match(await page.locator('.shopping-head .section-caption').textContent(),/LuLu UAE online subtotal/);
+ assert.match(await page.locator('.basket-row .price').last().innerText(),/Check price/);
  assert.equal(await page.locator('.priced-grocery-item').first().locator('.store-product-record:not(.lulu-ingredient)').isVisible(),false);
  await page.getByRole('button',{name:'Change / recheck LuLu product',exact:true}).click();
  await page.getByRole('button',{name:'Use this product',exact:true}).last().click();
  await page.waitForFunction(()=>document.querySelector('.basket-row .price')?.textContent.includes('AED 11.95'));
  assert.match(await page.locator('.lulu-ingredient').first().innerText(),/1 × 1.5 kg/);
  assert.equal(await page.locator('.basket-buy-quantity').first().innerText(),'1.5 kg');
- assert.match(await page.locator('.shopping-head strong').innerText(),/AED 17.95/);
+ assert.match(await page.locator('.shopping-head strong').innerText(),/AED 11.95/);
  assert.match(await page.locator('#lulu-price-panel').innerText(),/delivery area.*not verified/);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- // Restore the estimates when references expire, without spending credits.
+ // Remove expired quotes when references expire, without spending credits.
  await page.evaluate(()=>{window.realTestNow=Date.now;Date.now=()=>window.realTestNow()+360000;window.dispatchEvent(new Event('focus'));});
- await page.waitForFunction(()=>document.querySelector('.basket-row .price')?.textContent==='AED 10.00');
- assert.match(await page.locator('.shopping-head strong').innerText(),/AED 16/);
+ await page.waitForFunction(()=>document.querySelector('.basket-row .price')?.textContent==='Check price');
+ assert.match(await page.locator('.shopping-head strong').innerText(),/—/);
  assert.equal(await page.locator('.lulu-old-estimate').count(),0);
  await page.evaluate(()=>{Date.now=window.realTestNow;});
  // With a fully matched single-item basket, label the total as a LuLu reference subtotal.
@@ -61,8 +61,8 @@ try{
  await page.locator('#lulu-product-dialog button[type="submit"]').click();
  await page.waitForFunction(()=>document.querySelector('#lulu-product-dialog [role="status"]')?.textContent.includes('could not be reached'));
  assert.match(await page.locator('.lulu-selected-total').innerText(),/No LuLu products/);
- assert.match(await page.locator('.basket-row .price').innerText(),/AED 10.00/);
- assert.equal(await page.locator('.shopping-head .section-caption').textContent(),'Planning catalogue estimate');
+ assert.match(await page.locator('.basket-row .price').innerText(),/Check price/);
+ assert.equal(await page.locator('.shopping-head .section-caption').textContent(),'LuLu UAE online subtotal');
  assert.equal(await page.locator('.basket-price-kind').innerText(),'Catalogue estimate');
  assert(!await page.content().then(s=>s.includes('PRIVATE_FIXTURE_KEY')));
  // The preferred-store action stays with LuLu and uses the same exact-product picker.

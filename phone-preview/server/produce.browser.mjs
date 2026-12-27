@@ -63,9 +63,49 @@ try{
  await guest.route('**/api/supermarkets/lulu-catalogue',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
  await guest.reload();
  await guest.getByText('LuLu price unavailable').first().waitFor();
- assert.equal(await guest.locator('.grocery-bar strong').textContent(),'AED 8.50');
+ assert.equal(await guest.locator('.grocery-bar strong').textContent(),'—');
+ assert.equal(await guest.locator('[data-source="Your price"]').count(),2);
  await guest.evaluate(()=>{const real=Date.now;Date.now=()=>real()+86401000;window.dispatchEvent(new Event('focus'));});
- await guest.locator('.grocery-bar strong').filter({hasText:'AED 8.00'}).waitFor();
+ await guest.locator('.grocery-bar strong').filter({hasText:'—'}).waitFor();
  assert.equal(calls,2);
+ // A second mobile list has a count-based recipe, a multi-pack and an unpriced item.
+ const veg=await browser.newPage({viewport:{width:360,height:800}});
+ veg.setDefaultTimeout(7500);
+ const vegetables=[
+  ['carrot','Carrots',500,3],['pepper','Bell pepper',500,7],['kg-b981e5a260df','Green beans (French Beans)',500,7],
+  ['lemon','Lemon',3,4],['onion','Onion',1000,5],['cucumber','Cucumber',1000,8],['eggplant','Aubergine',500,5],['tomato','Tomatoes',500,5],['other','Other',500,12]
+ ].map(([key,name,need,cost])=>({key,name,need,cost,unit:key==='lemon'?'lemons':'g',pack:key==='lemon'?3:key==='onion'?1000:500,packs:key==='cucumber'?2:1,category:'Vegetables'}));
+ await veg.addInitScript(data=>localStorage.setItem('mealday.android.v1',JSON.stringify(data)),{...state,profile:{...state.profile,city:'Abu Dhabi'},result:{...state.result,items:vegetables}});
+ await veg.route('**/api/supermarkets/lulu-catalogue',route=>{
+  const {items}=route.request().postDataJSON();
+  assert(items.length<=2);
+  return route.fulfill({json:{items:items.map(({key,pack})=>{
+   const choosePacks=key==='lemon',grams=key==='kg-b981e5a260df'?250:choosePacks?500:pack;
+   const packs=key==='cucumber'||key==='kg-b981e5a260df'?2:1;
+   const product={id:key,name:vegetables.find(v=>v.key===key).name+' '+grams+' g',url:'https://gcc.luluhypermarket.com/en-ae/fixture',price:2.51,currency:'AED',packLabel:grams+' g',inStock:true,stock:4,maxOrderQuantity:2};
+   return {key,choosePacks,products:[product],quote:choosePacks?null:{packs,subtotal:packs*2.51},source:'ReefAPI',checkedAt:new Date().toISOString(),validUntil:new Date(Date.now()+300000).toISOString()};
+  })}});
+ });
+ await veg.goto(origin+'/#shopping');
+ const bar=veg.locator('.grocery-bar');
+ await bar.getByText('Subtotal · 7/9 priced').waitFor();
+ assert.equal(await bar.locator('strong').innerText(),'AED 22.59');
+ assert.equal(await veg.locator('.basket-row .lulu-primary-price').count(),8);
+ assert.equal(await veg.locator('.basket-row .price[data-id="other"]').innerText(),'Check price');
+ assert.match(await veg.locator('.basket-row .price[data-id="lemon"]').innerText(),/Per 500 g/);
+ const count=veg.locator('.lulu-pack-count');
+ assert.equal(await count.locator('option').count(),3);
+ await count.selectOption('2');
+ await bar.getByText('Subtotal · 8/9 priced').waitFor();
+ assert.equal(await bar.locator('strong').innerText(),'AED 27.61');
+ assert.equal(await veg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await veg.getByRole('button',{name:'Shop at LuLu'}).click();
+ await veg.locator('.sw-total strong').filter({hasText:'AED 27.61 · 8/9 items priced'}).waitFor();
+ await veg.getByRole('button',{name:'Back to grocery list'}).click();
+ await count.selectOption('');
+ await bar.getByText('Subtotal · 7/9 priced').waitFor();
+ await veg.locator('[data-grocery="cucumber"]').check();
+ await bar.getByText('Subtotal · 6/8 priced').waitFor();
+ assert.equal(await bar.locator('strong').innerText(),'AED 17.57');
  console.log('LuLu exact packs, personal prices, quantities, bought items, shop isolation, confirmation, refresh and expiry passed.');
 }finally{await browser.close();server.closeAllConnections();server.close();}

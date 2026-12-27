@@ -39,17 +39,16 @@ export function mount(host,{retailer,url,rows,extras,profile,back}){
   buttons.forEach((button,index)=>{button.onclick=()=>lulu?.open(rows[index],{manual:true});});
   function update(){
     const configured=lulu?.configured();
-    const status=configured?'Search for the product and pack you want.':configured===undefined&&lulu?'Checking LuLu price lookup…':'Price lookup unavailable. Use the LuLu website links below.';
+    const status=configured&&!lulu?.canSearch()?'Check remaining products on the LuLu website.':configured?'Search for the product and pack you want.':configured===undefined&&lulu?'Checking LuLu price lookup…':'Price lookup unavailable. Use the LuLu website links below.';
     if(progress.textContent!==status)progress.textContent=status;
-    let matched=0,cents=0,personal=false;
+    let matched=0,cents=0;
     rows.forEach((row,index)=>{
-      const choice=lulu?.choice(row.key),local=choice?.quote?null:lulu?.personal?.(row.key),product=choice?.products[0],quote=local||choice?.quote;
-      if(local)personal=true;
+      const choice=lulu?.choice(row.key),local=choice?.quote||choice?.choosePacks?null:lulu?.personal?.(row.key),product=choice?.products[0],quote=choice?.quote;
       if(quote){matched++;cents+=Math.round(quote.subtotal*100);}
-      const html=local?'<p class="sw-price">'+local.packs+' × '+escape(local.packLabel)+' · '+money(local.subtotal)+'</p><small>Your price · Edit in Grocery list</small>':product
+      const html=local?'<p class="sw-price">'+local.packs+' × '+escape(local.packLabel)+' · '+money(local.subtotal)+'</p><small>Your price · Excluded from LuLu subtotal</small>':product
         ? retailerLink(product.url,product.name)+'<p class="sw-price">'+(quote
           ? quote.packs+' × '+escape(product.packLabel)+' · '+money(quote.subtotal)
-          : money(product.price)+' per '+escape(product.packLabel)+' · pack total unavailable')+'</p>'+
+          : money(product.price)+' per '+escape(product.packLabel)+(choice.choosePacks?' · Choose packs in Grocery list':' · pack total unavailable'))+'</p>'+
           '<small>'+escape(product.inStock===true?'Catalogue reports in stock':product.inStock===false?'Catalogue reports out of stock':'Catalogue stock unknown')+
           ' · '+escape(checkedTime.format(new Date(choice.checkedAt)))+' UAE</small>'
         : '<p class="sw-product">Choose a product</p>';
@@ -59,9 +58,9 @@ export function mount(host,{retailer,url,rows,extras,profile,back}){
       }
       const button=buttons[index], label=product?'Show alternatives':'Find LuLu products';
       if(button.textContent!==label)button.textContent=label;
-      button.disabled=!configured;button.hidden=!!local;
+      button.disabled=!configured;button.hidden=!lulu?.canSearch();
     });
-    const label=host.querySelector('.sw-total small'),caption=personal?'LuLu subtotal · includes your prices':'LuLu catalogue subtotal';
+    const label=host.querySelector('.sw-total small'),caption='LuLu catalogue subtotal';
     if(label.textContent!==caption)label.textContent=caption;
     const text=matched
       ? money(cents/100)+' · '+matched+'/'+(rows.length+extras.length)+' items priced'
