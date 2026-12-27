@@ -16,7 +16,7 @@ try{
  await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();
  await page.waitForFunction(()=>[...document.querySelectorAll('.ingredient-image')].every(img=>img.matches("img")?img.complete&&img.naturalWidth>0:getComputedStyle(img).backgroundImage!=="none"));
  assert.equal(await page.locator('.priced-grocery-item').count(),8);assert.match(await page.locator('.shopping-progress-label').innerText(),/0 \/ 8 items bought/);
- assert.match(await page.locator('.grocery-group').first().locator('h3').innerText(),/FRUIT & VEG/);
+ assert.match(await page.locator('.grocery-group').first().locator('h3').innerText(),/Fruit & veg/);
  assert.equal(await page.locator('.ingredient-image').first().getAttribute('src'),'/groceries/onion.webp');
  assert.equal(await page.locator('.basket-buy-quantity').first().innerText(),'1,000 g');
  assert.equal(await page.locator('.basket-row .price').first().isVisible(),true);
@@ -27,7 +27,9 @@ try{
    const bar=page.locator('.grocery-bar');
    const top=await bar.boundingBox();
    assert(top.y+top.height<=(await page.locator('.grocery-controls').boundingBox()).y);
-   assert.equal(await bar.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(0, 69, 47)');
+   assert.equal(await bar.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 206, 88)');
+   assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 248, 233)');
+   assert.equal(await bar.locator('button').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(205, 48, 28)');
    await page.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
    const after=await bar.boundingBox(),last=await page.locator('.priced-grocery-item').last().boundingBox();
    assert(after.y>=0&&after.y<=top.y);
@@ -42,6 +44,7 @@ try{
  if(process.env.SHOPPING_SCREENSHOT==='1')console.log('SHOPPING_SCREENSHOT '+(await page.screenshot()).toString('base64'));
  await page.getByRole('checkbox',{name:'Bought Onion',exact:true}).check();
  assert.equal(await page.locator('.grocery-bar strong').innerText(),'AED 48.00');
+ assert.equal(await page.locator('.basket-row.checked input').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(205, 48, 28)');
  await page.waitForFunction(()=>document.querySelector('.shopping-progress').value===1);
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'To buy',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),7);
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Bought',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),1);

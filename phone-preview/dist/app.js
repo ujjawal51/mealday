@@ -1018,10 +1018,9 @@ function groceryBar(cart,store){
  const direct=state.profile.shop===qualityFoodName&&!cart?.loading&&cart?.quote.canOpenDirect;
  const title=direct?'Checkout':store===qualityFoodName?'Review cart':'Shop ingredients';
  const shopLabel=direct?'Checkout at QualityFood':'Shop at '+esc(store);
- const carrot='<svg class="shop-carrot" viewBox="0 0 24 26" aria-hidden="true"><path fill="#84dc43" d="M11.5 12C9 11 3 7 4 5c1-2 4 0 6 2C9 3 10 0 12 0s3 4 2 7c3-3 6-4 7-2 1 2-5 6-8 7z"/><path fill="#ff962c" d="M3 21c0-5 4-9 9-9s9 4 9 9c0 2-18 2-18 0z"/></svg>';
- return `<aside class="grocery-bar">
-   ${button(carrot+title+icon('external'),direct?'order-week':'shop-week','grocery-shop-week','','aria-label="'+shopLabel+'"')}
-   <div aria-live="polite" class="grocery-amount"><span>${caption}</span><strong>${cents===null?'—':'AED '+priceMoney(cents/100)}</strong></div></aside>`;
+ return `<div class="grocery-sticky"><aside class="grocery-bar">
+   <div aria-live="polite" class="grocery-amount"><span>${caption}</span><strong>${cents===null?'—':'AED '+priceMoney(cents/100)}</strong></div>
+   ${button(title,direct?'order-week':'shop-week','grocery-shop-week','shopping','aria-label="'+shopLabel+'"')}</aside></div>`;
 }
 window.MealdayLuluPrices?.setPricing({
   personal:key=>{const item=shoppingItems().find(i=>i.key===key);return item&&localPack(item);},
@@ -1034,7 +1033,7 @@ window.MealdayLuluPrices?.subscribe(()=>{
  if(!bar||view!=='shopping'||state.profile.shop!=='LuLu')return;
  const [label,cents]=groceryTotal(null);
  const amount=cents===null?'—':'AED '+priceMoney(cents/100);
- const caption=bar.querySelector('span'),value=bar.querySelector('strong');
+ const caption=bar.querySelector('.grocery-amount span'),value=bar.querySelector('.grocery-amount strong');
  if(caption.textContent!==label)caption.textContent=label;
  if(value.textContent!==amount)value.textContent=amount;
 });
@@ -1143,7 +1142,7 @@ function openCheckoutComparison(){
     '<button type="submit" class="button green wide">Compare totals</button><p><output aria-live="polite"></output></p></form>');
 }
 function addGrocery(){
- return '<section class="add-grocery-page"><div class="grocery-sheet-handle" aria-hidden="true"></div><header class="add-grocery-header">'+button('←','grocery-cancel','grocery-back','','aria-label="Back to grocery list"')+'<h1>Add groceries</h1></header><form id="extra-grocery-form"><label class="field" for="grocery-item">Item</label><input id="grocery-item" class="control" name="item" required maxlength="80" placeholder="e.g. Bananas" autocomplete="off"><label class="field" for="grocery-quantity">Quantity (optional)</label><input id="grocery-quantity" class="control" name="quantity" maxlength="80" placeholder="e.g. 2 lb" autocomplete="off"><button class="button green wide" type="submit" disabled>Add to list</button></form></section>';
+ return '<section class="add-grocery-page"><header class="add-grocery-header">'+button('','grocery-cancel','grocery-back','back','aria-label="Back to grocery list"')+'<h1>Add groceries</h1></header><form id="extra-grocery-form"><label class="field" for="grocery-item">Item</label><input id="grocery-item" class="control" name="item" required maxlength="80" placeholder="e.g. Bananas" autocomplete="off"><label class="field" for="grocery-quantity">Quantity (optional)</label><input id="grocery-quantity" class="control" name="quantity" maxlength="80" placeholder="e.g. 2 lb" autocomplete="off"><button class="button green wide" type="submit" disabled>Add to list</button></form></section>';
 }
 function extraGroceryList(cart,actions){
  const items=(state.extraGroceries||[]).filter(i=>shoppingVisible(i.checked));

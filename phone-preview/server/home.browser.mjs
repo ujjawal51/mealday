@@ -27,6 +27,8 @@ try {
    await page.screenshot({path:process.env.MEALDAY_SCREEN_DIR+'/mm'+name+'.png'});
   }
  };
+ // Use a UAE weekday evening so the breakfast card is first in the saved-meal test.
+ await page.clock.setFixedTime(new Date('2026-12-22T15:00:00Z'));
  await page.goto(origin);
  await action('entry-options').waitFor();
  await check('welcome');
