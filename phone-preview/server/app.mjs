@@ -56,7 +56,7 @@ async function sendAsset(req,res,file,path){
   }
   res.writeHead(200,{...headers,'Content-Length':bytes.length});res.end(req.method==='HEAD'?undefined:bytes);
 }
-export function createApp({store,origin,branchPrices,marketGuides=async()=>[],production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,pinPrices=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
+export function createApp({store,origin,branchPrices,marketGuides=async()=>[],production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,pinPrices=null,careem=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
   async function reference(input,rows){
     const date=Math.max(0,...rows.filter(r=>!r.url).map(r=>r.time));
     return branchPrices?.(input,date);
@@ -281,6 +281,9 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           const value=await body(525000,'Meal photo is too large.');
           return send(200,await photoCalories.estimate(String(session.userId),value?.image));
         }
+        if(path==='/api/quick-delivery'&&req.method==='GET'){
+          return send(200,{shops:pinPrices?.quickShops||[],careem:!!careem,connected:!!(session&&careem?.connected(digest(rawCookie))),signedIn:!!session});
+        }
         if(path==='/api/account'&&req.method==='GET')return send(200,{user:session?{id:session.userId,email:session.email,emailVerified:!!accountUser.emailVerifiedAt,authMethod:session.authMethod||'password'}:null,csrf:session?.csrf||null,allowRegistration:false,googleSignIn:!!googleAuth});
         if(path==='/api/auth/google/challenge'&&req.method==='GET'){
           if(!googleAuth)return send(503,{error:'Google sign-in is being configured. Please try again later.'});
@@ -310,7 +313,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
             return send(200,{reauthenticated:true},{'Set-Cookie':googleCookie('',0)});
           }
           const user=await store.googleUser(claims,{allowRegistration});
-          if(rawCookie)await store.deleteSession(digest(rawCookie));
+          if(rawCookie){careem?.forget(digest(rawCookie));await store.deleteSession(digest(rawCookie));}
           const secret=token(),csrf=token();await store.saveSession({_id:digest(secret),userId:user._id,email:user.email,csrf,authMethod:'google',authVersion:user.authVersion||0,expiresAt:new Date(Date.now()+7*DAY)});
           return send(200,{user:{id:user._id,email:user.email,authMethod:'google'},csrf},{'Set-Cookie':[cookie(secret,7*86400),googleCookie('',0)]});
         }
@@ -332,20 +335,27 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
             const matches=await passwordMatches(password,user?.password||user||dummy);
             if(!user||!matches)return send(401,{error:'Email or password is incorrect.'});
           }
-          if(rawCookie)await store.deleteSession(digest(rawCookie));
+          if(rawCookie){careem?.forget(digest(rawCookie));await store.deleteSession(digest(rawCookie));}
           const secret=token(),csrf=token();await store.saveSession({_id:digest(secret),userId:user._id,email,csrf,authVersion:user.authVersion||0,expiresAt:new Date(Date.now()+7*DAY)});
           return send(200,{user:{id:user._id,email,emailVerified:!!user.emailVerifiedAt},csrf},{'Set-Cookie':cookie(secret,7*86400)});
         }
         if(!session)return send(401,{error:'Sign in to access your backup.'});
         if(req.method!=='GET'&&req.headers['x-csrf-token']!==session.csrf)return send(403,{error:'Session verification failed. Refresh and try again.'});
-        if(path==='/api/supermarkets/pin-prices'){
+        if(path==='/api/supermarkets/pin-prices'||path==='/api/quick-delivery'){
+          const quick=path==='/api/quick-delivery';
           if(req.method!=='POST')return send(405,{error:'Use POST for delivery prices.'},{Allow:'POST'});
-          if(!pinPrices)return send(503,{error:'Delivery pin lookup unavailable.'});
-          const input=await body(1024,'Invalid delivery request.');
-          const stamp=Date.now(),key='pin:'+session.userId;
+          const input=await body(quick?8192:1024,'Invalid delivery request.');
+          const quik=quick&&input?.shop==='Careem Quik';
+          const stamp=Date.now(),key=(quik?'careem:':'pin:')+session.userId;
           if(limits.size>=10000)limits.clear();
           if(!(limits.get(key)?.until>stamp))limits.set(key,{count:0,until:stamp+60000});
           if(++limits.get(key).count>8)return send(429,{error:'Wait a minute before another price check.'});
+          if(quik){
+            if(!careem)return send(503,{error:'Careem connection unavailable.'});
+            return send(200,await careem.handle(digest(rawCookie),input));
+          }
+          if(!pinPrices)return send(503,{error:'Delivery pin lookup unavailable.'});
+          if(quick)return send(200,await pinPrices.quick(input));
           const {ingredients}=await liveCatalogue(store);
           return send(200,await pinPrices.lookup(input,ingredients));
         }
@@ -368,10 +378,11 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           // The authenticated session identifies the owner. Origin, JSON and CSRF
           // checks above still protect this one-click destructive action.
           await body();
+          careem?.forget(digest(rawCookie));
           if(!await store.deleteAccount(session.userId,accountUser.authVersion||0))return send(409,{error:'Your account changed. Sign in again before deleting it.'});
           return send(200,{ok:true,deleted:true},{'Set-Cookie':cookie('',0)});
         }
-        if(path==='/api/auth/logout'&&req.method==='POST'){await store.deleteSession(digest(rawCookie));return send(200,{ok:true},{'Set-Cookie':cookie('',0)});}
+        if(path==='/api/auth/logout'&&req.method==='POST'){careem?.forget(digest(rawCookie));await store.deleteSession(digest(rawCookie));return send(200,{ok:true},{'Set-Cookie':cookie('',0)});}
         if(path==='/api/kitchen'&&req.method==='GET'){
           const kitchen=await store.kitchen(session.userId);return send(200,kitchen?{revision:kitchen.revision,data:kitchen.data,updatedAt:kitchen.updatedAt}:{revision:0,data:null});
         }

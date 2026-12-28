@@ -96,3 +96,16 @@ html[dir=rtl] #screen .recipe-instructions ol{padding:0}
 #dialog .pin-tools .button{margin:0}
 #dialog .pin-tools button[hidden]{display:none}
 #dialog .dialog-head h2,#dialog .dialog-head p{overflow-wrap:anywhere}
+
+/* A separate delivery list keeps the selected supermarket's totals in context. */
+body #screen .quick-entry{
+ display:flex;align-items:center;gap:11px;width:100%;min-height:54px;text-align:start;
+ padding:9px 14px 9px 12px;background:#ffebc3;border:1px solid #ffdda2;border-radius:17px;
+ color:var(--md-cocoa);margin:0 0 10px;box-shadow:none;line-height:1.25;white-space:normal
+}
+#screen .quick-entry svg{background:#ffce58;color:#602510;fill:currentColor;width:32px;height:32px;padding:6px;border-radius:50%;flex:none}
+#screen .quick-entry span{display:grid;gap:2px}
+#screen .quick-entry strong{font-size:15px;font-weight:850;letter-spacing:-.25px}
+#screen .quick-entry small{font-size:12px;color:#704733;font-weight:600}
+#screen .quick-entry b{margin-inline-start:auto;font-size:27px;line-height:1}
+[dir=rtl] :is(.quick-entry b,.qd-head svg){transform:scaleX(-1)}
