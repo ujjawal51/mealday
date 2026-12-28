@@ -112,7 +112,10 @@
   const label=actions[n][1];
   return '<span class="step-scene" role="img" aria-label="Technique example · '+label+'" style="--tech:'+(n%3)*50+'% '+Math.floor(n/3)*50+'%"><small>Technique · '+label+'</small></span>';
  }
- window.MealdayUX={budget,bindMoves,moveHandle,step,escape,day};
+ // Two source instructions mistranslated "beech beech mein". Normalize only those exact strings for display.
+ const stepText=s=>s==='Bitch kept moving between bitches.'?'Stir occasionally.':
+  s==='Bitch kept stirring in the bich so that the pod does not burn.'?'Stir occasionally to prevent the pods from burning.':s;
+ window.MealdayUX={stepText,budget,bindMoves,moveHandle,step,escape,day};
 })();
 
 (()=>{
@@ -124,7 +127,7 @@
  function init({ids,names}){
   const ingredients=Object.entries(names).filter(([key])=>key!=='water').map(([key,name])=>({key,name,words:terms(name)}));
   const byId=new Map(ingredients.map(x=>[x.key,x]));
-  const list=Object.entries(ids).map(([id,items])=>({id,words:items.flatMap(k=>byId.get(k)?.words||[])}));
+  const list=Object.entries(ids).map(([id,items])=>({id,items,words:items.flatMap(k=>byId.get(k)?.words||[])}));
   foods={ingredients,list};
  }
  ux.index=()=>loading||(loading=(async()=>{
@@ -138,19 +141,42 @@
   }catch{}
   try{init((await import('/food-index.js?v=1')).default);}catch{loading=null;}
  })());
+ // Arabic search works on translated names and pantry terms, without touching saved IDs.
+ const arabic=q=>/[\u0600-\u06ff]/.test(q);
+ const arabicTerms=text=>text.normalize('NFKD').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[ى]/g,'ي').replace(/ة/g,'ه')
+  .split(/[^\p{L}\d]+/u).map(w=>w.replace(/^وال|^ال|^بال/,'')).filter(w=>w&&!['مع','و','في'].includes(w));
+ let arabicIndex;
+ function arabicData(){
+  const data=window.MealdayLanguages?.food();
+  if(!data||!foods)return null;
+  if(!arabicIndex){
+   const tags=new Map(foods.ingredients.map(r=>[r.key,arabicTerms(data.ingredients[r.name]||'')]));
+   arabicIndex={tags,list:foods.list.map(r=>{
+    const title=arabicTerms(data.titles[data.byId[r.id]]||'');
+    return {...r,title,ar:title.concat(r.items.flatMap(k=>tags.get(k)||[]))};
+   })};
+  }
+  return arabicIndex;
+ }
+ const hasArabic=(words,terms)=>terms.length&&terms.every(term=>words.some(w=>w===term||term.length>=2&&(w.startsWith(term)||w==='ب'+term||w==='و'+term)));
  const matches=(row,query)=>query.every(q=>row.words.some(w=>w===q||q.length>=3&&w.startsWith(q)));
  function matching(q){
   const words=terms(q);
+  if(arabic(q)&&arabicData()){
+   const search=arabicTerms(q);
+   const found=arabicIndex.list.filter(r=>hasArabic(r.ar,search)||matches(r,words)&&words.length);
+   return found.sort((a,b)=>Number(hasArabic(b.title,search))-Number(hasArabic(a.title,search))).map(r=>r.id);
+  }
   return words.length&&normalize(q).length>=2&&foods?foods.list.filter(r=>matches(r,words)).map(r=>r.id):[];
  }
  ux.suggest=(q,state)=>{
   if(!foods)return '';
   const words=terms(q);
   const have=new Set([...(state.pantryMarked||[]),...Object.keys(state.pantry||{}).filter(k=>state.pantry[k]>0)]);
-  const last=words.at(-1);
-  const rows=foods.ingredients.filter(r=>last?matches(r,[last]):have.has(r.key))
+  const last=words.at(-1),ar=arabic(q)&&arabicData(),term=ar&&arabicTerms(q).at(-1);
+  const rows=foods.ingredients.filter(r=>last?matches(r,[last])||term&&hasArabic(ar.tags.get(r.key),[term]):have.has(r.key))
     .sort((a,b)=>Number(have.has(b.key))-Number(have.has(a.key))||a.name.length-b.name.length);
-  const names=[...new Map(rows.map(r=>[normalize(r.name),r.name])).values()].slice(0,4);
+  const names=[...new Map(rows.map(r=>[normalize(r.name),window.MealdayLanguages?.ingredient(r.name)||r.name])).values()].slice(0,4);
   return names.length?'<div class="food-suggest"><strong>'+(q?'Ingredients':'In your kitchen')+'</strong><div>'+names.map(name=>{
    const text=ux.escape(name),parts=q.split(/[,،]/);parts[parts.length-1]=name;
    return '<button type="button" data-action="recent-query" data-id="'+ux.escape(parts.join(', ').slice(0,100))+'">'+text+'</button>';
@@ -160,7 +186,7 @@
  ux.expand=async(params,request,restriction)=>{
   const input=new URLSearchParams(params),q=input.get('q')||'';
   if(!q.trim())return request('/api/recipes?'+input);
-  await ux.index();
+  await Promise.all([ux.index(),arabic(q)&&window.MealdayLanguages?.loadFood()]);
   const ids=matching(q);
   if(!ids.length)return request('/api/recipes?'+input);
   const offset=Number(input.get('offset')),diet={Vegan:'vegan',Vegetarian:'vegetarian',Pescatarian:'fish','Non-vegetarian':'meat'}[input.get('diet')];

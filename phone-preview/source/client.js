@@ -1176,7 +1176,7 @@ function kitchenRows(){
  const data=options?.pantry;
  if(!data)return kitchenLoadError?'<p class="kitchen-empty" role="status">Could not load ingredients. '+button('Try again','kitchen-retry','ghost small')+'</p>':'<p class="kitchen-empty" role="status">Loading ingredients…</p>';
  const query=kitchenQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
- const matches=data.filter(i=>query.every(word=>(i.name+' '+i.id).toLowerCase().includes(word)));
+ const matches=data.filter(i=>query.every(word=>(i.name+' '+i.id+' '+(languages.ingredient?.(i.name)||'')).toLowerCase().includes(word)));
  if(!matches.length)return '<p class="kitchen-empty" role="status">No ingredients match your search.</p>';
  const rank=id=>kitchenOrder.includes(id)?kitchenOrder.indexOf(id):kitchenOrder.length;
  return matches.sort((a,b)=>rank(a.id)-rank(b.id)).map(i=>{
@@ -1268,7 +1268,7 @@ async function readRecipe(id){
   try{return {recipe:await request(path,undefined,true),live:false};}
   catch{throw Error('Couldn’t reach Mealday, and this recipe is unavailable offline. Try again when connected.');}
 }
-const recipePosterUrl='/recipe-poster.js?v=tiles';
+const recipePosterUrl='/recipe-poster.js?v=ar1';
 let recipePoster;
 async function showRecipe(id,initialVisual){
   const active=++recipeSequenceId,origin=view;
@@ -1421,7 +1421,7 @@ function renderRecipeDetail(r){
       <section class="guided-cook">
         <h2 class="recipe-kicker guided-title" tabindex="-1">Step ${guidedStep+1} of ${r.steps.length}</h2>
         <progress class="guided-progress" max="${r.steps.length}" value="${guidedStep+1}" aria-label="Cooking progress"></progress>
-        ${UX.step(r,guidedStep,photo)}<p>${esc(r.steps[guidedStep])}</p>
+        ${UX.step(r,guidedStep,photo)}<p>${esc(UX.stepText(r.steps[guidedStep]))}</p>
         ${renderCookingTimer()}
         <details ${ingredientsOpen?'open':''}><summary>Ingredients · ${people} ${people===1?'serving':'servings'}</summary>${ingredientRows}</details>
         ${button('Report a recipe issue','report-recipe','ghost small')}
@@ -1430,7 +1430,8 @@ function renderRecipeDetail(r){
     </article>`;
     return;
   }
-  const instructions='<div class="recipe-instructions"><ol>'+r.steps.map((step,i)=>'<li>'+UX.step(r,i,photo)+'<span>'+esc(step)+'</span></li>').join('')+'</ol></div>';
+  const original=document.documentElement.lang==='ar'?'<details data-no-translate class="recipe-original"><summary>ترجمة بمساعدة آلية · عرض الخطوات بالإنجليزية</summary><ol lang="en" dir="ltr">'+r.steps.map(step=>'<li>'+esc(UX.stepText(step))+'</li>').join('')+'</ol></details>':'';
+  const instructions='<div class="recipe-instructions"><ol>'+r.steps.map((step,i)=>'<li>'+UX.step(r,i,photo)+'<span>'+esc(UX.stepText(step))+'</span></li>').join('')+'</ol></div>'+original;
   screen.innerHTML=catalogueNotice()+'<article class="recipe-page"><div class="recipe-visual">'+recipeVisualMarkup(r,people,isSaved)+'</div><h1 tabindex="-1">'+esc(recipeLabel(r.id,r.componentNames?.[0]||r.name))+'</h1>'+
     '<section class="recipe-actions" aria-label="Cooking history and rating"><div>'+button(cooked?'Cooked':'Mark as cooked','cooked','cook-check'+(cooked?' marked':''),'check','aria-pressed="'+cooked+'" aria-label="'+(cooked?'Undo cooked mark':'Mark as cooked')+'"')+'<div class="recipe-rating" role="group" aria-label="Rate this recipe">'+stars+'</div></div>'+(cooked?'<div class="cooking-record-summary"><p>Last cooked: '+esc(cookingDate(lastCook?.cookedAt))+'</p>'+button('Log another cook','log-cook','ghost small','plus')+'</div>':'')+'</section>'+
     mealComponents(r)+

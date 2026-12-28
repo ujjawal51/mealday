@@ -42,7 +42,7 @@ export function ingredientPoster({recipe, title, image, caption, entries, servin
     const slotIndex = point ? point[0] : available.shift();
     const anchor = point ? ' data-anchor-x="'+point[1]+'" data-anchor-y="'+point[2]+'"' : '';
     notes[slotIndex] = '<div class="poster-note '+slots[slotIndex]+'" data-slot="'+slotIndex+'"'+anchor+'>'+thumb(tile)+
-      '<strong>'+esc(label)+'</strong><small>'+quantity(item.amount*servings)+' '+esc(item.unit)+'</small></div>';
+      '<strong data-ingredient-name="'+esc(item.name)+'">'+esc(label)+'</strong><small>'+quantity(item.amount*servings)+' '+esc(item.unit)+'</small></div>';
   });
   const plate = '<div class="visual-dish'+(src==='/recipes/poster-dal-tadka.webp'?' dish-cutout':' dish-crop')+'"><img src="'+esc(src)+'" alt="'+esc(title)+'"></div>';
   return '<recipe-ingredient-poster class="recipe-ingredient-board" data-recipe="'+esc(recipe.id)+'">'+

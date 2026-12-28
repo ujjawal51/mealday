@@ -30,10 +30,67 @@
   'eggs':'بيض','lemons':'ليمون','g':'غ','ml':'مل','slices':'شرائح','pieces':'قطع','cloves':'فصوص','cups':'أكواب',
   'Chop':'التقطيع','Rinse':'الغسل','Mix':'الخلط','Pan cook':'الطهي بالمقلاة','Simmer':'الطهي على نار هادئة','Cover':'التغطية','Roast':'الشوي','Blend':'الخلط بالخلاط','Stir':'التقليب'
  });
+ // Load food translations only for Arabic. Keep canonical names and IDs in state and in API requests.
+ const food=new Map(),method=new Map();
+ const key=t=>t.trim().replace(/\s+/gu,' ');
+ let catalogue,methods,lookup;
+ function loadFood(){
+  return catalogue||(catalogue=import('/recipe-ar.js?v=1').then(({default:data})=>{
+   lookup=data;
+   for(const [term,label] of Object.entries({...data.titles,...data.ingredients}))food.set(key(term),label);
+   if(ar)localize(document.body);
+   return data;
+  }).catch(()=>{catalogue=null;}));
+ }
+ function loadMethods(){
+  return methods||(methods=import('/steps-ar.js?v=1').then(({default:steps})=>{
+   for(const [s,translation] of Object.entries(steps))method.set(key(s),translation);
+   if(ar)localize(document.body);
+  }).catch(()=>{methods=null;}));
+ }
+ const matchesFood=name=>food.get(key(name))||name;
+ const units={g:'غ',kg:'كغ',ml:'مل',eggs:'بيضات',slices:'شرائح',pieces:'قطع',lemons:'ليمونات',wraps:'أرغفة تورتيلا',min:'دقيقة',kcal:'سعرة حرارية'};
+ const unit=(n,u)=>Number(n)===1?({eggs:'بيضة',slices:'شريحة',pieces:'قطعة',lemons:'ليمونة',wraps:'رغيف تورتيلا'}[u]||units[u]):units[u];
+ const arAmount=s=>s.replace(/([\d.,½¼¾/]+)\s+(kg|g|ml|eggs|slices|pieces|lemons|wraps|min|kcal)\b/g,(_,n,u)=>n+' '+unit(n,u));
+ Object.assign(dictionary,{
+  'Local comfort food':'أطباق إماراتية منزلية','Levantine & Arabic classics':'أطباق شامية وعربية أصيلة','Desi':'جنوب آسيوي','Roti, dals & family dinners':'خبز الروتي والعدس ووجبات عائلية','Pide, pilafs & mezze':'فطائر تركية وأرز ومقبلات',
+  'Show all recipes':'عرض كل الوصفات','Use my preferences':'استخدام تفضيلاتي','Filtered by your diet and ingredient exclusions. Always check labels.':'تمت التصفية حسب نظامك الغذائي والمكونات المستبعدة. تحقق دائمًا من الملصقات.','All dietary options shown. Check ingredients before cooking.':'تظهر كل الخيارات الغذائية. تحقق من المكونات قبل الطهي.',
+  'Cooked':'تم الطهي','Undo cooked mark':'إلغاء علامة تم الطهي','Rating':'التقييم','Rate this recipe':'قيّم هذه الوصفة','Save recipe':'حفظ الوصفة','Remove saved recipe':'إلغاء حفظ الوصفة',
+  'Recipe images':'صور الوصفة','Dish photo':'صورة الطبق','Featured ingredients':'المكونات الرئيسية','Ingredient poster':'صورة المكونات','Add to my plan':'أضف إلى خطتي','Add to collection':'أضف إلى مجموعة','+ Collection':'+ مجموعة',
+  'More recipe options':'خيارات إضافية للوصفة','Back from recipe':'العودة من الوصفة','Cooking progress':'تقدّم الطهي','Cooking timer':'مؤقت الطهي','Time remaining':'الوقت المتبقي','Timer minutes':'مدة المؤقت بالدقائق','Cancel timer':'إلغاء المؤقت','min':'دقيقة',
+  'AI meal illustration':'صورة توضيحية للوجبة بالذكاء الاصطناعي','Meal illustration':'صورة توضيحية للوجبة','Cooking history and rating':'سجل الطهي والتقييم','Log another cook':'تسجيل طهي جديد','Recipe sections':'أقسام الوصفة','Add a note to this recipe…':'أضف ملاحظة إلى هذه الوصفة…',
+  'Fat':'الدهون','Calories':'السعرات الحرارية','Nutrition incomplete':'بيانات التغذية غير مكتملة','Nutrition · per serving':'القيم الغذائية لكل حصة','Nutrition sources & calculation':'مصادر البيانات وطريقة الحساب',
+  'Calculated estimate · sourced ingredient references':'تقدير محسوب من مراجع المكونات','Matched ingredients':'المكونات المطابقة','References still needed':'مكونات بحاجة إلى مراجع','Nutrition unavailable for this recipe.':'القيم الغذائية غير متوفرة لهذه الوصفة.',
+  'Recipe source':'مصدر الوصفة','Vegan':'نباتي صرف','Vegetarian':'نباتي','Meat':'لحوم','Fish':'سمك','Non-vegetarian':'غير نباتي','Pescatarian':'نباتي مع الأسماك','Turkish':'تركي','Emirati':'إماراتي','Mixed':'متنوع','All meals':'كل الوجبات',
+  'Load more':'عرض المزيد','All collections':'كل المجموعات','Under 30 min':'أقل من 30 دقيقة','Explore by cuisine':'استكشف حسب المطبخ','RECIPE COLLECTIONS':'مجموعات الوصفات','Recently viewed':'شاهدتها مؤخرًا','No recipes found':'لم نجد وصفات','Search':'بحث','Browse recipes':'تصفّح الوصفات','Finished dish':'الطبق النهائي',
+  'Edit budget and filters':'تعديل الميزانية والتفضيلات','Serving size':'حجم الحصة','Water':'ماء','Lunch box':'وجبة الغداء','Whole eggs':'بيض كامل','Show image 1 of 2: dish':'عرض صورة الطبق، 1 من 2','Show image 2 of 2: ingredients':'عرض صورة المكونات، 2 من 2'
+ });
+ function foodText(value){
+  if(!lookup)return value;
+  if(/^Includes: /.test(value))return 'يشمل '+value.slice(10).split(' · ').map(matchesFood).join('، ');
+  if(/^Complete macros unavailable for /.test(value))return 'القيم الغذائية غير مكتملة لهذه المكونات. راجع تفاصيل الحساب.';
+  return value.replace(/^(\d+) of (\d+) saved recipes$/,'$1 من $2 وصفات محفوظة')
+   .replace(/^Ingredients · (\d+) servings?$/,'المكونات · $1 حصة')
+   .replace(/^Complete totals unavailable · (\d+) of (\d+) ingredients matched$/,'القيم الإجمالية غير مكتملة · تمت مطابقة $1 من $2 من المكونات')
+   .replace(/^Your weekly grocery list still covers (\d+) (person|people)\.$/,'لا تزال قائمة مشترياتك الأسبوعية تغطي $1 من الأشخاص.')
+   .replace(/^Rate (\d+) out of 5$/,'تقييم $1 من 5')
+   .replace(/^Cooking estimates, (\d+) minutes$/,'وقت الطهي التقديري $1 دقيقة')
+   .replace(/^Technique example · (.+)$/,(_,t)=>'مثال لطريقة الطهي · '+(dictionary[t]||t))
+   .replace(/^Step (\d+) illustration$/,'صورة توضيحية للخطوة $1')
+   .replace(/^Last cooked: /,'آخر مرة طبخت فيها الوصفة في ')
+   .replace(/^(\d+) servings?$/,'$1 حصة')
+   .replace(/^(\d+) min · (\d+) servings?$/,'$1 دقيقة · $2 حصة')
+   .replace(/^(.+) · Step (\d+)$/,(_,name,n)=>matchesFood(name)+' · الخطوة '+n)
+   .replace(/ per serving · /,' لكل حصة · ')
+   .replace(/ at home$/,' في المنزل');
+ }
+
  const map=new Map(Object.entries(dictionary));
  function translate(value){
-  if(map.has(value))return map.get(value);
-  const tr=t=>map.get(t)||t;
+  const exact=food.get(key(value))||map.get(value);
+  if(exact)return exact;
+  value=foodText(value);
+  const tr=t=>food.get(t)||map.get(t)||t;
   return value.replace(/^\+ (.+)$/,(_,name)=>'+ '+tr(name))
    .replace(/^Total at home \((.+)\)$/,(_,unit)=>'المتوفر في المنزل ('+tr(unit)+')')
    .replace(/^Step (\d+)$/,'الخطوة $1').replace(/^Technique · (.+)$/,(_,name)=>'طريقة الطهي · '+tr(name))
@@ -50,12 +107,18 @@
  const originals=new WeakMap();
  function localize(root){
   if(!ar||!root.isConnected)return;
+  if(root.nodeType===1&&root.matches('.recipe-page,.cook-mode,.recipe-instructions,.guided-cook'))loadMethods();
   if(root.nodeType===3){
    const parent=root.parentElement;
-   if(!parent||parent.closest('script,style,textarea,[contenteditable],.lulu-primary-price,.lulu-total-note,.lulu-pack-info,.basket-buy-quantity,[data-no-translate]'))return;
+   if(!parent||parent.closest('script,style,textarea,[contenteditable],.recipe-source,.shelf-edit,.lulu-primary-price,.lulu-total-note,.lulu-pack-info,.basket-buy-quantity,[data-no-translate]'))return;
+   if(originals.has(root))return;
    if(parent.closest('.grocery-amount')&&document.querySelector('#lulu-price-panel'))return;
    const value=root.nodeValue.trim();if(!value)return;
-   const changed=translate(value);
+   // Do not interpret user notes, inputs or product links as recipe instructions.
+   const instruction=parent.matches('.recipe-instructions li>span:last-child,.guided-cook>p');
+   const poster=parent.getAttribute('data-ingredient-name');
+   const changed=instruction?(method.get(key(value))||value):
+    poster&&lookup?matchesFood(poster):arAmount(translate(value));
    if(value!==changed){
     if(parent.tagName==='OPTION'&&!parent.hasAttribute('value'))parent.value=parent.textContent;
     originals.set(root,root.nodeValue);root.nodeValue=root.nodeValue.replace(value,()=>changed);
@@ -63,11 +126,11 @@
    return;
   }
   if(root.nodeType!==1)return;
-  for(const attr of ['placeholder','aria-label','title']){
+  for(const attr of ['placeholder','aria-label','title','alt']){
    const raw=root.getAttribute(attr);
-   if(raw&&map.has(raw)){
+   if(raw&&translate(raw)!==raw){
     if(!originals.has(root))originals.set(root,{});
-    originals.get(root)[attr]=raw;root.setAttribute(attr,map.get(raw));
+    if(!(attr in originals.get(root)))originals.get(root)[attr]=raw;root.setAttribute(attr,translate(raw));
    }
   }
   for(const child of root.childNodes)localize(child);
@@ -75,7 +138,7 @@
  const observer=new MutationObserver(records=>{if(ar)for(const r of records)for(const n of r.addedNodes)localize(n);});
  function update(restore=true){
   document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';
-  if(ar)localize(document.body);
+  if(ar){loadFood();localize(document.body);}
   else if(restore){
    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
    while(walker.nextNode()){
@@ -88,6 +151,9 @@
   }
  }
  window.MealdayLanguages={
+  loadFood,
+  food:()=>lookup,
+  ingredient:name=>ar?matchesFood(name):name,
   name:()=>ar?'العربية':'English',
   choose(open,dialog,render){
    open('App language','Choose your language','<div class="locale-list" data-no-translate>'+['English','العربية'].map((name,i)=>'<button type="button" data-locale="'+i+'" aria-pressed="'+(ar===!!i)+'" lang="'+(i?'ar':'en')+'">'+name+(ar===!!i?' ✓':'')+'</button>').join('')+'</div>');
