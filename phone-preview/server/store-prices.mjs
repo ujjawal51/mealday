@@ -11,10 +11,12 @@ export function ingredientSignature(ingredient){return createHash('sha256').upda
 export function priceRequest(body){
  if(!body||!cities.includes(body.city)||(!shops.includes(body.shop)&&body.shop!=='Any supermarket')||!Array.isArray(body.items)||body.items.length>100)fail('Choose a supported shop, city and up to 100 grocery items.');
  if(body.locationId!==undefined&&body.locationId!==''&&!validId(body.locationId))fail('Invalid store location.');
+ if(body.delivery!==undefined&&typeof body.delivery!=='boolean')fail('Invalid delivery selection.');
+ if(body.delivery&&(body.branchId||!shops.includes(body.shop)||body.shop==='QualityFood'))fail('Delivery pricing cannot use a branch or another store.');
  const seen=new Set();
  const items=body.items.map(i=>{if(!i||!validId(i.key)||seen.has(i.key)||!Number.isFinite(i.need)||i.need<=0||i.need>1e6||!safeText(i.unit,30))fail('Invalid or duplicate ingredient quantity.');seen.add(i.key);return {key:i.key,need:i.need,unit:i.unit};});
  if(body.branchId!==undefined&&body.branchId!==''&&(typeof body.branchId!=='string'||!/^\d{1,6}$/.test(body.branchId)))fail('Invalid price branch.');
- return {shop:body.shop,city:body.city,...(body.branchId!==undefined?{branchId:String(body.branchId)}:{}),locationId:body.locationId||'',items};
+ return {shop:body.shop,city:body.city,...(body.delivery?{delivery:true}:{}),...(body.branchId!==undefined?{branchId:String(body.branchId)}:{}),locationId:body.locationId||'',items};
 }
 export function validateOffer(record,ingredient,now=Date.now()){
  const errors=[];const r=record||{};
@@ -29,15 +31,22 @@ export function validateOffer(record,ingredient,now=Date.now()){
  if(!['retailer-page','receipt','partner-feed'].includes(r.source?.type)||!safeText(r.source?.name)||!url(r.source?.url))errors.push('A named, linked source is required.');
  const reviewed=instant(r.review?.at);
  if(r.review?.approved!==true||!safeText(r.review?.by)||!Number.isFinite(reviewed)||reviewed<checked||reviewed>now)errors.push('A reviewer must approve the product, quantity basis and source after the observation.');
+ if(r.channel!==undefined&&(r.channel!=='delivery'||r.source?.type!=='partner-feed'||expires>checked+15*60000))
+   errors.push('Delivery records require a reviewed delivery zone, partner feed and expiry within 15 minutes.');
  return errors;
+}
+// An area is an explicit retailer delivery zone, never an inferred nearby branch.
+// No household identifier, pin or street address is needed to query zone records.
+function isEligible(request,record){
+ return request.delivery?record.channel==='delivery':record.channel===undefined;
 }
 export function quoteStorePrices(body,records,ingredients,now=Date.now()){
  if(!Array.isArray(records)||records.length>2000)throw Object.assign(Error('Price records exceed the supported size.'),{status:503});
- const request=priceRequest(body),scoped=records.filter(r=>r.shop===request.shop&&r.city===request.city&&request.items.some(i=>i.key===r.ingredientId));
+ const request=priceRequest(body),scoped=records.filter(r=>isEligible(request,r)&&r.shop===request.shop&&r.city===request.city&&request.items.some(i=>i.key===r.ingredientId));
  const usable=scoped.filter(r=>!validateOffer(r,ingredients[r.ingredientId],now).length);
  const current=usable.filter(r=>Date.parse(r.validUntil)>now);
  const locations=[...new Map((current.length?current:usable).map(r=>[r.locationId,{id:r.locationId,name:r.locationName}])).values()].sort((a,b)=>a.id.localeCompare(b.id));
- const locationId=request.locationId||(locations.length===1?locations[0].id:'');
+ const locationId=request.locationId||(!request.delivery&&locations.length===1?locations[0].id:'');
  const location=locations.find(l=>l.id===locationId);
  let knownCents=0,matched=0;
  const items=request.items.map(item=>{
@@ -61,7 +70,7 @@ export function quoteStorePrices(body,records,ingredients,now=Date.now()){
   return {key:item.key,status:'recorded-price',productId:r.productId,productName:r.productName,productUrl:url(r.productUrl),packQuantity:r.packQuantity,packLabel:r.packLabel,quantityBasis:r.quantityBasis,unit:r.unit,packs,price:r.price,subtotal:cents/100,availability:r.availability,stockPacks:r.stockPacks??null,checkedAt:r.checkedAt,validUntil:r.validUntil,source:{type:r.source.type,name:r.source.name,url:url(r.source.url)}};
  });
  const complete=items.length>0&&matched===items.length;
- return {shop:request.shop,city:request.city,locationId,locationName:location?.name||null,locations,status:!items.length?'no-purchases':!location&&locations.length>0?'choose-location':complete?'complete-records':matched?'partial-records':'no-records',matched,totalLines:items.length,items,recordedSubtotal:complete?knownCents/100:null,knownSubtotal:knownCents/100,calculatedAt:new Date(now).toISOString(),checkoutVerified:false,scope:'Dated product-price records only. Delivery charges, substitutions, checkout total and current delivery availability are not verified.'};
+ return {...(request.delivery?{delivery:true,locationVerified:!!location&&matched>0}:{}),shop:request.shop,city:request.city,locationId,locationName:location?.name||null,locations,status:!items.length?'no-purchases':!location&&locations.length>0?'choose-location':complete?'complete-records':matched?'partial-records':'no-records',matched,totalLines:items.length,items,recordedSubtotal:complete?knownCents/100:null,knownSubtotal:knownCents/100,calculatedAt:new Date(now).toISOString(),checkoutVerified:false,scope:'Dated product-price records only. Delivery charges, substitutions, checkout total and current delivery availability are not verified.'};
 }
 
 // Keep all eligible pack sizes for a location until the planner knows the actual quantity.
@@ -71,7 +80,7 @@ export function planningStorePacks(input,records,ingredients,index,now=Date.now(
  if(records.length>2000)throw Object.assign(Error('Price records exceed the supported size.'),{status:503});
  const latest=new Map();
  for(const r of records){
-  if(r.shop!==request.shop||r.city!==request.city||validateOffer(r,ingredients[r.ingredientId],now).length)continue;
+  if(!isEligible(request,r)||r.shop!==request.shop||r.city!==request.city||!validId(r.ingredientId)||!validId(r.locationId))continue;
   const identity=index.byId[r.ingredientId];
   if(!identity)continue;
   const id=JSON.stringify([r.locationId,identity.key,r.productId]);
@@ -79,7 +88,7 @@ export function planningStorePacks(input,records,ingredients,index,now=Date.now(
  }
  const locations=new Map();
  for(const {record:r,identity} of latest.values()){
-  if(Date.parse(r.validUntil)<=now||r.availability!=='in-stock'||r.stockPacks===0)continue;
+  if(validateOffer(r,ingredients[r.ingredientId],now).length||Date.parse(r.validUntil)<=now||r.availability!=='in-stock'||r.stockPacks===0)continue;
   const pack=r.packQuantity*identity.factor;
   if(!Number.isFinite(pack)||pack<0.000001)continue;
   if(!locations.has(r.locationId))locations.set(r.locationId,{name:r.locationName,packs:new Map()});
@@ -93,6 +102,7 @@ export function planningStorePacks(input,records,ingredients,index,now=Date.now(
   packs.set(identity.key,{...best,options});
  }
  const location=request.locationId?locations.get(request.locationId):
-   locations.size===1?locations.values().next().value:null;
- return {packs:Object.fromEntries(location?.packs??[]),locationName:location?.name??null};
+   !request.delivery&&locations.size===1?locations.values().next().value:null;
+ return {packs:Object.fromEntries(location?.packs??[]),locationName:location?.name??null,
+  ...(request.delivery?{delivery:true,locationId:request.locationId,locationVerified:!!location,checkoutVerified:false}:{})};
 }

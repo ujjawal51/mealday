@@ -26,7 +26,7 @@ try{
    const key={shop:r.shop,city:r.city,locationId:r.locationId,productId:r.productId,ingredientId:r.ingredientId};const old=await collection.findOne(key);
    if(old&&Date.parse(old.checkedAt)>Date.parse(r.checkedAt)){skipped++;continue;}
    // Persist only the defined observation fields, never arbitrary provider credentials or private payloads.
-   const fields=['ingredientSignature','productName','productUrl','packQuantity','packLabel','quantityBasis','unit','price','currency','taxIncluded','availability','stockPacks','checkedAt','validUntil','source','review','locationName'];
+   const fields=['channel','ingredientSignature','productName','productUrl','packQuantity','packLabel','quantityBasis','unit','price','currency','taxIncluded','availability','stockPacks','checkedAt','validUntil','source','review','locationName'];
    const data={...key,...Object.fromEntries(fields.filter(k=>r[k]!==undefined).map(k=>[k,r[k]]))};
    data.source={type:r.source.type,name:r.source.name,url:r.source.url};data.review={approved:true,by:r.review.by,at:r.review.at};
    if(old){const result=await collection.replaceOne({...key,checkedAt:old.checkedAt},data);if(result.matchedCount)written++;else skipped++;}

@@ -82,3 +82,26 @@ html[dir=rtl] #screen .recipe-instructions ol{padding:0}
 .recipe-original summary{cursor:pointer;padding:11px 4px;font-weight:600}
 .recipe-original ol{padding-inline-start:24px;text-align:start}
 .recipe-original li{margin-block:10px}
+
+/* Delivery addresses use the existing grocery palette and native dialogs. */
+#screen .market-tools .delivery-link{display:flex;gap:7px;align-items:center;flex:1 1 164px;min-width:0;max-width:100%;font:inherit;font-size:13px;font-weight:700;text-align:start;line-height:1.25;color:#782c1c;background:#fff;border:1px solid #f0dfca;border-radius:17px;padding:10px 11px;min-height:44px}
+#screen .delivery-link>span:first-of-type{flex:1;min-width:0;overflow-wrap:anywhere}
+#screen .delivery-link>span:last-child{font-size:20px;line-height:1}
+[dir=rtl] .delivery-link>span:last-child{transform:rotate(180deg)}
+#screen .delivery-link small{display:block;color:#71574d;margin-top:4px;font-size:11px;font-weight:500}
+#screen .market-tools .market-branch{order:2;flex-basis:100%;gap:6px}
+#screen .market-branch select{min-height:42px}
+.delivery-form,.address-options,.pin-offers,.pin-tools details[open]{display:grid;gap:10px;min-width:0}
+.delivery-form .address-options label,.pin-offers button{display:flex;align-items:center;gap:10px;padding:13px 12px;background:#fff;border:1px solid #f0dfca;border-radius:16px;overflow-wrap:anywhere;text-align:start;font:inherit;color:#582319;min-height:48px;cursor:pointer}
+.delivery-form .address-options label:has(:checked){background:#fff2e4;border-color:#cf4424}
+.address-options input{width:18px;height:18px;flex:none;accent-color:#c43a1f}
+.delivery-form output,.pin-tools output{color:#873622;font-size:13px}
+.delivery-form .field,.delivery-form .subtle{margin:0}
+.pin-inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pin-tools summary{font-weight:700;cursor:pointer;color:#8b2d18;padding:12px 0}
+.pin-tools p,.pin-inputs{font-size:13px;line-height:1.4}
+.pin-inputs label,.pin-inputs input{min-width:0;width:100%}
+.pin-inputs input{direction:ltr}
+#dialog .delivery-form .button,#dialog .pin-tools .button{margin:0}
+#dialog .pin-tools button[hidden]{display:none}
+#dialog .dialog-head h2,#dialog .dialog-head p{overflow-wrap:anywhere}

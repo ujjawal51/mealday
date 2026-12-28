@@ -56,14 +56,14 @@ async function sendAsset(req,res,file,path){
   }
   res.writeHead(200,{...headers,'Content-Length':bytes.length});res.end(req.method==='HEAD'?undefined:bytes);
 }
-export function createApp({store,origin,branchPrices,marketGuides=async()=>[],production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
+export function createApp({store,origin,branchPrices,marketGuides=async()=>[],production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,pinPrices=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
   async function reference(input,rows){
     const date=Math.max(0,...rows.filter(r=>!r.url).map(r=>r.time));
     return branchPrices?.(input,date);
   }
   async function planning(input,records,ingredients,restricted){
     const reviewed=planningStorePacks(input,records,ingredients,createIngredientIndex(ingredients),Date.now());
-    if(records.length||input.locationId)return reviewed;
+    if(input.delivery||records.some(r=>r.channel===undefined)||input.locationId)return reviewed;
     if(input.shop==='LuLu'&&!input.branchId){
       try{return {...reviewed,packs:await cachedLuluPlan(store,ingredients,restricted),checkoutVerified:false,locationVerified:false};}
       catch{return reviewed;}
@@ -150,7 +150,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           const {shop,city}=input.profile;
           let pricing;
           if(store.storePriceRecords&&shops.includes(shop)&&shop!=='QualityFood'){
-            const scope=priceRequest({shop,city,branchId:input.branchId,items:[]});
+            const scope=priceRequest({shop,city,branchId:input.branchId,delivery:input.delivery,locationId:input.locationId,items:[]});
             const records=await store.storePriceRecords(shop,city,Object.keys(snapshot.ingredients));
             pricing=await planning(scope,records,snapshot.ingredients,input.profile.allergies?.some?.(a=>a!=='None'));
           }
@@ -194,17 +194,17 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         }
         if(path==='/api/supermarkets/records'){
           if(req.method!=='POST')return send(405,{error:'Send a grocery price request.'},{Allow:'POST'});
-          const {city,item,branches}=await body(4096,'Price comparison request is too large.')??{};
+          const {city,item,branches,delivery,locations}=await body(4096,'Price comparison request is too large.')??{};
           const targets=shops.filter(shop=>shop!=='QualityFood');
-          const requests=targets.map(shop=>priceRequest({shop,city,branchId:branches?.[shop],items:[item]}));
+          const requests=targets.map(shop=>priceRequest({shop,city,delivery,locationId:locations?.[shop],branchId:branches?.[shop],items:[item]}));
           const records=await Promise.all(requests.map(input=>store.storePriceRecords?.(input.shop,city,[item.key])??[]));
           const catalogue=records.some(list=>list.length)?await liveCatalogue(store):{ingredients:{}};
-          const guides=await marketGuides(city);
+          const guides=delivery?[]:await marketGuides(city);
           const storeQuotes=await Promise.all(requests.map(async(input,index)=>{
             const quote=quoteStorePrices(input,records[index],catalogue.ingredients);
-            const branch=!quote.locations.length?await reference(input,guides):null;
+            const branch=!delivery&&!quote.locations.length?await reference(input,guides):null;
             if(branch?.info.id)branchGuides(quote,input,branch);
-            else addGuides(quote,input,guides);
+            else if(!delivery)addGuides(quote,input,guides);
             return {shop:input.shop,locationName:quote.locationName,item:quote.items[0]};
           }));
           return send(200,{city,stores:storeQuotes});
@@ -220,8 +220,10 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           let input;try{input=priceRequest(JSON.parse(raw));}catch(error){return send(400,{error:error.status?error.message:'Invalid price request.'});}
           const records=store.storePriceRecords?await store.storePriceRecords(input.shop,input.city,input.items.map(i=>i.key)):[];
           const catalogue=records.length?await liveCatalogue(store):{ingredients:{}};
-          const guides=input.shop==='QualityFood'||input.shop==='Any supermarket'?[]:await marketGuides(input.city);
+          const guides=input.delivery||input.shop==='QualityFood'||input.shop==='Any supermarket'?[]:await marketGuides(input.city);
           const quote=quoteStorePrices(input,records,catalogue.ingredients);
+          if(input.delivery)return send(200,{...quote,pinLookup:!!pinPrices?.supports(input.shop),
+            scope:'Only matching delivery-zone offers. Checkout, delivery fees and substitutions are unconfirmed.'});
           const local=!quote.locations.length&&!input.locationId?await reference(input,guides):null;
           return send(200,local?.info.id?branchGuides(quote,input,local):branchGuides(addGuides(quote,input,guides),input,local));
         }
@@ -327,6 +329,17 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         }
         if(!session)return send(401,{error:'Sign in to access your backup.'});
         if(req.method!=='GET'&&req.headers['x-csrf-token']!==session.csrf)return send(403,{error:'Session verification failed. Refresh and try again.'});
+        if(path==='/api/supermarkets/pin-prices'){
+          if(req.method!=='POST')return send(405,{error:'Use POST for delivery prices.'},{Allow:'POST'});
+          if(!pinPrices)return send(503,{error:'Delivery pin lookup unavailable.'});
+          const input=await body(1024,'Invalid delivery request.');
+          const stamp=Date.now(),key='pin:'+session.userId;
+          if(limits.size>=10000)limits.clear();
+          if(!(limits.get(key)?.until>stamp))limits.set(key,{count:0,until:stamp+60000});
+          if(++limits.get(key).count>8)return send(429,{error:'Wait a minute before another price check.'});
+          const {ingredients}=await liveCatalogue(store);
+          return send(200,await pinPrices.lookup(input,ingredients));
+        }
         if(['/api/lulu/search','/api/lulu/product','/api/lulu/produce','/api/supermarkets/compare'].includes(path)){
           const comparing=path==='/api/supermarkets/compare',produce=path==='/api/lulu/produce';
           if(req.method!=='POST')return send(405,{error:'Use POST for a price lookup.'},{Allow:'POST'});

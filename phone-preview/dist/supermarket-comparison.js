@@ -18,6 +18,10 @@ export function mountComparison(host,rows,profile){
     if(status.configured&&Array.isArray(status.retailers))catalogueStores=status.retailers;
   }).catch(()=>{});
   function show(row,origin){
+    const markets=['LuLu','Carrefour','Nesto','Spinneys','Waitrose','Union Coop','Choithrams'];
+    const delivery=!!window.MealdayPricing?.active?.(profile);
+    const targets=delivery?{delivery:true,locations:Object.fromEntries(markets.map(shop=>[shop,window.MealdayPricing.scope({...profile,shop}).locationId]))}:
+      {branches:Object.fromEntries(markets.map(shop=>[shop,window.MealdayPricing?.branchId({...profile,shop})]))};
     const exact=/drained|cooked|edible|desalted|egg- and dairy-free|halal[- ]labelled|boneless sardine fillets/i.test(row.name);
     const restrictions=exact||(profile.allergies||[]).some(allergy=>allergy!=='None')||!['Any','Non-vegetarian'].includes(profile.diet||'Any');
     dialog.innerHTML='<header><h2 id="comparison-title">Compare '+escape(row.name)+'</h2><button type="button" aria-label="Close comparison">×</button></header>'+
@@ -37,7 +41,7 @@ export function mountComparison(host,rows,profile){
       status.textContent=catalogueStores.length?'AZ Labs catalogue search · '+catalogueStores.join(', '):'Online catalogue lookup is unavailable.';
     });
     fetch('/api/supermarkets/records',{method:'POST',signal,headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({city:profile.city,branches:Object.fromEntries(['LuLu','Carrefour','Nesto','Spinneys'].map(shop=>[shop,window.MealdayPricing?.branchId({...profile,shop})])),item:{key:row.key,need:row.need,unit:row.unit}})})
+      body:JSON.stringify({city:profile.city,...targets,item:{key:row.key,need:row.need,unit:row.unit}})})
       .then(async response=>{if(!response.ok)throw Error();return response.json();})
       .then(result=>{
         if(!reviewed.isConnected||!dialog.open)return;

@@ -20,6 +20,7 @@ import {personalizedApi as api} from './lazy-api.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 // The core app stays usable if an optional interface script failed to load.
 const emptyUI=()=>'',retryUI=()=>notify('Reload Mealday to use this option.');
+const M=window.MealdayPricing;
 const UX=window.MealdayUX||{bindMoves:emptyUI,budget:emptyUI,moveHandle:emptyUI,step:emptyUI,matches:()=>[],index:async()=>{},suggest:emptyUI,expand:(q,read)=>read('/api/recipes?'+q)};
 const kitchenTools=window.MealdayKitchen||{notice:emptyUI,dateField:emptyUI,save:()=>true,photo:retryUI,review:retryUI};
 const languages=window.MealdayLanguages||{name:()=>'English',choose:retryUI,manage:retryUI};
@@ -314,7 +315,7 @@ function renderShopWeek(){
   const retailer=selectedReviewStore();
   const rows=shoppingItems().filter(row=>!state.checked.includes(row.key));
   const extras=(state.extraGroceries||[]).filter(row=>!row.checked);
-  const revision=JSON.stringify([retailer,state.profile.city,state.profile.allergies,state.profile.diet,state.profile.budget,rows,extras]);
+  const revision=JSON.stringify([retailer,M?.identity(state.profile),state.profile.city,state.profile.allergies,state.profile.diet,state.profile.budget,rows,extras]);
   if(screen.querySelector('.shop-week')?.dataset.revision===revision)return;
   leaveShopWeek?.();leaveShopWeek=null;
   const host=document.createElement('section');
@@ -323,14 +324,14 @@ function renderShopWeek(){
   host.textContent='Opening store products…';
   screen.replaceChildren(host);
   const qualityFood=retailer===qualityFoodName;
-  const moduleUrl=qualityFood?'/shop-week.js':'/retailer-review.js?v=packs6';
+  const moduleUrl=qualityFood?'/shop-week.js':'/retailer-review.js?v=delivery1';
   const direct=directShopRequest;directShopRequest=false;
   const back=()=>setView('shopping');
   Promise.all([import(moduleUrl),qualityFood?loadStorePricing():refreshStorePrices()]).then(([module])=>{
     if(!host.isConnected)return;
     leaveShopWeek=qualityFood
       ? module.mount(host,{cart:getStoreBasket(),profile:state.profile,direct,back,plan:state.result,replaceMeal:swaps})
-      : module.mount(host,{retailer,url:retailers.get(retailer),rows,extras,profile:state.profile,back,pricing:currentStorePrices()?.data,online:luluCatalogueView()});
+      : module.mount(host,{retailer,url:retailers.get(retailer),rows,extras,profile:state.profile,back,pricing:currentStorePrices()?.data,online:luluCatalogueView(),delivery:delivery(),deliveryLine});
   }).catch(()=>{
     if(host.isConnected)host.innerHTML='<p>Store products could not open.</p>'+button('Grocery list','go-shopping','ghost');
   });
@@ -347,6 +348,9 @@ function render(){
   }
   screen.setAttribute('aria-busy',String(busy&&view!=='setup'));
   if(view==='home'){void loadHome();}
+  if((view==='home'||view==='week')&&state.result&&delivery()&&(!currentStorePrices()||!storePriceState.at)){
+    refreshStorePrices();
+  }
   if(view==='welcome')screen.innerHTML=welcome();
   if(view==='quick-start')screen.innerHTML=quickStart();
   if(view==='setup'){
@@ -760,26 +764,30 @@ async function loadRecipes(append=false){
   finally{if(seq===recipeSequence){library.loading=false;if(view==='recipes'){renderRecipes(true);suggestRecipes();}}}
 }
 let storePriceState={key:'',data:null,error:'',loading:false,at:0},priceLocation='',priceRequestSequence=0,priceContext='',priceExpiryTimer;
-function priceInput(){const context=state.profile.shop+'|'+state.profile.city;if(priceContext!==context){priceContext=context;priceLocation='';}return {shop:state.profile.shop,city:state.profile.city,branchId:window.MealdayPricing?.branchId(state.profile),locationId:priceLocation,items:(state.result?.items||[]).filter(i=>i.packs>0).map(i=>({key:i.key,need:i.need,unit:i.unit}))};}
-function priceKey(){return JSON.stringify(priceInput());}
+function delivery(){return M?.active(state.profile);}
+function priceInput(){const context=JSON.stringify([priceOwner(),state.profile.shop,state.profile.city,M?.identity(state.profile)]);if(priceContext!==context){priceContext=context;priceLocation='';}return {shop:state.profile.shop,city:state.profile.city,locationId:priceLocation,...M?.scope(state.profile),items:(state.result?.items||[]).filter(i=>i.packs>0).map(i=>({key:i.key,need:i.need,unit:i.unit}))};}
+function priceKey(){return JSON.stringify([priceInput(),priceContext]);}
 async function refreshStorePrices(force=false){
  if(!state.result)return;
- const input=priceInput(),key=JSON.stringify(input);
- if(!force&&storePriceState.key===key&&(storePriceState.loading||Date.now()-storePriceState.at<60000))return;
+ const input=priceInput(),key=priceKey();
+ if(!force&&currentStorePrices()&&(storePriceState.loading||Date.now()-storePriceState.at<60000))return;
  const sequence=++priceRequestSequence;
  storePriceState={key,data:null,error:'',loading:true,at:Date.now()};if(view==='shopping')screen.innerHTML=shopping();
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
  try{
   const response=await fetch('/api/store-prices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:controller.signal});
   const data=await response.json();if(!response.ok)throw Error(data.error||'Price records unavailable.');
+  if(input.delivery&&(!data.delivery||data.locationId!==input.locationId||data.shop!==input.shop||data.city!==input.city))throw Error();
   if(!Array.isArray(data.items)||!Number.isInteger(data.matched))throw Error('Invalid price response.');
+  if(input.delivery&&data.items.some(i=>i.guide||i.status==='recorded-price'&&(!input.locationId||!data.locationVerified||!(Date.parse(i.validUntil)>Date.now()))))throw Error();
   if(sequence===priceRequestSequence&&priceKey()===key&&storePriceState.key===key){
     storePriceState={key,data,error:'',loading:false,at:Date.now()};clearTimeout(priceExpiryTimer);
     const expiry=Math.min(...data.items.filter(i=>i.status==='recorded-price'||i.guide).map(i=>Date.parse(i.guide?.validUntil||i.validUntil)).filter(Number.isFinite));
-    if(Number.isFinite(expiry))priceExpiryTimer=setTimeout(()=>{if(storePriceState.key!==key||sequence!==priceRequestSequence)return;storePriceState={key,data:null,error:'Price records expired. Check again for dated prices.',loading:false,at:0};if(view==='shopping')refreshStorePrices(true);},Math.max(1,expiry-Date.parse(data.calculatedAt)));
+    if(Number.isFinite(expiry))priceExpiryTimer=setTimeout(()=>{if(storePriceState.key!==key||sequence!==priceRequestSequence)return;storePriceState={key,data:null,error:'Price records expired. Check again for dated prices.',loading:false,at:0};if(view==='shopping')refreshStorePrices(true);else if(delivery()&&['home','week'].includes(view))render();},Math.max(1,expiry-Date.parse(data.calculatedAt)));
   }
  }catch{if(sequence===priceRequestSequence&&storePriceState.key===key)storePriceState={key,data:null,error:'Price records could not be checked. Catalogue estimates are shown.',loading:false,at:Date.now()};}
- finally{clearTimeout(timer);if(view==='shopping'&&priceKey()===key){
+ finally{clearTimeout(timer);if(input.delivery&&sequence===priceRequestSequence&&priceKey()===key&&['home','week'].includes(view))render();
+  if(view==='shopping'&&priceKey()===key){
    screen.innerHTML=shopping();
    if(sequence===priceRequestSequence)checkProduce();
   }}
@@ -799,7 +807,11 @@ async function checkProduce(){
  const pending=await window.MealdayPricing.matches(shoppingItems().filter(i=>!state.checked.includes(i.key)),state.profile,data,luluProduceNames);
  if(pending.length&&view==='shopping'&&data===currentStorePrices()?.data&&luluCatalogueView())return window.MealdayLuluPrices?.check(pending);
 }
-function currentStorePrices(){return storePriceState.key===priceKey()?storePriceState:null;}
+function currentStorePrices(){
+ if(storePriceState.key!==priceKey())return null;
+ if(storePriceState.data?.delivery&&storePriceState.data.items.some(i=>i.status==='recorded-price'&&!(Date.parse(i.validUntil)>Date.now())))return null;
+ return storePriceState;
+}
 function priceMoney(value){return Number(value).toFixed(2);}
 function storePricePanel(){
  const status=currentStorePrices(),data=status?.data;
@@ -809,8 +821,9 @@ function storePricePanel(){
  else if(data?.matched)copy=data.matched+' of '+data.totalLines+' items have reviewed prices. This is not a live checkout quote.';
  if(data?.items.some(i=>i.guide))copy='Dated pack estimates only. Check local stock and prices before buying.';
  if(luluCatalogueView())copy='The LuLu subtotal includes matched online packs only. Check final prices and delivery fees at checkout.';
+ if(delivery())copy=status?.loading?'Checking delivery prices…':status?.error?'Delivery prices unavailable.':M.copyForDelivery(data);
  const total=data?.recordedSubtotal;
- const location=(data?.locations?.length>1||data?.locations?.length&&!data.locationName)?'<label class="field">Price location<select id="store-price-location" class="control"><option value="">Choose location</option>'+data.locations.map(l=>'<option value="'+esc(l.id)+'" '+(l.id===priceLocation?'selected':'')+'>'+esc(l.name)+'</option>').join('')+'</select></label>':data?.locationName?'<p>'+esc(data.locationName)+' · '+esc(data.city)+'</p>':'';
+ const location=delivery()?'':(data?.locations?.length>1||data?.locations?.length&&!data.locationName)?'<label class="field">Price location<select id="store-price-location" class="control"><option value="">Choose location</option>'+data.locations.map(l=>'<option value="'+esc(l.id)+'" '+(l.id===priceLocation?'selected':'')+'>'+esc(l.name)+'</option>').join('')+'</select></label>':data?.locationName?'<p>'+esc(data.locationName)+' · '+esc(data.city)+'</p>':'';
  return '<section class="surface-card store-prices" aria-label="Supermarket price records"><h2>Supermarket price records</h2><p class="store-price-status" role="status">'+esc(copy)+'</p>'+location+(total!==null&&total!==undefined?'<p class="recorded-price-total"><strong>AED '+priceMoney(total)+'</strong> · recorded product subtotal</p>':data?.matched?'<p class="known-price-subtotal">AED '+priceMoney(data.knownSubtotal)+' · matched items only</p>':'')+'<p>Checkout totals, delivery availability and fees are unverified. Extra groceries are unpriced.</p>'+button(status?.loading?'Checking…':'Check price records','check-store-prices','ghost small','refresh',status?.loading?'disabled':'')+'</section>';
 }
 function priceDate(value){return new Date(value).toLocaleString('en-AE',{timeZone:'Asia/Dubai',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' UAE';}
@@ -885,15 +898,16 @@ function priceOwner(){
  if(status==='checking'){try{return JSON.parse(localStorage.getItem('mealday.cloud.v1'))?.owner||'guest';}catch{}}
  return 'guest';
 }
+M?.setOwner(priceOwner);
 const priceStorage=()=> 'mealday.local-packs.v1.'+priceOwner();
-const packId=i=>JSON.stringify([state.profile.shop,state.profile.city,priceInput().locationId||priceInput().branchId||'',i.key,i.name,i.unit]);
+const packId=i=>JSON.stringify([state.profile.shop,state.profile.city,M?.identity(state.profile)||priceInput().locationId||priceInput().branchId||'',i.key,i.name,i.unit]);
 const editableStore=()=>retailers.has(state.profile.shop)&&state.profile.shop!==qualityFoodName;
 const dayMs=86400000;
 let packExpiryTimer;
 function localPacks(){
  try{
   const data=JSON.parse(localStorage.getItem(priceStorage())||'{}'),now=Date.now();
-  return Object.fromEntries(Object.entries(data).filter(([,r])=>r&&r.at<=now&&now-r.at<dayMs&&Number.isSafeInteger(r.cents)&&r.cents>0&&r.cents<=1e7&&Number.isFinite(r.pack)&&r.pack>=0.001&&r.pack<=1e6));
+  return Object.fromEntries(Object.entries(data).filter(([,r])=>r&&(!r.offer||r.offer.session===M?.pinSession&&r.offer.expires>now)&&r.at<=now&&now-r.at<dayMs&&Number.isSafeInteger(r.cents)&&r.cents>0&&r.cents<=1e7&&Number.isFinite(r.pack)&&r.pack>=0.001&&r.pack<=1e6));
  }catch{return {};}
 }
 function localPack(item){
@@ -906,45 +920,29 @@ function localPack(item){
 }
 function savePacks(entries){
  const data=localPacks();
- for(const {item,price,pack} of entries){
+ for(const {item,price,pack,offer} of entries){
   const key=packId(item);
   if(price===null)delete data[key];
   else{
    const cents=Math.round(price*100);
    if(!Number.isFinite(pack)||pack<0.001||pack>1e6||!Number.isInteger(cents)||cents<1||cents>1e7||Math.abs(price*100-cents)>1e-7)return notify('Check the pack size and AED amount.');
-   data[key]={pack,cents,at:Date.now()};
+   data[key]={pack,cents,at:Date.now(),offer};
   }
  }
  try{localStorage.setItem(priceStorage(),JSON.stringify(data));}catch{return notify('Can’t save prices on this device.');}
  dialog.close();screen.innerHTML=shopping();
 }
 function editPack(item){
- const local=localPack(item),identity=packId(item),owner=priceOwner();
- const price=local?priceMoney(local.cents/100):'';
- const online=luluCatalogueView()?window.MealdayLuluPrices?.choice(item.key):null;
- const selected=online?.quote||online?.choosePacks?online.products[0]:null;
- const pack=local?.pack??(online?.quote&&!online.choosePacks?selected.pack?.quantity:null)??item.pack;
- openDialog(item.name, state.profile.shop+' · '+state.profile.city,
-  '<form id="pack-editor">'+
-  (state.profile.shop==='LuLu'?'<a class="lulu-check-link" href="'+esc(selected?.url||'https://gcc.luluhypermarket.com/en-ae/list/?search_text='+encodeURIComponent(item.name.replace(/\([^)]*\)/g,'').trim()))+'" target="_blank" rel="noopener noreferrer">'+(selected?'View pack at LuLu':'Check price at LuLu')+' ↗</a>':'')+
-  (selected?'<p>'+esc(selected.name)+' · AED '+priceMoney(selected.price)+'<br>'+esc(online.source||'ReefAPI')+' · '+esc(priceDate(online.checkedAt))+'<br>Online price. Confirm your delivery area at checkout.</p>':'')+
-  '<label class="field">Pack size ('+esc(item.unit)+')<input class="control" type="number" name="pack" min="0.001" step="0.001" max="1000000" inputmode="decimal" value="'+esc(pack)+'" required></label>'+
-  '<label class="field">Price per pack (AED)<input class="control" type="number" name="price" min="0.01" step="0.01" max="100000" inputmode="decimal" placeholder="0.00" value="'+price+'" required></label>'+
-  '<p class="subtle">Saved on this device for 24 hours.'+(state.profile.shop==='LuLu'?' Personal prices are excluded from the LuLu online subtotal.':'')+'</p>'+
-  '<button type="submit" class="button green wide">Save my price</button>'+
-  (local?button('Remove my price','clear-pack','ghost wide'):'')+
-  (luluCatalogueView()&&window.MealdayLuluPrices?.canSearch()?button('Find LuLu product','lookup-pack','ghost wide'):'')+'</form>');
- const form=dialog.querySelector('#pack-editor');
+ const identity=packId(item),owner=priceOwner();
  const current=()=>view==='shopping'&&priceOwner()===owner&&identity===packId(item)&&shoppingItems().some(r=>r.key===item.key&&r.need===item.need);
- form.onsubmit=e=>{e.preventDefault();if(current())savePacks([{item,price:form.elements.price.valueAsNumber,pack:form.elements.pack.valueAsNumber}]);else dialog.close();};
- const clear=form.querySelector('[data-action="clear-pack"]'),lookup=form.querySelector('[data-action="lookup-pack"]');
- if(clear)clear.onclick=()=>{if(current())savePacks([{item,price:null}]);};
- if(lookup)lookup.onclick=()=>{dialog.close();if(current())window.MealdayLuluPrices?.open(item);};
+ const online=luluCatalogueView();
+ M.edit({item,local:localPack(item),p:state.profile,current,onlineView:online,pin:currentStorePrices()?.data?.pinLookup,
+  link:retailers.get(state.profile.shop),dialog,openDialog,priceMoney,priceDate,esc,button,savePacks});
 }
 // Shared price suggestions require confirmation and must match the active list.
 function sharedPacks(){
  const params=new URLSearchParams(location.search);
- if(!editableStore()||params.get('shop')!==state.profile.shop)return [];
+ if(delivery()||!editableStore()||params.get('shop')!==state.profile.shop)return [];
  const seen=new Set(),entries=[];
  for(const value of params.getAll('pack').slice(0,10)){
   const [id,unit,size,price]=value.split(',');
@@ -970,9 +968,14 @@ function previewPacks(){
 
 function luluCatalogueView(){
  const data=currentStorePrices()?.data;
- return state.profile.shop==='LuLu'&&!priceInput().branchId&&!data?.branch?.id&&!priceInput().locationId&&!data?.locationId&&!data?.locations?.length;
+ return !delivery()&&state.profile.shop==='LuLu'&&!priceInput().branchId&&!data?.branch?.id&&!priceInput().locationId&&!data?.locationId&&!data?.locations?.length;
+}
+function deliveryLine(i){
+ const line=currentStorePrices()?.data?.items.find(l=>l.key===i.key&&l.status==='recorded-price');
+ return localPack(i)||line;
 }
 function groceryTotal(cart){
+ if(delivery())return M.deliveryTotal(shoppingItems(),state.extraGroceries||[],state.checked,deliveryLine);
  if(luluCatalogueView()){
   const remaining=shoppingItems().filter(i=>!state.checked.includes(i.key));
   const count=remaining.length+(state.extraGroceries||[]).filter(i=>!i.checked).length;
@@ -1024,8 +1027,8 @@ function shopping(){
  const cart=groceryQuote();
  const items=shoppingItems(),extras=state.extraGroceries||[],total=items.length+extras.length;
  clearTimeout(packExpiryTimer);
- const nextExpiry=Math.min(...items.map(i=>localPack(i)?.at??Infinity))+dayMs;
- if(Number.isFinite(nextExpiry))packExpiryTimer=setTimeout(()=>{if(view==='shopping')screen.innerHTML=shopping();else if(view==='shop-week'){leaveShopWeek?.();screen.replaceChildren();renderShopWeek();}},Math.max(1,nextExpiry-Date.now()+10));
+ const nextExpiry=Math.min(...items.map(i=>{const r=localPack(i);return r?.offer?.expires??(r?r.at+dayMs:Infinity);}));
+ if(Number.isFinite(nextExpiry))packExpiryTimer=setTimeout(()=>{if(view==='shopping')screen.innerHTML=shopping();else if(delivery()&&['home','week'].includes(view))render();else if(view==='shop-week'){leaveShopWeek?.();screen.replaceChildren();renderShopWeek();}},Math.max(1,nextExpiry-Date.now()+10));
  const bought=items.filter(i=>state.checked.includes(i.key)).length+extras.filter(i=>i.checked).length;
  const listActions='<div class="grocery-actions" role="group" aria-label="Share grocery list">'+
    button('','copy','grocery-copy','copy','aria-label="Copy list" title="Copy list"')+
@@ -1041,14 +1044,14 @@ function shopping(){
    const record=currentStorePrices()?.data?.items.find(r=>r.key===i.key),recorded=record?.status==='recorded-price',checked=state.checked.includes(i.key);
    const product=checked?null:groceryProduct(cart,i);
    const local=localPack(i);
-   const unpriced=luluCatalogueView()&&!local&&!recorded;
+   const unpriced=(delivery()||luluCatalogueView())&&!local&&!recorded;
    const price=unpriced?null:local?local.subtotal:product?product.price:recorded?record.subtotal:record?.guide?.subtotal??(i.storeReference||i.branchReference||i.onlineExpiry?null:i.cost);
-   const source=unpriced?'':local?'Your price':product?(product.shared?'Shared pack':'QualityFood'):recorded?'Recorded':record?.guide?.branchId?'Branch est.':record?.guide?'Pack est.':i.storeReference||i.branchReference||i.onlineExpiry?'Recheck':'Est.';
+   const source=unpriced?'':local?.offer?'At pin':local?'Your price':delivery()&&recorded?'Zone price':product?(product.shared?'Shared pack':'QualityFood'):recorded?'Recorded':record?.guide?.branchId?'Branch est.':record?.guide?'Pack est.':i.storeReference||i.branchReference||i.onlineExpiry?'Recheck':'Est.';
    const packs=local?local.packs:recorded?record.packs:unpriced?i.packs:record?.guide?.packs??i.packs,pack=local?local.packLabel:recorded?record.packLabel:(!unpriced&&record?.guide?record.guide.packLabel:null)??quantity(i.pack)+' '+i.unit;
    const have=Number(i.have)||0,remaining=i.need,totalNeeded=i.required??remaining+have;
    const tag=editableStore()?'button':'span';
    const edit=editableStore()?' type="button" data-action="edit-pack" data-id="'+esc(i.key)+'" aria-label="Edit '+esc(i.name)+' price, '+(unpriced?'Check price':source+' '+(Number.isFinite(price)?'AED '+priceMoney(price):''))+'"':'';
-   return '<div class="priced-grocery-item"><div class="basket-row '+(checked?'checked':'')+'"><input id="bought-'+esc(i.key)+'" aria-label="Bought '+esc(i.name)+'" type="checkbox" data-grocery="'+esc(i.key)+'" '+(checked?'checked':'')+'>'+groceryThumbnail(i.name,product)+'<label class="basket-copy" for="bought-'+esc(i.key)+'"><strong>'+esc(i.name)+'</strong><small class="basket-needed">('+quantity(remaining)+' '+esc(i.unit)+' needed)</small><small class="basket-quantities">Recipe '+quantity(totalNeeded)+' · At home '+quantity(have)+' · Needed '+quantity(remaining)+' '+esc(i.unit)+'</small><small class="basket-price-kind">'+(local?'Your price per pack · AED '+priceMoney(local.cents/100):recorded?'Recorded product price':record?.guide?'Dated pack estimate':i.storeReference?'Pack price needs a recheck':'Catalogue estimate')+'</small></label><span class="basket-buy-quantity">'+(product?esc(product.label):(packs>1?packs+' × ':'')+esc(pack))+'</span><'+tag+edit+' class="price" data-source="'+source+'">'+(Number.isFinite(price)?'AED '+priceMoney(price):unpriced?'Check price':product?'Included':'—')+'</'+tag+'></div>'+(local?'<div class="store-product-record">Your price · '+esc(priceDate(local.at))+'</div>':storePriceRow(i))+'</div>';
+   return '<div class="priced-grocery-item"><div class="basket-row '+(checked?'checked':'')+'"><input id="bought-'+esc(i.key)+'" aria-label="Bought '+esc(i.name)+'" type="checkbox" data-grocery="'+esc(i.key)+'" '+(checked?'checked':'')+'>'+groceryThumbnail(i.name,product)+'<label class="basket-copy" for="bought-'+esc(i.key)+'"><strong>'+esc(i.name)+'</strong><small class="basket-needed">('+quantity(remaining)+' '+esc(i.unit)+' needed)</small><small class="basket-quantities">Recipe '+quantity(totalNeeded)+' · At home '+quantity(have)+' · Needed '+quantity(remaining)+' '+esc(i.unit)+'</small><small class="basket-price-kind">'+(local?'Your price per pack · AED '+priceMoney(local.cents/100):recorded?'Recorded product price':delivery()?'Delivery price pending':record?.guide?'Dated pack estimate':i.storeReference?'Pack price needs a recheck':'Catalogue estimate')+'</small></label><span class="basket-buy-quantity">'+(product?esc(product.label):(packs>1?packs+' × ':'')+esc(pack))+'</span><'+tag+edit+' class="price" data-source="'+source+'">'+(Number.isFinite(price)?'AED '+priceMoney(price):unpriced?'Check price':product?'Included':'—')+'</'+tag+'></div>'+(local?'<div class="store-product-record">'+(local.offer?esc(local.offer.name)+' · QuickCommerceAPI':'Your price')+' · '+esc(priceDate(local.at))+'</div>':storePriceRow(i))+'</div>';
   }).join('')+'</div></section>';
  }).join('');
  const extraRows=extraGroceryList(cart,shown?'':listActions);shown+=extras.filter(i=>shoppingVisible(i.checked)).length;
@@ -1080,9 +1083,9 @@ function shopping(){
   button('Uncheck all','shopping-reset','shopping-reset','','aria-label="Reset bought items" '+(!bought?'disabled':''))+
   button('Add groceries','grocery-add','grocery-add','plus','aria-label="+ Add groceries"')+'</div>'+
   '<span class="shopping-progress-label" aria-live="polite">'+bought+' / '+total+' items bought</span><progress class="shopping-progress" value="'+bought+'" max="'+Math.max(1,total)+'" aria-label="Shopping progress"></progress>'+
-  (items.length?'<div class="market-tools">'+(window.MealdayPricing?.controls(pricing?.branch,esc)||'')+button(currentStorePrices()?.loading?'Checking…':'Refresh prices','refresh-market','ghost small','refresh',currentStorePrices()?.loading?'disabled':'')+'</div>':'')+
+  (items.length?'<div class="market-tools">'+(M?.addressButton(state.profile,pricing,currentStorePrices()?.loading)||'')+(window.MealdayPricing?.controls(pricing?.branch,esc)||'')+button(currentStorePrices()?.loading?'Checking…':'Refresh prices','refresh-market','ghost small','refresh',currentStorePrices()?.loading?'disabled':'')+'</div>':'')+
   (sharedPacks().length?button('Review shared prices','review-packs','green wide'):'')+
-  (pricing?.status==='choose-location'&&!shoppingPricesOpen?button(esc(state.profile.city)+' · Choose price location','shopping-prices','ghost small'):'')+
+  (!delivery()&&pricing?.status==='choose-location'&&!shoppingPricesOpen?button(esc(state.profile.city)+' · Choose price location','shopping-prices','ghost small'):'')+
   (shoppingFilter!=='all'?button('Show all items','shopping-filter','clear-list-filter','','data-id="all"'):'')+
   '<section class="shopping-list-card"><div class="shopping-groups">'+rows+extraRows+(!shown?emptyState(emptyText,'Add groceries','grocery-add'):'')+'</div></section>'+
   pantryUsedSummary(state.result)+
@@ -1119,7 +1122,7 @@ function shopOrShare(){
   '<p class="quick-help">Use your list to add items in the store. Check current prices and delivery with the retailer.</p>'+productLinks+'</section></section>';
 }
 function openCheckoutComparison(){
-  openDialog('Compare with my checkout','Enter your retailer’s total. Saving is optional.',
+  openDialog('Compare with my checkout',delivery()?.label||'Enter your retailer’s total. Saving is optional.',
     '<form id="checkout-comparison"><p>Enter the full week’s groceries for this store. Exclude unrelated purchases and put delivery fees below.</p>'+
     '<label class="field">Retailer grocery subtotal (AED)<input class="control" type="number" name="subtotal" min="0" max="50000" step=".01" required></label>'+
     '<label class="field">Delivery and checkout fees (AED)<input class="control" type="number" name="fees" min="0" max="10000" step=".01" placeholder="0"></label>'+
@@ -1685,6 +1688,11 @@ document.addEventListener('click',async event=>{
     return;
   }
   if(action==='retry-calories'){renderCalories();return;}
+  if(action==='delivery-address'&&view==='shopping'){
+    const profile=state.profile;
+    M.editAddress(profile,openDialog,dialog,()=>{if(view==='shopping'&&profile===state.profile)updatePriceScope();});
+    return;
+  }
   if(action==='edit-pack'){const item=shoppingItems().find(i=>i.key===id);if(item&&editableStore())editPack(item);return;}
   if(action==='review-packs'){previewPacks();return;}
   if(action==='shopping-filter'){shoppingFilter=['all','todo','bought'].includes(id)?id:'all';screen.innerHTML=shopping();screen.querySelector('.list-tools summary').focus({preventScroll:true});}
@@ -1780,7 +1788,7 @@ document.addEventListener('click',async event=>{
     if(!cloudBackup.info().account){notify('Sign in to delete your account.');return;}
     deletingAccount=true;b.disabled=true;b.setAttribute('aria-busy','true');b.querySelector('strong').textContent='Deleting account…';
     try{
-      const searches=recentKey(),packPrices=priceStorage(),dates=kitchenTools.key?.();const result=await cloudBackup.deleteAccount();dialog.close();
+      const searches=recentKey(),packPrices=priceStorage(),who=priceOwner(),dates=kitchenTools.key?.();const result=await cloudBackup.deleteAccount();M?.clearAddresses(who);dialog.close();
       try{localStorage.removeItem(searches);localStorage.removeItem(packPrices);if(dates)localStorage.removeItem(dates);}catch{}
       clearPendingSetup();setView('welcome');notify(result.localCleared?'Account deleted.':'Account deleted. Clear this browser’s site data to remove remaining local copies.');
     }catch(e){notify(e.message);}
@@ -1809,7 +1817,7 @@ document.addEventListener('click',async event=>{
     if(state.profile.shop===qualityFoodName)activeStoreBasket?.refreshIfStale();
     const k=priceKey();
     await refreshStorePrices(true);await checkProduce();
-    if(view==='shopping'&&priceKey()===k)notify(currentStorePrices()?.error||'Latest available records checked. Cached prices may apply.');
+    if(view==='shopping'&&priceKey()===k)notify(delivery()?M.copyForDelivery(currentStorePrices()?.data):currentStorePrices()?.error||'Latest available records checked. Cached prices may apply.');
   }
   else if(action==='go-week')setView('week');
   else if(action==='open-day'&&DAYS[Number(id)]){day=Number(id);setView('day');screen.querySelector('.day-heading h1')?.focus({preventScroll:true});}
@@ -1961,7 +1969,7 @@ document.addEventListener('submit',async event=>{
     if(!Number.isSafeInteger(subtotal)||!Number.isSafeInteger(fee)||subtotal>5000000||fee>1000000){result.textContent='Enter valid AED amounts with up to two decimal places.';return;}
     const diff=subtotal-estimate;
     const saved=data.has('saveTotal')&&window.MealdayPricing.remember(state,priceInput().locationId,subtotal+fee);
-    result.textContent='Your checkout total: AED '+priceMoney((subtotal+fee)/100)+'. Grocery subtotal: '+(diff===0?'matches the '+basis:'AED '+priceMoney(Math.abs(diff)/100)+(diff>0?' above':' below')+' the '+basis)+'. Entered by you, not verified by Mealday.'+(data.has('saveTotal')?(saved?' Saved to My Week.':' Saved for this session only.'):'');
+    result.textContent='Your checkout total: AED '+priceMoney((subtotal+fee)/100)+(delivery()&&!complete?'. Partial prices excluded from comparison.':'. Grocery subtotal: '+(diff===0?'matches the '+basis:'AED '+priceMoney(Math.abs(diff)/100)+(diff>0?' above':' below')+' the '+basis))+'. Entered by you, not verified by Mealday.'+(data.has('saveTotal')?(saved?' Saved to My Week.':' Saved for this session only.'):'');
     return;
   }
   if(form.id==='feedback-form'){
@@ -2022,6 +2030,26 @@ document.addEventListener('submit',async event=>{
     }
   } finally {if(submit)submit.disabled=false;}
 });
+async function updatePriceScope(){
+    state={...state};
+    shoppingRetailer=null;
+    persist();
+    screen.innerHTML=shopping();
+    const previous=state;
+    if(previous.result?.plan?.length){
+      try{
+        const result=await request('/api/quote',{profile:previous.profile,pantry:previous.pantry,plan:previous.result.plan},
+          false,previous.pantryDinners,hasStoreEstimate(previous.profile.shop));
+        if(state===previous){
+          result.pricingMode ||= 'estimate';
+          state={...previous,result};persist();
+        }
+      }catch{if(state===previous)notify('Could not update the plan estimate. Try rebuilding with this supermarket.');}
+    }
+    if(state.result&&['shopping','week','home'].includes(view))await refreshStorePrices(true);
+    else if(view==='shopping')screen.innerHTML=shopping();
+    if(view==='shopping')screen.querySelector('[name="shopping-store"]')?.focus({preventScroll:true});
+}
 document.addEventListener('change',async event=>{
   const el=event.target;
   if(el.id==='entry-city'&&places.includes(el.value)){
@@ -2050,28 +2078,15 @@ document.addEventListener('change',async event=>{
     return;
   }
   if(el.dataset.calorie){calorieTracker?.change(el);return;}
+  if(el.id==='delivery-zone'&&delivery()){
+    M.chooseZone(state.profile,el.value);await updatePriceScope();return;
+  }
   const branch=el.id==='market-branch';
   if(view==='shopping'&&(branch||el.name==='shopping-store'&&supermarkets.includes(el.value))){
     if(branch)window.MealdayPricing.select(state.profile,el.value);
     else if(el.value===state.profile.shop)return;
     state={...state,profile:{...state.profile,shop:branch?state.profile.shop:el.value}};
-    shoppingRetailer=null;
-    persist();
-    screen.innerHTML=shopping();
-    const previous=state;
-    if(previous.result?.plan?.length){
-      try{
-        const result=await request('/api/quote',{profile:previous.profile,pantry:previous.pantry,plan:previous.result.plan},
-          false,previous.pantryDinners,hasStoreEstimate(previous.profile.shop));
-        if(state===previous){
-          result.pricingMode ||= 'estimate';
-          state={...previous,result};persist();
-        }
-      }catch{if(state===previous)notify('Could not update the plan estimate. Try rebuilding with this supermarket.');}
-    }
-    if(state.result){await refreshStorePrices(true);checkProduce();}
-    else screen.innerHTML=shopping();
-    if(view==='shopping')screen.querySelector('[name="shopping-store"]')?.focus({preventScroll:true});
+    await updatePriceScope();
     return;
   }
   if(el.id==='store-price-location'){priceLocation=el.value;refreshStorePrices(true);return;}
@@ -2641,7 +2656,7 @@ function sharePlan(){
 }
 function showTerms(){openDialog('Terms of service','Mealday preview information','<div class="privacy-copy"><p>Mealday helps you plan meals and organise a grocery list. Prices and nutrition totals are estimates; recipe photographs are representative.</p><p>Check ingredients, allergens and food labels before cooking. Store availability, ordering and payments are not included in this preview.</p><p>Your kitchen is stored on your device unless you sign in to a connected backup server. See Privacy policy for details. There is no paid subscription on this version.</p></div>'+button('Done','close','green wide'));}
 function showPrivacy(){
-  openDialog('Privacy policy','Mealday Android','<div class="privacy-copy"><p>Mealday stores your cooking preferences, plans, pantry, shopping checkmarks, saved recipes, cooking history, recipe ratings and notes on this device. Cooking history is stored separately from the current plan. Weekly planning checks your grocery needs against retailer pack prices on the Mealday server. Google verifies sign-ins; Mealday session cookies are HttpOnly. When you sign in to a connected backup server, your kitchen data is sent to that server and stored in its MongoDB database. Guest data is imported only when you choose Import guest kitchen. Signing out restores the guest kitchen; pending account changes are retained locally for later sign-in.</p><p>App ratings, feature requests and support messages are stored in a private database for the Mealday team. If you provide a reply email in Contact us, the team can use it to respond. Submissions are independent of your Mealday account.</p><p>Plan sharing uses Android sharing or a copyable text view. Calendar reminders are downloaded as a file for you to open and save in your calendar. A downloaded backup contains your kitchen data; keep it private. External recipe source links open in your browser.</p><p>Use Reset this kitchen in Settings to clear data stored by Mealday.</p></div>');
+  openDialog('Privacy policy','Mealday Android','<div class="privacy-copy"><p>Delivery address labels and personal prices stay on your device. When you choose to check a delivery pin, the coordinates and product are sent to QuickCommerceAPI via Mealday. Mealday stores your cooking preferences, plans, pantry, shopping checkmarks, saved recipes, cooking history, recipe ratings and notes on this device. Cooking history is stored separately from the current plan. Weekly planning checks your grocery needs against retailer pack prices on the Mealday server. Google verifies sign-ins; Mealday session cookies are HttpOnly. When you sign in to a connected backup server, your kitchen data is sent to that server and stored in its MongoDB database. Guest data is imported only when you choose Import guest kitchen. Signing out restores the guest kitchen; pending account changes are retained locally for later sign-in.</p><p>App ratings, feature requests and support messages are stored in a private database for the Mealday team. If you provide a reply email in Contact us, the team can use it to respond. Submissions are independent of your Mealday account.</p><p>Plan sharing uses Android sharing or a copyable text view. Calendar reminders are downloaded as a file for you to open and save in your calendar. A downloaded backup contains your kitchen data; keep it private. External recipe source links open in your browser.</p><p>Use Reset this kitchen in Settings to clear data stored by Mealday.</p></div>');
 }
 function resetDialog(){
   openDialog('Reset this kitchen?','','<p class="notice">This resets your current kitchen. If it belongs to an account, the reset will sync to that account when connected. Other account and guest recovery copies on this browser are retained.</p>'+button('Cancel','close')+' '+button('Reset kitchen','confirm-reset','danger'));
