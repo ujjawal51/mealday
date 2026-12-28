@@ -324,7 +324,7 @@ function renderShopWeek(){
   host.textContent='Opening store products…';
   screen.replaceChildren(host);
   const qualityFood=retailer===qualityFoodName;
-  const moduleUrl=qualityFood?'/shop-week.js':'/retailer-review.js?v=delivery1';
+  const moduleUrl=qualityFood?'/shop-week.js':'/retailer-review.js?v=delivery2';
   const direct=directShopRequest;directShopRequest=false;
   const back=()=>setView('shopping');
   Promise.all([import(moduleUrl),qualityFood?loadStorePricing():refreshStorePrices()]).then(([module])=>{
@@ -931,6 +931,7 @@ function savePacks(entries){
  }
  try{localStorage.setItem(priceStorage(),JSON.stringify(data));}catch{return notify('Can’t save prices on this device.');}
  dialog.close();screen.innerHTML=shopping();
+ if(entries.some(r=>r.offer)&&!currentStorePrices())refreshStorePrices();
 }
 function editPack(item){
  const identity=packId(item),owner=priceOwner();
@@ -1083,7 +1084,7 @@ function shopping(){
   button('Uncheck all','shopping-reset','shopping-reset','','aria-label="Reset bought items" '+(!bought?'disabled':''))+
   button('Add groceries','grocery-add','grocery-add','plus','aria-label="+ Add groceries"')+'</div>'+
   '<span class="shopping-progress-label" aria-live="polite">'+bought+' / '+total+' items bought</span><progress class="shopping-progress" value="'+bought+'" max="'+Math.max(1,total)+'" aria-label="Shopping progress"></progress>'+
-  (items.length?'<div class="market-tools">'+(M?.addressButton(state.profile,pricing,currentStorePrices()?.loading)||'')+(window.MealdayPricing?.controls(pricing?.branch,esc)||'')+button(currentStorePrices()?.loading?'Checking…':'Refresh prices','refresh-market','ghost small','refresh',currentStorePrices()?.loading?'disabled':'')+'</div>':'')+
+  (items.length?'<div class="market-tools">'+(M?.zoneControl(state.profile,pricing)||'')+(window.MealdayPricing?.controls(pricing?.branch,esc)||'')+button(currentStorePrices()?.loading?'Checking…':'Refresh prices','refresh-market','ghost small','refresh',currentStorePrices()?.loading?'disabled':'')+'</div>':'')+
   (sharedPacks().length?button('Review shared prices','review-packs','green wide'):'')+
   (!delivery()&&pricing?.status==='choose-location'&&!shoppingPricesOpen?button(esc(state.profile.city)+' · Choose price location','shopping-prices','ghost small'):'')+
   (shoppingFilter!=='all'?button('Show all items','shopping-filter','clear-list-filter','','data-id="all"'):'')+
@@ -1688,11 +1689,6 @@ document.addEventListener('click',async event=>{
     return;
   }
   if(action==='retry-calories'){renderCalories();return;}
-  if(action==='delivery-address'&&view==='shopping'){
-    const profile=state.profile;
-    M.editAddress(profile,openDialog,dialog,()=>{if(view==='shopping'&&profile===state.profile)updatePriceScope();});
-    return;
-  }
   if(action==='edit-pack'){const item=shoppingItems().find(i=>i.key===id);if(item&&editableStore())editPack(item);return;}
   if(action==='review-packs'){previewPacks();return;}
   if(action==='shopping-filter'){shoppingFilter=['all','todo','bought'].includes(id)?id:'all';screen.innerHTML=shopping();screen.querySelector('.list-tools summary').focus({preventScroll:true});}
@@ -1788,7 +1784,7 @@ document.addEventListener('click',async event=>{
     if(!cloudBackup.info().account){notify('Sign in to delete your account.');return;}
     deletingAccount=true;b.disabled=true;b.setAttribute('aria-busy','true');b.querySelector('strong').textContent='Deleting account…';
     try{
-      const searches=recentKey(),packPrices=priceStorage(),who=priceOwner(),dates=kitchenTools.key?.();const result=await cloudBackup.deleteAccount();M?.clearAddresses(who);dialog.close();
+      const searches=recentKey(),packPrices=priceStorage(),who=priceOwner(),dates=kitchenTools.key?.();const result=await cloudBackup.deleteAccount();M?.clearPrices(who);dialog.close();
       try{localStorage.removeItem(searches);localStorage.removeItem(packPrices);if(dates)localStorage.removeItem(dates);}catch{}
       clearPendingSetup();setView('welcome');notify(result.localCleared?'Account deleted.':'Account deleted. Clear this browser’s site data to remove remaining local copies.');
     }catch(e){notify(e.message);}
@@ -2078,8 +2074,8 @@ document.addEventListener('change',async event=>{
     return;
   }
   if(el.dataset.calorie){calorieTracker?.change(el);return;}
-  if(el.id==='delivery-zone'&&delivery()){
-    M.chooseZone(state.profile,el.value);await updatePriceScope();return;
+  if(el.id==='delivery-zone'&&view==='shopping'){
+    M.chooseZone(state.profile,el.value,el.selectedOptions[0].textContent);await updatePriceScope();return;
   }
   const branch=el.id==='market-branch';
   if(view==='shopping'&&(branch||el.name==='shopping-store'&&supermarkets.includes(el.value))){
@@ -2656,7 +2652,7 @@ function sharePlan(){
 }
 function showTerms(){openDialog('Terms of service','Mealday preview information','<div class="privacy-copy"><p>Mealday helps you plan meals and organise a grocery list. Prices and nutrition totals are estimates; recipe photographs are representative.</p><p>Check ingredients, allergens and food labels before cooking. Store availability, ordering and payments are not included in this preview.</p><p>Your kitchen is stored on your device unless you sign in to a connected backup server. See Privacy policy for details. There is no paid subscription on this version.</p></div>'+button('Done','close','green wide'));}
 function showPrivacy(){
-  openDialog('Privacy policy','Mealday Android','<div class="privacy-copy"><p>Delivery address labels and personal prices stay on your device. When you choose to check a delivery pin, the coordinates and product are sent to QuickCommerceAPI via Mealday. Mealday stores your cooking preferences, plans, pantry, shopping checkmarks, saved recipes, cooking history, recipe ratings and notes on this device. Cooking history is stored separately from the current plan. Weekly planning checks your grocery needs against retailer pack prices on the Mealday server. Google verifies sign-ins; Mealday session cookies are HttpOnly. When you sign in to a connected backup server, your kitchen data is sent to that server and stored in its MongoDB database. Guest data is imported only when you choose Import guest kitchen. Signing out restores the guest kitchen; pending account changes are retained locally for later sign-in.</p><p>App ratings, feature requests and support messages are stored in a private database for the Mealday team. If you provide a reply email in Contact us, the team can use it to respond. Submissions are independent of your Mealday account.</p><p>Plan sharing uses Android sharing or a copyable text view. Calendar reminders are downloaded as a file for you to open and save in your calendar. A downloaded backup contains your kitchen data; keep it private. External recipe source links open in your browser.</p><p>Use Reset this kitchen in Settings to clear data stored by Mealday.</p></div>');
+  openDialog('Privacy policy','Mealday Android','<div class="privacy-copy"><p>Personal prices stay on your device. When you choose to check a delivery pin, the coordinates and product are sent to QuickCommerceAPI via Mealday. Mealday stores your cooking preferences, plans, pantry, shopping checkmarks, saved recipes, cooking history, recipe ratings and notes on this device. Cooking history is stored separately from the current plan. Weekly planning checks your grocery needs against retailer pack prices on the Mealday server. Google verifies sign-ins; Mealday session cookies are HttpOnly. When you sign in to a connected backup server, your kitchen data is sent to that server and stored in its MongoDB database. Guest data is imported only when you choose Import guest kitchen. Signing out restores the guest kitchen; pending account changes are retained locally for later sign-in.</p><p>App ratings, feature requests and support messages are stored in a private database for the Mealday team. If you provide a reply email in Contact us, the team can use it to respond. Submissions are independent of your Mealday account.</p><p>Plan sharing uses Android sharing or a copyable text view. Calendar reminders are downloaded as a file for you to open and save in your calendar. A downloaded backup contains your kitchen data; keep it private. External recipe source links open in your browser.</p><p>Use Reset this kitchen in Settings to clear data stored by Mealday.</p></div>');
 }
 function resetDialog(){
   openDialog('Reset this kitchen?','','<p class="notice">This resets your current kitchen. If it belongs to an account, the reset will sync to that account when connected. Other account and guest recovery copies on this browser are retained.</p>'+button('Cancel','close')+' '+button('Reset kitchen','confirm-reset','danger'));

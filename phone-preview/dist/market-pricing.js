@@ -6,108 +6,42 @@
  const save=(k,v)=>{memory.set(k,v);try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);return true;}catch{return false;}};
  let currentOwner;
  function owner(){if(currentOwner)return currentOwner();try{return JSON.parse(localStorage.getItem('mealday.cloud.v1'))?.owner||'guest';}catch{return 'guest';}}
- // Device-only address labels are never sent to the pricing API. The retailer's
- // zone ID, if chosen, is specific to an address, supermarket and emirate.
- const deliveryKey=(p,who=owner())=>'mealday.delivery.v1.'+JSON.stringify([who,p.city]);
- const supported=p=>['LuLu','Carrefour','Nesto','Spinneys','Union Coop','Waitrose','Choithrams'].includes(p?.shop);
+ // Only an explicit zone selection or a confirmed product at a pin changes the
+ // price scope. Never infer either from a past address label or a nearby branch.
+ const selections=new Map();
+ const selectionKey=p=>JSON.stringify([owner(),p.shop,p.city]);
  const html=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const ar=()=>document.documentElement.lang==='ar';
  const t=(en,arabic)=>ar()?arabic:en;
- const pinCache=new Map();
  const pinSession=Math.random().toString(36).slice(2);
- function addressBook(p){
-  try{
-   const data=JSON.parse(read(deliveryKey(p)));
-   if(Array.isArray(data?.rows)&&data.rows.every(row=>typeof row?.label==='string'&&typeof row.id==='string'&&row.zones))return data;
-  }catch{}
-  return {rows:[],active:''};
- }
+ let nextPin=0;
  function active(p){
-  if(!supported(p))return;
-  const book=addressBook(p);
-  return book.rows.find(a=>a.id===book.active);
+  const entry=p&&selections.get(selectionKey(p));
+  if(entry)return {id:entry.id,locationId:entry.locationId,label:entry.label};
  }
  function scope(p){
-  const a=active(p);
-  if(a)return {delivery:true,locationId:a.zones[p.shop]||''};
-  return {branchId:branchId(p)};
+  const selected=active(p);
+  return selected?{delivery:true,locationId:selected.locationId}:{branchId:branchId(p)};
  }
- function identity(p){
-  const a=active(p);
-  return a?'delivery/'+a.id+'/'+(a.zones[p.shop]||''):'';
+ function identity(p){return active(p)?.id||'';}
+ function chooseZone(p,id,label){
+  const key=selectionKey(p);
+  if(id)selections.set(key,{id:'zone/'+id,locationId:id,label});
+  else selections.delete(key);
  }
- function chooseZone(p,id){
-  const book=addressBook(p),a=book.rows.find(v=>v.id===book.active);
-  if(!a)return;
-  a.zones[p.shop]=id;
-  save(deliveryKey(p),JSON.stringify(book));
+ function zoneControl(p,data){
+  const selected=active(p),zones=data?.delivery?data.locations:data?.deliveryZones;
+  if(!selected&&!zones?.length)return '';
+  const options=(zones||[]).map(l=>'<option value="'+html(l.id)+'" '+(l.id===selected?.locationId?'selected':'')+'>'+html(l.name)+'</option>').join('');
+  const current=selected&&!zones?.some(l=>l.id===selected.locationId)?
+   '<option disabled selected>'+html(selected.label)+'</option>':'';
+  return '<label class="market-branch">'+t('Prices for','الأسعار بحسب')+
+   '<select id="delivery-zone"><option value="">'+t('Catalogue or branch','الكتالوج أو الفرع')+'</option>'+current+options+'</select></label>';
  }
- function addressButton(p,data,loading){
-  if(!supported(p))return '';
-  const a=active(p),label=a?a.label:t('Set delivery address','حدّد عنوان التوصيل');
-  const extra=a?'<small>'+html(p.city)+' · '+(loading?t('Checking prices…','جارٍ التحقق…'):
-   data?.matched?data.matched+' '+t('zone prices','أسعار للمنطقة'):data?.locations?.length?t('Choose delivery zone','اختر منطقة التوصيل'):
-   data?.pinLookup?t('Tap a price to check your pin','اضغط على السعر للتحقق من موقعك'):t('Tap a price to enter a store quote','اضغط على السعر لإدخال سعر المتجر'))+'</small>':'';
-  const zones=a&&data?.locations?.length?'<label class="market-branch">'+t('Delivery zone','منطقة التوصيل')+
-   '<select id="delivery-zone"><option value="">'+t('Select checkout zone','اختر منطقة الدفع')+'</option>'+
-   data.locations.map(l=>'<option value="'+html(l.id)+'" '+(l.id===a.zones[p.shop]?'selected':'')+'>'+html(l.name)+'</option>').join('')+'</select></label>':'';
-  return '<button type="button" class="delivery-link" data-action="delivery-address"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg><span><b data-no-translate>'+html(label)+'</b>'+extra+'</span><span aria-hidden="true">›</span></button>'+zones;
- }
- function editAddress(p,open,dialog,changed){
-  const book=addressBook(p),k=deliveryKey(p);
-  function draw(){
-   open(t('Delivery address','عنوان التوصيل'),p.city+' · '+p.shop,
-    '<form class="delivery-form" data-no-translate><div class="address-options">'+
-    [['',t('Use catalogue or branch prices','استخدام أسعار المتجر أو الفرع')],...book.rows.map(a=>[a.id,a.label])].map(([id,label])=>
-     '<label><input type="radio" name="active" value="'+html(id)+'" '+(id===book.active?'checked':'')+'><span>'+html(label)+'</span></label>').join('')+
-    '</div><label class="field">'+t('New address label','اسم عنوان جديد')+
-    '<input name="label" class="control" autocomplete="off" maxlength="48" placeholder="'+t('e.g. Home · Dubai Marina','مثال، المنزل · دبي مارينا')+'"></label>'+
-    '<p class="subtle">'+t('Labels stay on this device. Use a different label for each address. Only prices for your chosen delivery zone or packs you confirm count.','تُحفظ الأسماء هنا فقط. اختر اسمًا مختلفًا لكل عنوان. يشمل المجموع أسعار المنطقة المختارة والعبوات التي تؤكدها فقط.')+'</p>'+
-    '<output role="alert"></output><button type="submit" class="button green wide">'+t('Apply','تطبيق')+'</button>'+
-    (book.active?'<button type="button" class="button ghost wide" data-remove>'+t('Forget current address','حذف العنوان الحالي')+'</button>':'')+'</form>');
-   const form=dialog.querySelector('.delivery-form');
-   const field=form.elements.namedItem('label');
-   function apply(){
-    if(k!==deliveryKey(p))return dialog.close();
-    save(k,JSON.stringify(book));
-    dialog.close();changed();
-   }
-   form.onchange=e=>{if(e.target.name==='active')field.value='';};
-   form.onsubmit=e=>{
-    e.preventDefault();
-    const label=field.value.trim().replace(/\s+/g,' ');
-    if(label){
-     const row=book.rows.find(a=>a.label.toLowerCase()===label.toLowerCase());
-     if(!row&&book.rows.length>=10){form.querySelector('output').textContent=t('Remove an address first.','احذف عنوانًا أولاً.');return;}
-     if(!row){
-      const bits=crypto.getRandomValues(new Uint32Array(4));
-      book.active=Array.from(bits,n=>n.toString(16).padStart(8,'0')).join('');
-     }else book.active=row.id;
-     if(!row)book.rows.push({id:book.active,label,zones:{}});
-    }else book.active=form.elements.active.value;
-    apply();
-   };
-   const remove=form.querySelector('[data-remove]');
-   if(remove)remove.onclick=()=>{
-    if(!confirm(t('Forget this address and its saved prices?', 'هل تريد حذف هذا العنوان وأسعاره؟')))return;
-    const id=book.active;
-    book.rows=book.rows.filter(a=>a.id!==id);book.active='';
-    pinCache.delete(id);
-    try{
-     const pk='mealday.local-packs.v1.'+owner();
-     const entries=JSON.parse(localStorage.getItem(pk)||'{}');
-     for(const item of Object.keys(entries))if(item.includes('delivery/'+id+'/'))delete entries[item];
-     localStorage.setItem(pk,JSON.stringify(entries));
-     if(read(receiptKey())?.includes(id))save(receiptKey(),null);
-    }catch{}
-    apply();
-   };
-  }
-  draw();
- }
- function clearAddresses(who){
-  for(const city of ['Dubai','Abu Dhabi','Sharjah','Ajman','Ras Al Khaimah','Fujairah','Umm Al Quwain'])save(deliveryKey({city},who),null);
-  pinCache.clear();save('mealday.receipt.v1.'+who,null);
+ function clearPrices(who){
+  // Account deletion also clears address books left by older app versions.
+  for(const city of ['Dubai','Abu Dhabi','Sharjah','Ajman','Ras Al Khaimah','Fujairah','Umm Al Quwain'])save('mealday.delivery.v1.'+JSON.stringify([who,city]),null);
+  selections.clear();save('mealday.receipt.v1.'+who,null);
  }
  function deliveryTotal(rows,extras,checked,find){
   const left=rows.filter(i=>!checked.includes(i.key)),count=left.length+extras.filter(i=>!i.checked).length;
@@ -119,9 +53,7 @@
    data?.pinLookup?t('Tap an item price to check your delivery pin.','اضغط على سعر المنتج للتحقق من موقع التوصيل.'):t('No confirmed zone price yet. Tap a price and enter the pack shown at your retailer’s checkout.','لم يتأكد سعر المنطقة بعد. اضغط على السعر وأدخل سعر العبوة الظاهر عند الدفع.');
  }
  function pinTools(p,form,item,current,accept){
-  const a=active(p);
-  if(!a)return;
-  const previous=pinCache.get(a.id);
+  const key=selectionKey(p),previous=selections.get(key)?.pin;
   const host=document.createElement('section');host.className='pin-tools';
   host.innerHTML='<details><summary>'+t('Find packs at delivery pin','ابحث عن عبوات عند موقع التوصيل')+'</summary>'+
    '<p>'+t('Checking shares the delivery coordinates and product with QuickCommerceAPI. Check the exact pack and label before selecting. Prices expire in 5 minutes.','عند التحقق، تتم مشاركة الإحداثيات واسم المنتج مع خدمة التسعير. تحقق من العبوة والملصق. تنتهي الأسعار بعد 5 دقائق.')+'</p>'+
@@ -146,9 +78,7 @@
    reset();
    const lat=Number(latitude.value),lon=Number(longitude.value),id=run;
    if(!(lat>=22.6&&lat<=26.2&&lon>=51.4&&lon<=56.5)){out.textContent=t('Check the UAE coordinates.','تحقق من الإحداثيات.');return;}
-   // Prevent mixing two delivery pins on the same shopping list.
-   const pin=pinCache.get(a.id);
-   if(pin&&(pin.lat!==lat||pin.lon!==lon)){out.textContent=t('Add another address for a different pin.','أضف عنوانًا آخر للموقع الجديد.');return;}
+   // A search alone must not switch the list to another price scope.
    go.disabled=true;out.textContent=t('Checking…','جارٍ التحقق…');
    try{
     const account=await fetch('/api/account',{cache:'no-store'}).then(r=>r.json());
@@ -165,7 +95,10 @@
      b.onclick=()=>{
       if(!usable()||run!==id)return;
       if(!(Date.parse(result.validUntil)>Date.now())){reset();out.textContent=t('Price expired. Check again.','انتهت صلاحية السعر. تحقق مجددًا.');return;}
-      pinCache.set(a.id,{lat,lon});
+      if(previous?.lat!==lat||previous?.lon!==lon){
+       // A new pin gets a separate subtotal. Coordinates stay in this tab.
+       selections.set(key,{id:'pin/'+pinSession+'/'+(++nextPin),locationId:'',label:t('Selected pin','الموقع المحدد'),pin:{lat,lon}});
+      }
       accept({item,pack:c.pack,price:c.price,offer:{session:pinSession,name:c.name,id:c.id,expires:Date.parse(result.validUntil)}});
      };
      list.append(b);
@@ -183,8 +116,7 @@ function edit({item,local,p,current,onlineView,pin,link,dialog,openDialog,priceM
  const pack=local?.pack??(online?.quote&&!online.choosePacks?selected.pack?.quantity:null)??item.pack;
  openDialog(item.name, p.shop+' · '+p.city+(destination?' · '+destination.label:''),
   '<form id="pack-editor">'+
-  (destination?'<p class="subtle">'+t('Set this address at the supermarket, then enter its checkout pack price.','اختر هذا العنوان لدى المتجر، ثم أدخل سعر العبوة عند الدفع.')+'</p>'+
-   (p.shop!=='LuLu'?'<a class="lulu-check-link" target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">'+t('Open ','افتح ')+esc(p.shop)+' ↗</a>':''):'')+
+  (destination&&p.shop!=='LuLu'?'<a class="lulu-check-link" target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">'+t('Open ','افتح ')+esc(p.shop)+' ↗</a>':'')+
   (p.shop==='LuLu'?'<a class="lulu-check-link" href="'+esc(selected?.url||'https://gcc.luluhypermarket.com/en-ae/list/?search_text='+encodeURIComponent(item.name.replace(/\([^)]*\)/g,'').trim()))+'" target="_blank" rel="noopener noreferrer">'+(selected?'View pack at LuLu':'Check price at LuLu')+' ↗</a>':'')+
   (selected?'<p>'+esc(selected.name)+' · AED '+priceMoney(selected.price)+'<br>'+esc(online.source||'ReefAPI')+' · '+esc(priceDate(online.checkedAt))+'<br>Online price. Confirm your delivery area at checkout.</p>':'')+
   '<label class="field">Pack size ('+esc(item.unit)+')<input class="control" type="number" name="pack" min="0.001" step="0.001" max="1000000" inputmode="decimal" value="'+esc(pack)+'" required></label>'+
@@ -194,7 +126,7 @@ function edit({item,local,p,current,onlineView,pin,link,dialog,openDialog,priceM
   (local?button('Remove my price','clear-pack','ghost wide'):'')+
   (onlineView&&window.MealdayLuluPrices?.canSearch()?button('Find LuLu product','lookup-pack','ghost wide'):'')+'</form>');
  const form=dialog.querySelector('#pack-editor');
- if(destination&&pin)pinTools(p,form,item,current,choice=>savePacks([choice]));
+ if(pin)pinTools(p,form,item,current,choice=>savePacks([choice]));
  form.onsubmit=e=>{e.preventDefault();if(current())savePacks([{item,price:form.elements.price.valueAsNumber,pack:form.elements.pack.valueAsNumber}]);else dialog.close();};
  const clear=form.querySelector('[data-action="clear-pack"]'),lookup=form.querySelector('[data-action="lookup-pack"]');
  if(clear)clear.onclick=()=>{if(current())savePacks([{item,price:null}]);};
@@ -289,7 +221,7 @@ function edit({item,local,p,current,onlineView,pin,link,dialog,openDialog,priceM
    return vegetables.get(i.key)?.test(i.name)&&(i.key==='lemon'?i.unit==='lemons'&&i.pack===3:i.unit==='g'&&i.pack===(i.key==='onion'?1000:500));
   });
  }
- window.MealdayPricing={setOwner:get=>{currentOwner=get;},edit,editAddress,addressButton,active,identity,scope,chooseZone,deliveryTotal,copyForDelivery,pinSession,clearAddresses,branchId,controls,summary,fields,matches,
+ window.MealdayPricing={setOwner:get=>{currentOwner=get;},edit,zoneControl,active,identity,scope,chooseZone,deliveryTotal,copyForDelivery,pinSession,clearPrices,branchId,controls,summary,fields,matches,
   select:(p,id)=>save(key(p),id||null),
   remember:(s,location,total)=>save(receiptKey(),JSON.stringify({at:Date.now(),total,signature:signature(s,location)})),
   forget:()=>save(receiptKey(),null)};

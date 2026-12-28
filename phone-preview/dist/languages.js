@@ -20,7 +20,7 @@
   'Enter what you have at home. Only a confirmed amount is deducted from your grocery list.':'أدخل الكمية المتوفرة لديك. تُخصم الكميات المؤكدة فقط من قائمة المشتريات.',
   'Drag or tap to move':'اسحب أو اضغط للنقل','No compatible meal slots this week.':'لا توجد وجبة متوافقة هذا الأسبوع.',
   'Choose another day for this meal type.':'اختر يومًا آخر لهذا النوع من الوجبات.','Unlock your plan to move meals.':'افتح قفل الخطة لنقل الوجبات.',
-  'Delivery address':'عنوان التوصيل','Check price':'تحقق من السعر','Save my price':'حفظ سعري','Remove my price':'حذف سعري','Delivery price pending':'بانتظار سعر التوصيل','Checking delivery prices…':'جارٍ التحقق من أسعار التوصيل…','Delivery prices unavailable.':'أسعار التوصيل غير متاحة.','Price per pack (AED)':'سعر العبوة بالدرهم','Saved on this device for 24 hours.':'محفوظ على هذا الجهاز لمدة 24 ساعة.',
+  'Check price':'تحقق من السعر','Save my price':'حفظ سعري','Remove my price':'حذف سعري','Delivery price pending':'بانتظار سعر التوصيل','Checking delivery prices…':'جارٍ التحقق من أسعار التوصيل…','Delivery prices unavailable.':'أسعار التوصيل غير متاحة.','Price per pack (AED)':'سعر العبوة بالدرهم','Saved on this device for 24 hours.':'محفوظ على هذا الجهاز لمدة 24 ساعة.',
   'Online catalogue':'الكتالوج الإلكتروني','Price branch':'أسعار الفرع','Est. total':'المجموع التقديري','Est.':'تقديري',
   'Latest available records checked. Cached prices may apply.':'تم التحقق من آخر الأسعار المتاحة. قد تكون بعض الأسعار محفوظة مؤقتًا.',
   'Save amount':'حفظ الكمية','Pantry saved.':'تم حفظ المؤن.','Ingredient removed.':'تمت إزالة المكوّن.',

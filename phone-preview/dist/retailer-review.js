@@ -28,7 +28,7 @@ export function mount(host,{retailer,url,rows,extras,profile,back,pricing,online
   }
   host.insertAdjacentHTML('beforeend',
     '<p class="sw-notice">'+(isLulu
-      ? 'LuLu UAE catalogue prices are for reference. Set your delivery address and add your items on LuLu to confirm local stock, prices, fees and checkout.'
+      ? 'LuLu UAE catalogue prices are estimates. Confirm stock, prices and fees at LuLu checkout.'
       : 'Use your list to add the quantities below on '+escape(retailer)+'. Check prices and delivery with the store.')+'</p>'+
     (delivery?'<p class="sw-notice" data-no-translate>'+escape(delivery.label)+' · '+escape(profile.city)+'</p>':'')+
     (branch?'<p class="sw-notice">'+escape(branch.name)+' · '+escape(branch.city)+' · Branch estimates only</p>':'')+

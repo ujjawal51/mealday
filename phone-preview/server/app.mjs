@@ -222,8 +222,17 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           const catalogue=records.length?await liveCatalogue(store):{ingredients:{}};
           const guides=input.delivery||input.shop==='QualityFood'||input.shop==='Any supermarket'?[]:await marketGuides(input.city);
           const quote=quoteStorePrices(input,records,catalogue.ingredients);
-          if(input.delivery)return send(200,{...quote,pinLookup:!!pinPrices?.supports(input.shop),
+          // Show the optional lookup in the product editor without a setup step.
+          // Advertising availability here never requests location or spends credits.
+          const pinLookup=!!pinPrices?.supports(input.shop);
+          if(pinLookup||input.delivery)quote.pinLookup=pinLookup;
+          if(input.delivery)return send(200,{...quote,
             scope:'Only matching delivery-zone offers. Checkout, delivery fees and substitutions are unconfirmed.'});
+          const currentZones=records.filter(r=>r.channel==='delivery'&&Date.parse(r.validUntil)>Date.now());
+          if(currentZones.length&&shops.includes(input.shop)&&input.shop!=='QualityFood'){
+            const zones=quoteStorePrices({...input,delivery:true,branchId:undefined,locationId:''},currentZones,catalogue.ingredients);
+            if(zones.locations.length)quote.deliveryZones=zones.locations;
+          }
           const local=!quote.locations.length&&!input.locationId?await reference(input,guides):null;
           return send(200,local?.info.id?branchGuides(quote,input,local):branchGuides(addGuides(quote,input,guides),input,local));
         }
