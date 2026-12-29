@@ -101,5 +101,67 @@ try{
   await budgetPage.evaluate(()=>{const now=Date.now();Date.now=()=>now+360000;window.dispatchEvent(new Event('focus'));});
   await quote.getByText('AED 513.86',{exact:true}).waitFor();
   await budgetPage.close();
+  // All checkout entry points must send the same unbought packs, never an order.
+  for (const mode of ['default','saved','share','budget','offline','arabic']) {
+    const preferred=mode==='saved'||mode==='share'?'Carrefour':'Any supermarket';
+    const p=await browser.newPage({viewport:{width:320,height:740}});
+    p.setDefaultTimeout(6500);
+    p.on('pageerror',e=>errors.push(e.message));
+    const kitchen={...state,profile:{...state.profile,shop:preferred,budget:mode==='budget'?5:20},extraGroceries:[],
+      result:{...state.result,items:state.result.items.slice(0,2)}};
+    await p.addInitScript(({kitchen,mode})=>{
+      localStorage.setItem('mealday.android.v1',JSON.stringify(kitchen));
+      if(mode==='arabic')localStorage.setItem('mealday.locale.v1','ar');
+    },{kitchen,mode});
+    let quotes=0,offline=mode==='offline';
+    const opened=[];
+    await p.route('**/*',route=>{
+      const u=new URL(route.request().url());
+      if(u.origin!==origin){
+        if(route.request().isNavigationRequest())opened.push(u.href);
+        return route.fulfill({contentType:'text/html',body:'<h1>Test cart</h1>'});
+      }
+      if(u.pathname==='/api/shop-week/quote'){
+        quotes++;
+        if(offline)return route.fulfill({status:503,json:{error:'Test outage'}});
+      }
+      return route.continue();
+    });
+    await p.goto(origin);
+    await p.locator('.nav [data-view=shopping]').click();
+    const bar=p.locator('.grocery-bar');
+    await bar.waitFor();
+    if(preferred==='Carrefour'){
+      await p.locator('.quality-entry').waitFor();
+      assert.equal(quotes,0);
+      assert.equal(await p.locator('#shopping-store').inputValue(),preferred);
+    }else{
+      await bar.getByText(mode==='offline'?'—':'AED 11.00',{exact:true}).waitFor();
+      assert.match(await bar.innerText(),/QualityFood/);
+      if(offline){
+        await bar.getByText(/Prices unavailable/).waitFor();
+        offline=false;
+        await p.locator('[data-action=refresh-market]').click();
+        await bar.getByText('AED 11.00',{exact:true}).waitFor();
+      }
+    }
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(process.env.MEALDAY_SCREEN_DIR)await p.screenshot({path:process.env.MEALDAY_SCREEN_DIR+'/quality-'+mode+'.png'});
+    if(mode==='share'){
+      await p.locator('.list-tools summary').click();
+      await p.locator('[data-action=shop-share]').click();
+      await p.getByRole('button',{name:'QualityFood',exact:true}).click();
+      await p.getByRole('button',{name:'Open QualityFood cart'}).click();
+    }else if(mode==='saved')await p.locator('.quality-entry').click();
+    else await bar.locator('button').click();
+    if(mode==='budget'){
+      await p.getByText('AED 6.00 over grocery budget').waitFor();
+      assert.equal(opened.length,0);
+    }else{
+      await p.waitForURL('https://www.qualityfood.ae/cart/**');
+      assert.deepEqual(opened,['https://www.qualityfood.ae/cart/425:2?storefront=true']);
+    }
+    await p.close();
+  }
   assert.deepEqual(errors,[]);console.log('Weekly product review, retry, alternatives and bulk cart passed');
 }finally{await browser.close();server.close();}

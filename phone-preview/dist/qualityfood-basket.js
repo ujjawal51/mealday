@@ -96,6 +96,22 @@ export function quoteAmount(cart) {
   return cart.rows.some(row=>row.status==='error')?'Prices unavailable':'No priced items';
 }
 
+// The grocery header must never label a plan estimate as a retailer price.
+export function checkoutStatus(cart,ar=false) {
+  const {quote,loading,rows}=cart;
+  const failed=!quote.items && rows.some(row=>row.status==='error');
+  const detail=loading?(ar?'جارٍ التحقق':'Checking prices…'):failed?(ar?'تعذر جلب الأسعار':'Prices unavailable'):
+    quote.missing?(ar?'تمت مطابقة '+quote.selected+'/'+quote.total:quote.selected+'/'+quote.total+' matched'):
+    quote.over?(ar?'فوق الميزانية':'Over budget'):(ar?'المجموع الفرعي':'Subtotal');
+  const direct=loading || quote.canOpenDirect;
+  return {
+    caption:'QualityFood · '+detail,
+    cents:!loading && quote.items?quote.subtotal:null,
+    title:direct?(ar?'افتح السلة':'Open cart'):(ar?'مراجعة السلة':'Review cart'),
+    direct
+  };
+}
+
 export function quoteContents(cart) {
   const label=!cart.loading && cart.quote.missing?'QualityFood · selected packs only':'QualityFood product subtotal';
   return '<span>'+label+'</span><div class="overview-cost"><strong>'+quoteAmount(cart)+'</strong></div>';

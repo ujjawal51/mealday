@@ -344,10 +344,15 @@ const quickStores=new Map([
   ['Careem Quik','https://www.careem.com/en-ae/quik/']
 ]);
 let quickStore=location.hash.startsWith('#quick-delivery/')?'Careem Quik':'noon Minutes';
-function quickEntry(){
+function deliveryOptions(qualityFoodPrimary){
   const ar=document.documentElement.lang==='ar';
-  return button('<span><strong>'+(ar?'توصيل سريع':'Quick delivery')+'</strong><small dir="ltr">noon · talabat · Deliveroo · Careem</small></span><b aria-hidden="true">›</b>',
+  const quick=button('<span><strong>'+(ar?'توصيل سريع':'Quick delivery')+'</strong>'+(qualityFoodPrimary?'<small dir="ltr">noon · talabat · Deliveroo · Careem</small>':'<small>'+(ar?'اختر المتجر':'Choose a store')+'</small>')+'</span><b aria-hidden="true">›</b>',
     'quick-delivery','quick-entry','bolt','data-no-translate');
+  if(qualityFoodPrimary)return quick;
+  // A separate checkout never borrows the selected supermarket's total or changes its prices.
+  const quality=button('<img src="/stores/qualityfood.webp" width="36" height="36" alt=""><span><strong>QualityFood</strong><small>'+(ar?'افتح السلة':'Open cart')+'</small></span><b aria-hidden="true">›</b>',
+    'order-week','quality-entry','','data-no-translate');
+  return '<div class="grocery-delivery-options">'+quality+quick+'</div>';
 }
 function remainingGroceries(){
   return [...shoppingItems().filter(i=>!state.checked.includes(i.key)),...(state.extraGroceries||[]).filter(i=>!i.checked)];
@@ -1041,10 +1046,13 @@ function groceryTotal(cart){
  return [priced?(estimated?'Est. ':'')+(missing?'subtotal':'total'):'Price pending',priced?cents:null];
 }
 function groceryBar(cart,store){
- const [caption,cents]=groceryTotal(cart);
- const direct=state.profile.shop===qualityFoodName&&!cart?.loading&&cart?.quote.canOpenDirect;
- const title=direct?'Checkout':store===qualityFoodName?'Review cart':'Shop ingredients';
- const shopLabel=direct?'Checkout at QualityFood':'Shop at '+esc(store);
+ const ar=document.documentElement.lang==='ar';
+ const quality=store===qualityFoodName;
+ const status=quality&&cart?storePricing.checkoutStatus(cart,ar):null;
+ const [caption,cents]=status?[status.caption,status.cents]:quality?[qualityFoodName,null]:groceryTotal(cart);
+ const direct=quality&&(status?.direct??true);
+ const title=status?.title||(quality?'Open cart':'Shop ingredients');
+ const shopLabel=quality&&ar?title+' QualityFood':direct?'Checkout at QualityFood':'Shop at '+esc(store);
  return `<div class="grocery-sticky"><aside class="grocery-bar">
    <div aria-live="polite" class="grocery-amount"><span>${caption}</span><strong>${cents===null?'—':'AED '+priceMoney(cents/100)}</strong></div>
    ${button(title,direct?'order-week':'shop-week','grocery-shop-week','shopping','aria-label="'+shopLabel+'"')}</aside></div>`;
@@ -1114,7 +1122,7 @@ function shopping(){
   '<details class="list-tools" '+(toolsOpen?'open':'')+'><summary class="'+(filterActive?'filtered':'')+'" aria-label="More list options">•••</summary>'+
   '<div class="list-menu"><div class="shopping-tabs" role="group" aria-label="Filter shopping list">'+tabs+'</div>'+
   button(shoppingPricesOpen?'Hide price details':'Prices & product options','shopping-prices','ghost','','aria-expanded="'+shoppingPricesOpen+'"')+
-  (bought<total?button('Order matched items at QualityFood','order-week','ghost','shopping'):'')+
+  (bought<total?button(cart?.quote.canOpenDirect?'Review QualityFood products':'Order matched items at QualityFood',cart?.quote.canOpenDirect?'shop-week':'order-week','ghost','shopping'):'')+
   button('Shop or share','shop-share','ghost','share')+(state.result?button('Compare with my checkout','compare-checkout','ghost'):'')+
   '</div></details></header>'+
   (bought<total?groceryBar(cart,reviewStore):'')+
@@ -1124,7 +1132,7 @@ function shopping(){
   button('Uncheck all','shopping-reset','shopping-reset','','aria-label="Reset bought items" '+(!bought?'disabled':''))+
   button('Add groceries','grocery-add','grocery-add','plus','aria-label="+ Add groceries"')+'</div>'+
   '<span class="shopping-progress-label" aria-live="polite">'+bought+' / '+total+' items bought</span><progress class="shopping-progress" value="'+bought+'" max="'+Math.max(1,total)+'" aria-label="Shopping progress"></progress>'+
-  (bought<total?quickEntry():'')+
+  (bought<total?deliveryOptions(reviewStore===qualityFoodName):'')+
   (items.length?'<div class="market-tools">'+(M?.zoneControl(state.profile,pricing)||'')+(window.MealdayPricing?.controls(pricing?.branch,esc)||'')+button(currentStorePrices()?.loading?'Checking…':'Refresh prices','refresh-market','ghost small','refresh',currentStorePrices()?.loading?'disabled':'')+'</div>':'')+
   (sharedPacks().length?button('Review shared prices','review-packs','green wide'):'')+
   (!delivery()&&pricing?.status==='choose-location'&&!shoppingPricesOpen?button(esc(state.profile.city)+' · Choose price location','shopping-prices','ghost small'):'')+
@@ -1151,6 +1159,11 @@ function shopOrShare(){
  const retailer=shoppingRetailer||(retailers.has(state.profile.shop)?state.profile.shop:retailers.keys().next().value);
  const remaining=remainingGroceries();
  const count=remaining.length;
+ const quality=retailer===qualityFoodName&&count>0;
+ const ar=document.documentElement.lang==='ar';
+ const openStore=quality?button(ar?'افتح سلة QualityFood':'Open QualityFood cart','order-week','green'):
+   '<a class="button green" href="'+retailers.get(retailer)+'" target="_blank" rel="noopener noreferrer">Open '+esc(retailer)+'</a>';
+ const hint=quality?(ar?'يؤكد QualityFood توفر المنتجات ورسوم التوصيل عند الدفع.':'QualityFood confirms stock and delivery fees at checkout.'):'Use your list to add items in the store. Check current prices and delivery with the retailer.';
  const productLinks=retailer==='LuLu'&&count?'<ul class="retailer-item-search">'+remaining.map(item=>
    '<li><span>'+esc(item.name)+'</span><a href="https://gcc.luluhypermarket.com/en-ae/list/?search_text='+esc(encodeURIComponent(item.name))+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('Find '+item.name+' at LuLu')+'">Find at LuLu</a></li>').join('')+'</ul>':'';
  return '<section class="shop-share-page">'+button('Grocery list','go-shopping','ghost day-back','back')+
@@ -1158,8 +1171,8 @@ function shopOrShare(){
   '<article class="surface-card shopping-together"><img src="/chef.png" alt="" width="60" height="73"><div><h2>Shopping together?</h2><p>Share your grocery list with someone.</p>'+button('Share grocery list','shopping-share','ghost small','share')+'</div></article>'+
   '<section class="surface-card retailer-card"><h2>Choose a store</h2><p>'+count+' '+(count===1?'item':'items')+' left to buy · '+esc(state.profile.city)+'</p>'+
   '<div class="retailer-grid" role="group" aria-label="Grocery stores">'+[...retailers.keys()].map(name=>button(esc(name),'retailer','ghost','','data-id="'+esc(name)+'" aria-pressed="'+(name===retailer)+'"')).join('')+'</div>'+
-  '<div class="retailer-actions">'+button('Copy list','copy','ghost','copy')+'<a class="button green" href="'+retailers.get(retailer)+'" target="_blank" rel="noopener noreferrer">Open '+esc(retailer)+'</a></div>'+
-  '<p class="quick-help">Use your list to add items in the store. Check current prices and delivery with the retailer.</p>'+productLinks+'</section></section>';
+  '<div class="retailer-actions">'+button('Copy list','copy','ghost','copy')+openStore+'</div>'+
+  '<p class="quick-help">'+hint+'</p>'+productLinks+'</section></section>';
 }
 function openCheckoutComparison(){
   openDialog('Compare with my checkout',delivery()?.label||'Enter your retailer’s total. Saving is optional.',
@@ -1856,7 +1869,7 @@ document.addEventListener('click',async event=>{
   else if(action==='go-shopping')setView('shopping');
   else if(action==='check-store-prices'||action==='refresh-market'){
     if(luluCatalogueView())window.MealdayLuluPrices?.refresh();
-    if(state.profile.shop===qualityFoodName)activeStoreBasket?.refreshIfStale();
+    if(selectedReviewStore()===qualityFoodName&&activeStoreBasket&&!activeStoreBasket.loading)activeStoreBasket.retry();
     const k=priceKey();
     await refreshStorePrices(true);await checkProduce();
     if(view==='shopping'&&priceKey()===k)notify(delivery()?M.copyForDelivery(currentStorePrices()?.data):currentStorePrices()?.error||'Latest available records checked. Cached prices may apply.');

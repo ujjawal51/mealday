@@ -26,7 +26,7 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
   }
   host.insertAdjacentHTML('beforeend','<p class="sw-progress" role="status"></p>' +
     (hasAllergies?'<p class="sw-notice">Check allergen labels before ordering.</p>':'')+
-    '<p class="sw-notice">Budget covers grocery packs. QualityFood confirms delivery fees, slots and stock for your address at checkout. <a href="https://www.qualityfood.ae/pages/shipping-policy" target="_blank" rel="noopener noreferrer">Delivery policy</a></p>'+
+    '<p class="sw-notice">QualityFood confirms prices, stock, delivery areas and fees at checkout. <a href="https://www.qualityfood.ae/pages/delivery-areas" target="_blank" rel="noopener noreferrer">Delivery details</a></p>'+
     '<section class="sw-summary" aria-label="Still needed" hidden></section>'+
     '<div class="sw-grid"></div><div class="sw-bar"><div class="sw-total"></div><a class="sw-cart" target="_blank" rel="noopener noreferrer"></a></div>'+
     '<dialog class="sw-dialog" aria-label="Choose a product"></dialog>');
