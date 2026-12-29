@@ -131,9 +131,10 @@ try{
     await p.goto(origin);
     await p.locator('.nav [data-view=shopping]').click();
     const bar=p.locator('.grocery-bar');
+    const checkout=p.locator('.grocery-shop-week');
     await bar.waitFor();
     if(preferred==='Carrefour'){
-      await bar.getByRole('button',{name:'Shop with QualityFood',exact:true}).waitFor();
+      await p.getByRole('button',{name:'Shop with QualityFood',exact:true}).waitFor();
       assert.equal(quotes,0);
       assert.equal(await p.locator('#shopping-store').inputValue(),preferred);
     }else{
@@ -154,7 +155,7 @@ try{
       await p.locator('[data-action=shop-share]').click();
       assert.equal(await p.locator('[data-action=retailer],.retailer-grid,.retailer-actions a').count(),0);
       await p.getByRole('button',{name:'Shop with QualityFood',exact:true}).click();
-    }else await bar.locator('button').click();
+    }else await checkout.click();
     if(mode==='budget'){
       await p.getByText('AED 6.00 over grocery budget').waitFor();
     }

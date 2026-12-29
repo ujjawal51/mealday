@@ -97,15 +97,11 @@ html[dir=rtl] #screen .recipe-instructions ol{padding:0}
 #dialog .pin-tools button[hidden]{display:none}
 #dialog .dialog-head h2,#dialog .dialog-head p{overflow-wrap:anywhere}
 
-/* One checkout action alongside the selected price reference. */
-body #screen .grocery-bar .grocery-shop-week,
+/* Weekly checkout and sharing */
 body #screen .week-shopping .week-shop{flex:none;white-space:normal;max-width:58%;text-wrap:balance}
 #screen .shop-share-page .retailer-actions{grid-template-columns:minmax(0,1fr)}
 #screen .shop-share-page .retailer-actions .button{margin:0;min-height:44px}
-@media(min-width:381px) and (max-width:420px){
- body #screen .grocery-bar .grocery-shop-week{padding-inline:10px;font-size:12.5px}
-}
 @media(max-width:380px){
- #screen .week-shop svg,#screen .grocery-shop-week svg{display:none}
- body #screen .week-shopping .week-shop,body #screen .grocery-bar .grocery-shop-week{padding-inline:10px}
+ #screen .week-shop svg{display:none}
+ body #screen .week-shopping .week-shop{padding-inline:10px}
 }

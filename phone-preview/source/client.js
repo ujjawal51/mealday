@@ -237,8 +237,10 @@ function initNavigation(){
 }
 const qualityFoodName='QualityFood';
 const arabicUI=()=>document.documentElement.lang==='ar';
-function shopButton(style,symbol='shopping'){
-  return button(arabicUI()?'تسوّق مع QualityFood':'Shop with QualityFood','order-week',style,symbol,'data-no-translate');
+function shopButton(style,fullWidth=false){
+  const label=arabicUI()?'تسوّق مع QualityFood':'Shop with QualityFood';
+  const content=fullWidth?'<span class="qualityfood-mark" aria-hidden="true"></span>'+label+icon('external'):label;
+  return button(content,'order-week',style,fullWidth?'':'shopping','data-no-translate');
 }
 let leaveShopWeek, comparingPrices=false;
 const hasStoreEstimate=shop=>supermarkets.includes(shop)&&shop!==qualityFoodName&&shop!=='Any supermarket';
@@ -1040,14 +1042,16 @@ function groceryTotal(cart){
  }
  return [priced?(estimated?'Est. ':'')+(missing?'subtotal':'total'):'Price pending',priced?cents:null];
 }
-function groceryBar(cart,store){
+function groceryBar(cart,store,hasItems){
  const quality=store===qualityFoodName;
  const status=quality&&cart?storePricing.checkoutStatus(cart,arabicUI()):null;
  const [caption,cents]=status?[status.caption,status.cents]:quality?[qualityFoodName,null]:groceryTotal(cart);
  const source=quality?'':'<bdi>'+esc(store)+'</bdi> · ';
- return `<div class="grocery-sticky"><aside class="grocery-bar">
+ const updating=currentStorePrices()?.loading;
+ const refresh=arabicUI()?(updating?'جارٍ التحقق':'تحديث الأسعار'):(updating?'Checking…':'Refresh prices');
+ return `<aside class="grocery-bar">
    <div aria-live="polite" class="grocery-amount"><span>${source}<span class="amount-caption">${esc(caption)}</span></span><strong>${cents===null?'—':'AED '+priceMoney(cents/100)}</strong></div>
-   ${shopButton('grocery-shop-week')}</aside></div>`;
+   ${hasItems?button('','refresh-market','grocery-refresh','refresh',`aria-label="${refresh}" title="${refresh}" ${updating?'disabled':''}`):''}</aside>`;
 }
 
 window.MealdayLuluPrices?.setPricing({
@@ -1108,6 +1112,7 @@ function shopping(){
  const logo=storeLogos[store];
  const scope=shoppingFilter==='all'?'This week':shoppingFilter==='todo'?'To buy':'Bought';
  const storeMarkup=logo?'<img src="/stores/'+logo+'.webp" alt="'+esc(store)+'">':icon('shopping');
+ const marketControls=items.length?(M?.zoneControl(state.profile,pricing)||'')+(window.MealdayPricing?.controls(pricing?.branch,esc)||''):'';
  const filterActive=shoppingFilter!=='all'||shoppingPricesOpen;
  return '<div class="shopping-page clean-grocery-list '+(shoppingPricesOpen?'show-prices':'')+'">'+
   '<header class="grocery-header">'+button('','go-week','grocery-back','back','aria-label="Back to my week"')+
@@ -1118,15 +1123,16 @@ function shopping(){
   (bought<total&&editableStore()?button(arabicUI()?'مقارنة الأسعار':'Compare supermarket prices','price-review','ghost'):'')+
   (bought<total?button(arabicUI()?'مراجعة منتجات QualityFood':'Review QualityFood products','shop-week','ghost','shopping'):'')+
   button('Shop or share','shop-share','ghost','share')+(state.result?button('Compare with my checkout','compare-checkout','ghost'):'')+
+  (bought?button('Uncheck all','shopping-reset','shopping-reset','','aria-label="Reset bought items"'):'')+
   '</div></details></header>'+
-  (bought<total?groceryBar(cart,reviewStore):'')+
-  '<div class="grocery-controls"><div class="grocery-store-picker" title="'+esc(store)+' · Price reference">'+storeMarkup+
+  (bought<total?'<div class="grocery-sticky">'+shopButton('grocery-shop-week',true)+'</div>':'')+
+  '<div class="grocery-controls"><div class="grocery-store-picker" title="'+esc(store)+' · Price reference"><span class="grocery-store-logo">'+storeMarkup+'</span>'+
   '<i aria-hidden="true"></i><label hidden for="shopping-store">Supermarket</label>'+dropdown('shopping-store',supermarkets,store)+
   '<span class="grocery-done">'+bought+'/'+total+' done</span></div>'+
-  button('Uncheck all','shopping-reset','shopping-reset','','aria-label="Reset bought items" '+(!bought?'disabled':''))+
   button('Add groceries','grocery-add','grocery-add','plus','aria-label="+ Add groceries"')+'</div>'+
   '<span class="shopping-progress-label" aria-live="polite">'+bought+' / '+total+' items bought</span><progress class="shopping-progress" value="'+bought+'" max="'+Math.max(1,total)+'" aria-label="Shopping progress"></progress>'+
-  (items.length?'<div class="market-tools">'+(M?.zoneControl(state.profile,pricing)||'')+(window.MealdayPricing?.controls(pricing?.branch,esc)||'')+button(currentStorePrices()?.loading?'Checking…':'Refresh prices','refresh-market','ghost small','refresh',currentStorePrices()?.loading?'disabled':'')+'</div>':'')+
+  (bought<total?groceryBar(cart,reviewStore,items.length):'')+
+  (marketControls?'<div class="market-tools">'+marketControls+'</div>':'')+
   reviewRemaining(cart)+
   (sharedPacks().length?button('Review shared prices','review-packs','green wide'):'')+
   (!delivery()&&pricing?.status==='choose-location'&&!shoppingPricesOpen?button(esc(state.profile.city)+' · Choose price location','shopping-prices','ghost small'):'')+

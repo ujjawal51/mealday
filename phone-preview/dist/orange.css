@@ -250,47 +250,59 @@ html body:is([data-view=shopping],[data-view=add-grocery]){
 }
 body[data-view=shopping] #main{padding:max(16px,env(safe-area-inset-top)) clamp(12px,4vw,20px) calc(96px + env(safe-area-inset-bottom));max-width:560px}
 body:is([data-view=shopping],[data-view=add-grocery]) #screen{background:transparent}
-#screen .grocery-header{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;padding:0;gap:6px;margin:0 0 12px}
-#screen .grocery-header p{margin:0 0 2px;font-size:12px;line-height:1.2;font-weight:700;letter-spacing:0;color:var(--shop-link)}
+#screen .grocery-header{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;padding:0;gap:6px;margin:2px 0 15px}
+#screen .grocery-header p{margin:0 0 4px;font-size:11px;line-height:1.2;font-weight:800;letter-spacing:1.15px;text-transform:uppercase;color:var(--shop-link)}
 body #screen :is(.grocery-header,.add-grocery-header) h1{font-size:clamp(24px,6.8vw,30px);font-weight:900;color:var(--md-cocoa);letter-spacing:-1.3px;line-height:1.12}
 #screen .grocery-header .grocery-back,#screen .list-tools summary,#screen .grocery-actions .button{position:static;transform:none;display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:#fff;border:1px solid var(--rule);color:var(--md-cocoa);cursor:pointer;box-shadow:none}
-#screen .grocery-header svg{height:18px;width:18px}
+#screen .grocery-header svg{height:19px;width:19px;stroke-width:2}
+#screen .grocery-header h1{overflow-wrap:anywhere}
+html[dir=rtl] #screen .grocery-header .grocery-back svg{transform:scaleX(-1)}
 #screen .list-tools{justify-self:end;position:relative;z-index:8}
 #screen .list-tools summary{font-size:13px;letter-spacing:1px}
 #screen .list-tools[open] summary,#screen .list-tools .filtered{background:var(--md-cocoa);color:white}
 .list-tools summary::-webkit-details-marker{display:none}
-.list-menu{position:absolute;right:0;top:44px;display:grid;gap:5px;width:min(277px,88vw);padding:10px;background:white;border-radius:18px;box-shadow:0 9px 32px #57201520;border:1px solid var(--rule);max-height:65dvh;overflow:auto}
+.list-menu{position:absolute;inset-inline-end:0;top:46px;display:grid;gap:5px;width:min(277px,88vw);padding:10px;background:white;border-radius:18px;box-shadow:0 9px 32px #57201520;border:1px solid var(--rule);max-height:65dvh;overflow:auto}
 #screen .list-menu .button{min-height:42px;font-size:13px;margin:0;color:var(--ink);border:0;background:#fff;box-shadow:none}
 #screen .list-menu .shopping-tabs{display:flex;gap:4px;margin:0;padding:3px;background:var(--md-cream);border-radius:24px}
 #screen .shopping-tab{flex:1;padding:5px;font-weight:600;white-space:nowrap}
 #screen .shopping-tab.selected{background:var(--md-cocoa);color:white}
 #screen .clear-list-filter{width:auto;min-height:36px;margin:0 auto 8px;padding:6px 14px;background:#ffe5d6;color:var(--shop-link);border:0;font-size:12px}
 #screen .grocery-sticky{position:sticky;top:0;z-index:5;background:var(--md-cream);padding:max(8px,env(safe-area-inset-top)) 0 8px;margin:-8px 0}
-#screen .grocery-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--md-gold);border-radius:22px;color:var(--md-cocoa);min-height:64px;padding:10px 12px 10px 16px}
-body #screen .grocery-bar .grocery-shop-week{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;min-height:42px;width:auto;font-size:13px;letter-spacing:-.2px;padding:6px 15px;line-height:1.15;background:var(--md-action);border-radius:32px;color:white;font-weight:750;box-shadow:none;border:none}
-#screen .grocery-shop-week:focus-visible{outline:2px solid var(--md-cocoa);outline-offset:2px}
-#screen .grocery-bar svg{width:17px;height:17px;color:inherit;flex-shrink:0}
-#screen .grocery-amount{display:grid;gap:2px;line-height:1.2;min-width:0}
-#screen .grocery-amount span{font-size:11px;font-weight:650;color:#693714}
-#screen .grocery-amount strong{font-size:clamp(17px,5vw,21px);font-weight:850;letter-spacing:-.6px;color:#4b190f;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-#screen .grocery-controls{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;margin:12px 0 15px}
-#screen .grocery-store-picker{position:relative;display:flex;align-items:center;gap:5px;min-height:44px;padding:4px 7px 4px 9px;border:1px solid var(--rule);border-radius:44px;background:#fff}
-#screen .grocery-store-picker img{width:37px;height:30px;object-fit:contain}
-#screen .grocery-store-picker>svg{width:20px;height:20px;color:var(--shop-link)}
-#screen .grocery-store-picker i{width:6px;height:6px;border-bottom:1.5px solid var(--shop-muted);border-right:1.5px solid var(--shop-muted);transform:rotate(45deg);margin:-3px 4px 0 0}
+body #screen .grocery-sticky .grocery-shop-week{
+ display:flex;align-items:center;justify-content:center;gap:10px;margin:0;width:100%;min-height:50px;
+ padding:10px 16px;border:0;border-radius:999px;background:var(--md-action);color:#fff;
+ font-size:16px;font-weight:750;letter-spacing:-.3px;line-height:1.25;box-shadow:none
+}
+#screen .grocery-shop-week .qualityfood-mark{width:25px;height:25px;border-radius:50%;flex:none;background:white url("/stores/qualityfood.webp") 3px center / auto 20px no-repeat}
+#screen .grocery-shop-week svg{width:17px;height:17px;color:inherit;flex:none;stroke-width:2}
+#screen .grocery-sticky .grocery-shop-week:active{background:var(--shop-link)}
+#screen .grocery-controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:15px 0 6px}
+#screen .grocery-store-picker{position:relative;display:flex;align-items:center;gap:6px;min-height:54px;padding-block:6px;padding-inline:7px 10px;border:1px solid var(--rule);border-radius:44px;background:white}
+#screen .grocery-store-logo{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--md-divider);color:var(--shop-link)}
+#screen .grocery-store-logo img{width:32px;height:32px;object-fit:contain}
+/* QualityFood's wordmark starts with a square Q symbol. */
+#screen .grocery-store-logo img[src$="/qualityfood.webp"]{object-fit:cover;object-position:left center;width:27px;height:27px}
+#screen .grocery-store-logo svg{width:21px;height:21px}
+#screen .grocery-store-picker i{width:6px;height:6px;border-bottom:1.5px solid var(--shop-muted);border-right:1.5px solid var(--shop-muted);transform:rotate(45deg);margin:-3px 3px 0 0;margin-inline:0 3px}
 #screen #shopping-store{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;min-width:0;padding:0;margin:0;font-size:16px}
 #screen .grocery-store-picker:focus-within{outline:2px solid var(--shop-link);outline-offset:1px}
-#screen .grocery-done{background:#ffe5d6;border-radius:22px;color:#8d291b;font-size:11px;font-weight:700;padding:7px 9px;white-space:nowrap}
-#screen .grocery-controls .button{display:inline-flex;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:650;min-height:42px;width:auto;border-radius:24px;letter-spacing:-.15px;margin:0;white-space:nowrap;color:var(--shop-link);box-shadow:none}
-#screen .grocery-controls .grocery-add{background:white;border:1px solid var(--rule);padding:6px 11px}
-#screen .grocery-add svg{width:14px;height:14px;stroke-width:2.3}
-#screen .grocery-controls .shopping-reset{border:0;background:none;padding:0 1px}
-#screen .grocery-controls .shopping-reset:disabled{opacity:1;color:#8e796a;cursor:default}
+#screen .grocery-done{background:#ffe5d6;border-radius:22px;color:#8d291b;font-size:13px;font-weight:750;padding:8px 12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#screen .grocery-controls .grocery-add{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:14px;font-weight:750;min-height:46px;width:auto;border-radius:26px;letter-spacing:-.2px;margin:0;white-space:nowrap;color:var(--shop-link);background:white;border:1px solid var(--rule);padding:8px 15px;box-shadow:none}
+#screen .grocery-add svg{width:16px;height:16px;stroke-width:2.4}
+#screen .grocery-bar{display:flex;align-items:center;justify-content:center;gap:2px;margin:0 0 5px;color:var(--shop-muted)}
+#screen .grocery-amount{display:flex;align-items:baseline;justify-content:center;gap:7px;line-height:1.3;min-width:0;flex-wrap:wrap;text-align:center}
+#screen .grocery-amount span{font-size:12px;font-weight:600}
+#screen .grocery-amount strong{font-size:14px;font-weight:800;letter-spacing:-.35px;color:var(--md-cocoa);font-variant-numeric:tabular-nums}
+#screen .grocery-bar .grocery-refresh{display:grid;place-items:center;width:36px;min-height:36px;padding:0;margin:0;flex:none;background:transparent;color:var(--shop-link);border:none;box-shadow:none;border-radius:50%}
+#screen .grocery-refresh svg{height:16px;width:16px;stroke-width:2}
+#screen .grocery-bar .grocery-refresh:hover{background:#ffe5d6}
+#screen .grocery-bar .grocery-refresh:disabled{opacity:.55}
+#screen .shopping-page .market-tools{justify-content:center}
 #screen .grocery-actions{gap:6px}
-#screen .grocery-actions .button{width:34px;height:34px;min-height:34px}
+#screen .grocery-actions .button{width:36px;height:36px;min-height:36px}
 #screen .grocery-actions svg{width:17px;height:17px}
 #screen .grocery-group-head{margin-bottom:7px}
-#screen .grocery-group h3{font-size:18px;font-weight:800;line-height:1.2;letter-spacing:-.55px;text-transform:none;color:var(--md-cocoa)}
+#screen .grocery-group h3{font-size:13px;font-weight:800;line-height:1.3;letter-spacing:.55px;text-transform:uppercase;color:var(--shop-muted)}
 #screen .basket-items{border:1px solid var(--rule);border-radius:21px;background:#fff;box-shadow:0 4px 12px #6b390509}
 #screen .priced-grocery-item{border-color:var(--md-divider)}
 #screen .basket-row{grid-template-columns:29px minmax(0,1fr) minmax(60px,auto) 27px;grid-template-rows:auto auto;gap:1px 9px;min-height:56px;padding:7px 12px;background:white;scroll-margin-top:calc(84px + env(safe-area-inset-top))}
@@ -319,25 +331,26 @@ body #screen .grocery-bar .grocery-shop-week{display:flex;align-items:center;jus
 #screen .lulu-pack-info a{color:var(--shop-link);font-weight:600;text-underline-offset:2px;overflow-wrap:anywhere}
 #screen .clean-grocery-list:not(.show-prices) .lulu-pack-info:not(:has(select)),#screen .clean-grocery-list:not(.show-prices) .lulu-pack-info :is(a,span){display:none}
 #screen .lulu-pack-count{width:auto;min-height:34px;border:1px solid var(--rule);background:#fff1e8;color:var(--shop-link);border-radius:12px;font:inherit;font-size:12px;padding:5px 8px}
+@media(max-width:380px){
+ #screen .grocery-controls{gap:7px}
+ #screen .grocery-controls .grocery-add{font-size:13px;padding-inline:10px}
+ #screen .grocery-store-picker{gap:5px;padding-inline:6px 8px;min-height:50px}
+ #screen .grocery-store-logo{width:36px;height:36px}
+ #screen .grocery-store-logo img{width:29px;height:29px}
+ #screen .grocery-done{font-size:12px;padding-inline:9px}
+ #screen .grocery-amount span{font-size:11px}
+ #screen .grocery-amount{gap:3px 6px}
+}
 @media(max-width:365px){
- #screen .grocery-controls{gap:6px}
- #screen .grocery-controls .button{font-size:11px}
- #screen .grocery-controls .grocery-add{padding:5px 7px}
- #screen .grocery-store-picker{gap:3px;padding-inline:6px}
- #screen .grocery-store-picker img{width:29px}
- #screen .grocery-done{font-size:10px;padding-inline:6px}
  #screen .basket-row{grid-template-columns:25px minmax(0,1fr) minmax(55px,auto) 25px;padding:7px 9px;column-gap:7px}
  #screen .basket-row .ingredient-image,#screen .basket-row input{height:25px;width:25px}
  #screen .basket-row strong{font-size:13px}
  #screen .basket-row .price,#screen .basket-row .basket-buy-quantity{max-width:86px;font-size:11px}
- #screen .grocery-bar{padding-inline:12px 10px;gap:6px}
- #screen .grocery-amount span{font-size:10px}
- body #screen .grocery-bar .grocery-shop-week{font-size:12px;gap:4px;padding-inline:11px}
 }
 @media(max-width:335px){
- #screen .grocery-controls{gap:4px}
- #screen .grocery-controls .grocery-add{padding-inline:6px}
- #screen .grocery-store-picker i,#screen .grocery-add svg,#screen .grocery-shop-week svg{display:none}
+ #screen .grocery-controls .grocery-add{font-size:12px;padding-inline:8px}
+ #screen .grocery-store-picker{gap:4px}
+ #screen .grocery-done{padding-inline:7px}
 }
 
 /* Add groceries */

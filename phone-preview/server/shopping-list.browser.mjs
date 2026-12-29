@@ -16,7 +16,7 @@ try{
  await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();
  await page.waitForFunction(()=>[...document.querySelectorAll('.ingredient-image')].every(img=>img.matches("img")?img.complete&&img.naturalWidth>0:getComputedStyle(img).backgroundImage!=="none"));
  assert.equal(await page.locator('.priced-grocery-item').count(),8);assert.match(await page.locator('.shopping-progress-label').innerText(),/0 \/ 8 items bought/);
- assert.match(await page.locator('.grocery-group').first().locator('h3').innerText(),/Fruit & veg/);
+ assert.match(await page.locator('.grocery-group').first().locator('h3').innerText(),/Fruit & veg/i);
  assert.equal(await page.locator('.ingredient-image').first().getAttribute('src'),'/groceries/onion.webp');
  assert.equal(await page.locator('.basket-buy-quantity').first().innerText(),'1,000 g');
  assert.equal(await page.locator('.basket-row .price').first().isVisible(),true);
@@ -24,12 +24,22 @@ try{
  assert.equal(await page.locator('.grocery-bar strong').innerText(),'AED 53.00');
  for(const width of [320,390,430]){
    await page.setViewportSize({width,height:740});
-   const bar=page.locator('.grocery-bar');
+   const bar=page.locator('.grocery-shop-week');
    const top=await bar.boundingBox();
-   assert(top.y+top.height<=(await page.locator('.grocery-controls').boundingBox()).y);
-   assert.equal(await bar.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 206, 88)');
+   const header=await page.locator('.grocery-header').boundingBox();
+   const store=await page.locator('.grocery-store-picker').boundingBox();
+   const add=await page.locator('.grocery-add').boundingBox();
+   assert(Math.abs(top.width-header.width)<1&&top.height>=48);
+   assert(top.y>=header.y+header.height&&top.y+top.height<=store.y);
+   assert(Math.abs((store.y+store.height/2)-(add.y+add.height/2))<1);
+   assert(Math.abs((store.x+add.x+add.width)/2-width/2)<1);
+   assert.equal(await bar.locator('.qualityfood-mark').isVisible(),true);
+   assert.equal(await bar.locator('svg').isVisible(),true);
+   assert.equal(await page.locator('.grocery-controls .shopping-reset').count(),0);
+   assert.equal(await page.locator('.grocery-refresh').isVisible(),true);
    assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 248, 233)');
-   assert.equal(await bar.locator('button').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(205, 48, 28)');
+   assert.equal(await bar.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(205, 48, 28)');
+   if(process.env.MEALDAY_SCREEN_DIR)await page.screenshot({path:process.env.MEALDAY_SCREEN_DIR+'/nav-'+width+'.png'});
    await page.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
    const after=await bar.boundingBox(),last=await page.locator('.priced-grocery-item').last().boundingBox();
    assert(after.y>=0&&after.y<=top.y);
@@ -49,7 +59,7 @@ try{
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'To buy',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),7);
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Bought',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),1);
  assert.equal(await page.getByRole('checkbox',{name:'Bought Onion',exact:true}).isChecked(),true);
- await page.getByRole('button',{name:'Reset bought items',exact:true}).click();await page.getByText('No items bought yet.',{exact:true}).waitFor();
+ await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Reset bought items',exact:true}).click();await page.getByText('No items bought yet.',{exact:true}).waitFor();
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'All',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),8);
  await page.getByRole('checkbox',{name:'Bought Kitchen towels',exact:true}).check();
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Shop or share',exact:true}).click();
@@ -64,7 +74,7 @@ try{
  await page.evaluate(()=>{Object.defineProperty(navigator,'share',{value:undefined});Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('Fixture clipboard unavailable');}}});});
  await page.getByRole('button',{name:'Share',exact:true}).click();await page.getByRole('textbox',{name:'Grocery list to share'}).waitFor();
  await page.locator('#dialog').evaluate(d=>d.close());
- await page.getByRole('button',{name:'Reset bought items',exact:true}).click();assert.equal(await page.getByRole('checkbox',{name:'Bought Kitchen towels',exact:true}).isChecked(),false);
+ await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Reset bought items',exact:true}).click();assert.equal(await page.getByRole('checkbox',{name:'Bought Kitchen towels',exact:true}).isChecked(),false);
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Prices & product options',exact:true}).click();
  assert.equal(await page.locator('.basket-row .price').first().isVisible(),true);
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Compare with my checkout',exact:true}).click();
@@ -108,6 +118,26 @@ try{
  assert.equal(await page.locator('.nav').isVisible(),true);await page.locator('.nav [data-view=shopping]').click();
  assert.equal(await page.locator('.grocery-done').innerText(),'0/9 done');
  await page.setViewportSize({width:320,height:750});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ // A selected retailer and two-digit progress must still fit beside Add groceries.
+ const full=await browser.newPage({viewport:{width:375,height:812}});
+ await full.addInitScript(data=>{
+   const base=data.result.items;
+   const items=Array.from({length:50},(_,i)=>({...base[i%base.length],key:'item'+i}));
+   data.profile.shop='QualityFood';
+   data.result.items=items;
+   data.checked=items.slice(0,23).map(item=>item.key);
+   data.extraGroceries=[];
+   localStorage.setItem('mealday.android.v1',JSON.stringify(data));
+ },state);
+ await full.goto(origin+'/#shopping');
+ await full.locator('.grocery-done').filter({hasText:'23/50 done'}).waitFor();
+ for(const width of [320,366,375,390,430]){
+   await full.setViewportSize({width,height:812});
+   const store=await full.locator('.grocery-store-picker').boundingBox();
+   const add=await full.locator('.grocery-add').boundingBox();
+   assert(Math.abs(store.y+store.height/2-add.y-add.height/2)<1,'Controls must stay on one row at '+width);
+ }
+ await full.close();
  await context.close();console.log('Shopping list browser passed: local ingredient images, bought progress, All/To buy/Bought, reset, extra items, native share and copy fallback, 390px and 320px layout.');
 }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 
