@@ -30,7 +30,7 @@ try{
   assert.equal(await carrots.locator('img').getAttribute('src'),'/groceries/carrot.webp');
   assert.equal(await carrots.locator('.price').innerText(),'AED 11.00');
   assert.equal(await carrots.locator('.basket-buy-quantity').innerText(),'2 × Carrots 500 g');
-  await page.getByRole('button',{name:'Shop with QualityFood'}).click();
+  await page.getByRole('button',{name:'QualityFood · Review 2 remaining items'}).click();
   const card=name=>page.locator('.sw-card').filter({has:page.getByRole('heading',{name,exact:true})});
   await page.getByRole('heading',{name:'Still needed · 2'}).waitFor();
   await card('Milk').getByText('Try again').click();await card('Milk').getByText('No available match').waitFor();
@@ -83,7 +83,8 @@ try{
   assert.equal(await quote.locator("progress").count(),0);
   await budgetPage.locator('.nav [data-view=shopping]').click();
   assert.equal(await quote.count(),0);
-  await budgetPage.getByRole('button',{name:'Shop with QualityFood',exact:true}).click();
+  await budgetPage.locator('.list-tools summary').click();
+  await budgetPage.getByRole('button',{name:'Review QualityFood products'}).click();
   const footer=budgetPage.locator('.sw-total');
   await footer.getByText('AED 475.93',{exact:true}).waitFor();
   assert.equal(lookups,30);
@@ -102,7 +103,7 @@ try{
   await quote.getByText('AED 513.86',{exact:true}).waitFor();
   await budgetPage.close();
   // All checkout entry points must send the same unbought packs, never an order.
-  for (const mode of ['default','saved','share','budget','offline','arabic']) {
+  for (const mode of ['default','saved','share','budget','offline','arabic','retry']) {
     const preferred=mode==='saved'||mode==='share'?'Carrefour':'Any supermarket';
     const p=await browser.newPage({viewport:{width:320,height:740}});
     p.setDefaultTimeout(6500);
@@ -123,7 +124,7 @@ try{
       }
       if(u.pathname==='/api/shop-week/quote'){
         quotes++;
-        if(offline)return route.fulfill({status:503,json:{error:'Test outage'}});
+        if(offline||(mode==='retry'&&quotes===1))return route.fulfill({status:503,json:{error:'Test outage'}});
       }
       return route.continue();
     });
@@ -136,8 +137,9 @@ try{
       assert.equal(quotes,0);
       assert.equal(await p.locator('#shopping-store').inputValue(),preferred);
     }else{
-      await bar.getByText(mode==='offline'?'—':'AED 11.00',{exact:true}).waitFor();
+      await bar.getByText(offline||mode==='retry'?'—':'AED 11.00',{exact:true}).waitFor();
       assert.match(await bar.innerText(),/QualityFood/);
+      if(mode==='retry')await bar.getByText(/Prices unavailable/).waitFor();
       if(offline){
         await bar.getByText(/Prices unavailable/).waitFor();
         offline=false;
@@ -155,11 +157,61 @@ try{
     }else await bar.locator('button').click();
     if(mode==='budget'){
       await p.getByText('AED 6.00 over grocery budget').waitFor();
-      assert.equal(opened.length,0);
-    }else{
-      await p.waitForURL('https://www.qualityfood.ae/cart/**');
-      assert.deepEqual(opened,['https://www.qualityfood.ae/cart/425:2?storefront=true']);
     }
+    await p.waitForURL('https://www.qualityfood.ae/cart/**');
+    if(mode==='retry')assert.equal(quotes,2);
+    assert.deepEqual(opened,['https://www.qualityfood.ae/cart/425:2?storefront=true']);
+    await p.close();
+  }
+  // The screenshot's 24 ingredient names, with representative quantities where
+  // not visible. This fixture tests navigation, not live merchant coverage.
+  const names=['Cooked fava beans','Ready-made regag bread','Ground cumin','Fine salt','Lemon','Cucumber',
+    'Tomatoes','Onion','Olive oil','Dried lime (loomi)','Red lentils','Carrots','Chickpeas (drained weight)',
+    'Coarse cracked wheat (jareesh)','Emirati bzar spice blend','Green chilli','Spinach','Peeled pumpkin',
+    'Wheat flour','Canned white beans (drained weight)','Basmati rice','Bell pepper','Potatoes','Courgette (zucchini)'];
+  for(const count of [24,16]){
+    const p=await browser.newPage({viewport:{width:360,height:780}});
+    p.setDefaultTimeout(9000);
+    p.on('pageerror',e=>errors.push(e.message));
+    const items=names.map((name,i)=>({...ingredients[i],name,need:i===0?1320:i===1?14:100,unit:i===1?'pieces':i===8?'ml':'g'}));
+    const kitchen={...state,checked:[],extraGroceries:[],profile:{...state.profile,shop:'LuLu',allergies:['Mustard']},result:{...state.result,items}};
+    await p.addInitScript(data=>localStorage.setItem('mealday.android.v1',JSON.stringify(data)),kitchen);
+    const opened=[];
+    await p.route('**/*',async route=>{
+      const req=route.request(),url=new URL(req.url());
+      if(url.origin!==origin){
+        if(req.isNavigationRequest())opened.push(url.href);
+        return route.fulfill({contentType:'text/html',body:'<h1>Cart</h1>'});
+      }
+      if(url.pathname!=='/api/shop-week/quote')return route.continue();
+      const body=req.postDataJSON();
+      assert.deepEqual(body.lines.map(row=>row.name),names);
+      const {quoteWeek}=await import('./shop-week-quote.mjs');
+      const json=await quoteWeek(body,async query=>{
+        const i=names.findIndex(n=>n.toLowerCase()===query);
+        return {options:i>=count?[]:[{...carrot,id:String(i+500),name:names[i],kind:'plant',packAmounts:{g:500,ml:500,each:5}}]};
+      });
+      return route.fulfill({json});
+    });
+    await p.goto(origin+'/#shopping');
+    const shop=p.locator('[data-action=order-week]');
+    await shop.click();
+    if(count===16){
+      await p.getByText(/16 of 24 covered/).waitFor();
+      if(process.env.MEALDAY_SCREEN_DIR)await p.screenshot({path:process.env.MEALDAY_SCREEN_DIR+'/transfer.png'});
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await p.locator('#dialog [data-action=close]').click();
+      assert.equal(new URL(p.url()).hash,'#shopping');
+      await shop.click();
+      await p.getByText(/16 of 24 covered/).waitFor();
+    }
+    assert.equal(await p.locator('.sw-card').count(),0);
+    await p.waitForURL('https://www.qualityfood.ae/cart/**');
+    assert.deepEqual(opened,['https://www.qualityfood.ae/cart/'+items.slice(0,count).map((_,i)=>(500+i)+':'+(i<2?3:1)).join(',')+'?storefront=true']);
+    await p.goBack();
+    await shop.waitFor();
+    assert.equal(new URL(p.url()).hash,'#shopping');
+    assert.equal(await p.locator('#dialog[open]').count(),0);
     await p.close();
   }
   assert.deepEqual(errors,[]);console.log('Weekly product review, retry, alternatives and bulk cart passed');

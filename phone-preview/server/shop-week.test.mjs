@@ -221,3 +221,32 @@ test('a meal edit must cover the full week and extra dinners with available pack
   assert.equal(partial.quote.subtotal,product.cents);
   assert.equal(partial.quote.canOpenDirect,false);
 });
+
+test('Mustard and legacy allergy names do not suppress unrelated products or allow labelled allergens',async()=>{
+  const {quoteWeek}=await import('./shop-week-quote.mjs');
+  const fixture=description=>createQualityFood(async url=>Response.json(url.includes('cumin')?
+    {title:'Meadows Organic Cumin Powder 80 g',description,variants:[{id:51153205199144,title:'Piece',price:1200,available:true}]}:
+    {title:'Carrots 1 kg',variants:[{id:32688359866419,title:'Bag',price:700,available:true}]}));
+  const lines=[row,{name:'Ground cumin',need:9,unit:'g'}];
+  const profile={lines,allergies:['Mustard','Eggs'],diet:'Vegetarian'};
+  const ok=await quoteWeek(profile,fixture('Ingredients: Cumin.'));
+  assert.equal(ok.quote.selected,2);
+  for(const warning of ['May contain mustard seeds.','Ingredients: Cumin and sarson.','May contain eggs.']){
+    const result=await quoteWeek(profile,fixture(warning));
+    assert.equal(result.quote.selected,1);
+    assert.equal(result.quote.url,'https://www.qualityfood.ae/cart/32688359866419:1?storefront=true');
+    assert.equal(result.quote.canOpenDirect,false);
+  }
+  assert.equal(autoPick(row,[{...carrot,kind:'plant'}],{allergies:['Unrecognised']}),null);
+  assert.equal(autoPick(row,[{...carrot,kind:'egg'}],{allergies:['Eggs']}),null);
+});
+
+test('reviewed lemon bags use a count estimate only if the product is sold by weight',()=>{
+  const line={name:'Lemon',unit:'lemons',need:4};
+  const bag={...carrot,name:'Lemon Bag 1 kg',kind:'wholeFruit'};
+  assert.equal(suggestedPacks(line,bag),1);
+  assert.equal(suggestedPacks(line,{...bag,name:'Lemon 500 g'}),2);
+  assert.equal(suggestedPacks(line,{...bag,name:'Lemon 500 g 4 pcs'}),1);
+  assert.equal(suggestedPacks(line,{...bag,name:'Lime 500 g'}),null);
+  assert.equal(suggestedPacks(line,{...bag,kind:null}),null);
+});

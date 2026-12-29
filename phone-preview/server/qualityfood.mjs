@@ -18,11 +18,12 @@ function imageUrl(value) {
   return '';
 }
 
-const allergenWords={Egg:/\beggs?\b/i,Milk:/\b(milk|whey|casein|dairy|butter)\b/i,Gluten:/\b(gluten|wheat|barley|rye)\b/i,Fish:/\bfish\b/i,Shellfish:/\b(shellfish|crustaceans?|prawns?|shrimp)\b/i,Peanuts:/\bpeanuts?\b/i,'Tree nuts':/\b(nuts?|almonds?|walnuts?|cashews?|pistachios?|hazelnuts?)\b/i,Sesame:/\bsesame\b/i,Soy:/\b(soy|soya|soybeans?)\b/i};
-function labelWarnings(description) {
+const allergenWords={Mustard:/\b(?:mustard|sarson|rai seeds?)\b|خردل/i,Egg:/\beggs?\b/i,Milk:/\b(milk|whey|casein|dairy|butter)\b/i,Gluten:/\b(gluten|wheat|barley|rye)\b/i,Fish:/\bfish\b/i,Shellfish:/\b(shellfish|crustaceans?|prawns?|shrimp)\b/i,Peanuts:/\bpeanuts?\b/i,'Tree nuts':/\b(nuts?|almonds?|walnuts?|cashews?|pistachios?|hazelnuts?)\b/i,Sesame:/\bsesame\b/i,Soy:/\b(soy|soya|soybeans?)\b/i};
+function labelWarnings(description, title) {
   const text=String(description||'').replace(/<[^>]*>/g,' ');
   const sections=text.match(/(?:ingredients\s*:|allergen(?:s| information)?\s*:|may contain|\bcontains\b|shared (?:equipment|facility)|processed in a facility)[^.]{0,1000}/gi)||[];
-  return Object.entries(allergenWords).filter(([,pattern])=>sections.some(section=>pattern.test(section))).map(([name])=>name);
+  return Object.entries(allergenWords).filter(([name,pattern])=>
+    name==='Mustard' ? pattern.test(title+' '+text) : sections.some(section=>pattern.test(section))).map(([name])=>name);
 }
 
 // Keep requests bounded even when many shoppers open a week at the same time.
@@ -65,7 +66,12 @@ export function createQualityFood(fetcher = fetch) {
         if (products.some(p => p.available && p.kind)) return {options:products};
       } catch { /* Try the current store search if a listed product moved. */ }
     }
-    const discoveryTerms={'fresh boneless sardine fillets':'sardine','egg- and dairy-free whole-wheat bread':'whole wheat bread'};
+    const discoveryTerms={
+      'fresh boneless sardine fillets':'sardine','egg- and dairy-free whole-wheat bread':'whole wheat bread',
+      'cooked fava beans':'fava beans','ready-made regag bread':'regag','dried lime (loomi)':'dried lime',
+      'coarse cracked wheat (jareesh)':'cracked wheat','emirati bzar spice blend':'bzar',
+      'canned white beans (drained weight)':'white beans','peeled pumpkin':'pumpkin'
+    };
     const params = new URLSearchParams({q: discoveryTerms[query] || query, 'resources[type]': 'product', 'resources[limit]': '5'});
     const result = await json('/search/suggest.json?' + params);
     const hits = result?.resources?.results?.products;
@@ -84,7 +90,7 @@ export function createQualityFood(fetcher = fetch) {
         const variant = /^(default title|packet|pack|piece|bottle|box|jar|bag)$/i.test(v.title) ? '' : String(v.title || '');
         const reviewedVariant=entry?.variants.find(([handle,id])=>handle===handles[index] && id===String(v.id));
         options.push({
-          labelWarnings: labelWarnings(p.description),
+          labelWarnings: labelWarnings(p.description,p.title+' '+variant),
           freeFrom: [['Egg',/\begg[- ]free\b/i],['Milk',/\b(?:milk|dairy)[- ]free\b/i]]
             .filter(([,claim])=>[p.title,...(Array.isArray(p.tags)?p.tags:[])].some(label=>claim.test(label) && !/\b(?:not|non|no claim)\b/i.test(label))).map(([allergen])=>allergen),
           halalLabel: (Array.isArray(p.tags)&&p.tags.some(tag=>/^halal$/i.test(tag))) || /^halal\b/i.test(p.title),

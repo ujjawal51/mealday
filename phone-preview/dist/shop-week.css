@@ -62,3 +62,8 @@ dialog.sw-dialog {width:min(92vw,510px);max-height:83dvh;color:var(--ink);backgr
 .sw-compare-offer{padding:10px 0;border-top:1px solid #eee5dd;overflow-wrap:anywhere}
 .sw-compare-offer p{margin:3px 0}
 .sw-compare-offer a{color:var(--green)}
+[data-transfer] {display:grid;gap:12px;overflow-wrap:anywhere}
+[data-transfer] strong {font-size:1.15rem}
+[data-transfer] p {line-height:1.45;margin:0}
+[data-transfer] progress {width:100%;accent-color:#c7420c}
+[data-transfer] button {white-space:normal}

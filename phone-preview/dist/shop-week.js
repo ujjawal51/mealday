@@ -1,5 +1,5 @@
-import {related, suggestedPacks, maySelectProduct} from './shop-week-model.js';
-import {createStoreBasket, dirhams as money, searchProducts as search, searchTerm, quoteAmount} from './qualityfood-basket.js';
+import {related, suggestedPacks, maySelectProduct} from './shop-week-model.js?v=cart2';
+import {createStoreBasket, dirhams as money, searchProducts as search, searchTerm, quoteAmount, copyRemaining, lemonEstimate} from './qualityfood-basket.js?v=cart2';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const label = product => [product.name,product.variant].filter(Boolean).join(' · ');
@@ -13,9 +13,8 @@ const alternateTerms = new Map([
   ['canned kidney beans (drained weight)','kidney beans'], ['canned white beans (drained weight)','white beans']
 ]);
 
-export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingredients,profile),direct=false,back,plan,replaceMeal}) {
+export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingredients,profile),back,plan,replaceMeal}) {
   const hasAllergies=(profile.allergies||[]).some(x=>x!=='None');
-  let openWhenComplete=direct;
   const controller = new AbortController();
   let rows=cart.rows;
   host.innerHTML = '<header class="sw-header"><button type="button" class="sw-back" aria-label="Back to grocery list">←</button><div><p>QualityFood UAE</p><h1>Shop ingredients</h1></div></header>';
@@ -53,6 +52,7 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
       (selected?'<button class="sw-check" data-op="remove" aria-label="Remove '+escape(row.name)+' from basket">✓</button>':'')+'</div>'+
       '<h2>'+escape(row.name)+'</h2>'+(quantity?'<p class="sw-need">Need '+escape(quantity)+'</p>':'')+
       '<p class="sw-product">'+escape(description)+'</p>'+
+      (selected&&lemonEstimate(row)?'<p class="sw-need">Approx. 3 lemons per 500 g</p>':'')+
       (specification?'<p class="sw-notice">This recipe requires the exact product specification. You can replace the affected meal below.</p>':'')+
       (selected&&!row.covered?'<p class="sw-notice">Add enough packs to cover the recipe quantity.</p>':'')+
       (row.status==='ready'&&product?.available?'<p class="sw-price">'+(row.mix?money(row.mix.reduce((n,p)=>n+p.count*p.option.cents,0)):price(product))+'</p>':'')+
@@ -70,13 +70,13 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
       (card?.querySelector('[data-op="'+focusOp+'"]') || card?.querySelector('button'))?.focus({preventScroll:true});
     }
     if (!cart.loading) focusRow=null;
-    const {items,url,missing:review,selected:selectedRows,total,over,canOpenDirect}=cart.quote;
+    const {items,url,missing:review,selected:selectedRows,total,over}=cart.quote;
     const loading=cart.loading;
     host.querySelector('.sw-progress').textContent=loading?'Finding products…':selectedRows+' of '+total+' ingredients in cart';
     const summary=host.querySelector('.sw-summary');
     summary.hidden=!!loading||!review;
     if(!summary.hidden){
-      summary.innerHTML='<h2>Still needed · '+review+'</h2><p>Choose a product for each ingredient to complete your cart.</p>'+
+      summary.innerHTML='<h2>Still needed · '+review+'</h2><p>These items still need a product or more packs.</p><button type="button" data-copy-remaining>Copy remaining list</button>'+
         rows.map((r,j)=>r.covered?'':'<button type="button" data-review="'+j+'">'+escape(r.name)+(r.status==='error'?' · Retry':'')+'</button>').join('');
     }
     host.querySelector('.sw-total').innerHTML='<small>'+(review?'Selected packs subtotal':'QualityFood product subtotal')+'</small><strong>'+quoteAmount(cart)+'</strong>'+
@@ -85,10 +85,6 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
     if(url&&!loading){bar.href=url;bar.removeAttribute('aria-disabled');}
     else if(!loading){bar.href='#choose-products';bar.removeAttribute('aria-disabled');}
     else{bar.removeAttribute('href');bar.setAttribute('aria-disabled','true');}
-    if(openWhenComplete&&!loading){
-      openWhenComplete=false;
-      if(canOpenDirect)location.assign(url);
-    }
   }
   let editIndex=0, choices=[], choiceQuery='', searchId=0;
   function listOptions(options,query) {
@@ -115,13 +111,13 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
     }
   }
   host.querySelector('.sw-summary').onclick=event=>{
+    const copy=event.target.closest('[data-copy-remaining]');
+    if(copy){void copyRemaining(copy,cart);return;}
     const button=event.target.closest('[data-review]');if(!button)return;
-    openWhenComplete=false;
     const i=Number(button.dataset.review);
     if(rows[i].status==='error')cart.retry(i);else choose(i);
   };
   bar.onclick=event=>{
-    openWhenComplete=false;
     if(cart.refreshIfStale()){event.preventDefault();return;}
     if(bar.getAttribute('href')!=='#choose-products')return;
     event.preventDefault();
@@ -132,7 +128,6 @@ export function mount(host, {ingredients,profile={},cart=createStoreBasket(ingre
   grid.onclick=event=>{
     const button=event.target.closest('[data-op]');if(!button)return;
     const i=Number(button.closest('article').dataset.row), row=rows[i], op=button.dataset.op;
-    openWhenComplete=false;
     if(op==='replace'){replaceMeal(Number(button.dataset.slot));return;}
     if(op==='choose'){choose(i);return;}
     if(op==='retry'){cart.retry(i);return;}

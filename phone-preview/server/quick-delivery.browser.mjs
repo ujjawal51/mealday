@@ -51,6 +51,12 @@ try{
   await page.locator('[data-action=go-week]').click();
   await check('week');
   await page.locator('[data-action=order-week]').click();
+  const transfer=page.locator('[data-transfer]');
+  await transfer.getByRole('button',{name:lang==='ar'?'نسخ القائمة المتبقية':'Copy remaining list'}).click();
+  const copied=await page.evaluate(()=>window.copiedText);
+  assert.equal(copied.split('\n').length,7);
+  assert.doesNotMatch(copied,/Old item|Onion/);
+  await transfer.getByRole('button',{name:lang==='ar'?'مراجعة المنتجات':'Review products'}).click();
   await page.locator('.sw-summary h2').waitFor();
   assert.match(await page.locator('.sw-header').textContent(),/QualityFood/);
   assert.equal(await page.locator('.sw-card').count(),7);

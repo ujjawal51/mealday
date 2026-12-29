@@ -34,6 +34,14 @@ export function packAmount(option,unit) {
 }
 export const searchTerm = name => name.replace(/\s*\((?:besan|jeera|haldi|aloo|gajjar|capsicum|palak|pudina|tej patta|dalchini|sesame paste)\)/gi,'').trim() || name;
 
+// QualityFood sells lemons by weight. Use an explicit planning estimate
+// only on reviewed lemon bags without a labelled piece count.
+export function estimatedLemons(option) {
+  if (option?.kind!=='wholeFruit' || !/\blemons?\b/i.test(option.name) || packAmount(option,'each')) return 0;
+  const grams=packAmount(option,'g');
+  return grams===1000?6:grams===500?3:0;
+}
+
 export function suggestedPacks(row, option) {
   let needed=measure(row.need,row.unit);
   if (row.requiredLabel!=null) {
@@ -51,7 +59,7 @@ export function suggestedPacks(row, option) {
     needed=measure(amount,spec[2]);
   }
   if (!needed) return null;
-  const size = packAmount(option,needed.unit);
+  const size = packAmount(option,needed.unit) || (needed.unit==='each' && estimatedLemons(option));
   if (!size && option.kind==='wholeFruit' && needed.unit==='each' && needed.amount<=1) return 1;
   if (!size) return null;
   const count = Math.ceil(needed.amount/size);
@@ -64,7 +72,9 @@ export function related(row, option) {
   return words.length>0 && words.every(word=>title.has(word));
 }
 const declaredAllergens={egg:['Egg'],dairy:['Milk'],treeNut:['Tree nuts'],shellfish:['Shellfish'],fish:['Fish'],pita:['Gluten','Soy'],wheat:['Gluten'],soy:['Soy'],sesame:['Sesame'],oats:['Gluten']};
-const knownAllergies=new Set(['Egg','Milk','Gluten','Fish','Shellfish','Peanuts','Tree nuts','Sesame','Soy']);
+const knownAllergies=new Map(['Egg','Milk','Gluten','Fish','Shellfish','Peanuts','Tree nuts','Sesame','Soy','Mustard']
+  .map(name=>[name.toLowerCase(),name]));
+for (const [alias,name] of Object.entries({eggs:'Egg',dairy:'Milk',peanut:'Peanuts','tree nut':'Tree nuts',soya:'Soy'})) knownAllergies.set(alias,name);
 function eligible(option, profile) {
   const diet=profile?.diet || 'Any', avoid=(profile?.allergies || []).filter(x=>x!=='None');
   if ((diet==='Any'||diet==='Non-vegetarian') && !avoid.length) return true;
@@ -74,7 +84,10 @@ function eligible(option, profile) {
   if (['dairy','honey'].includes(option.kind) && diet==='Vegan') return false;
   if (option.kind==='egg' && ['Vegan','Eggless vegetarian'].includes(diet)) return false;
   const warnings=[...(declaredAllergens[option.kind]||[]),...(option.labelWarnings||[])];
-  return !avoid.some(x=>!knownAllergies.has(x)||warnings.includes(x));
+  return avoid.every(value=>{
+    const allergen=knownAllergies.get(value.trim().toLowerCase());
+    return allergen && !warnings.includes(allergen);
+  });
 }
 // These recipe specifications must survive a manual search or a restored cart edit.
 function specification(row) {

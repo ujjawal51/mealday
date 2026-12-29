@@ -1,4 +1,5 @@
-export {searchTerm} from './shop-week-model.js';
+import {estimatedLemons,measure} from './shop-week-model.js?v=cart2';
+export {searchTerm} from './shop-week-model.js?v=cart2';
 
 const currency = new Intl.NumberFormat('en-AE', {minimumFractionDigits:2, maximumFractionDigits:2});
 export const dirhams = cents => 'AED ' + currency.format(cents / 100);
@@ -41,7 +42,7 @@ export function createStoreBasket(ingredients, profile, signature = basketSignat
   const cart = {
     signature, ingredients, budget:Number(profile.budget)||0, rows:[], quote:empty, loading:false,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    dispose() { listeners.clear(); request?.abort(); },
+    dispose() { listeners.clear(); request?.abort(); request=null; },
     refreshIfStale() {
       if (cart.loading || !ingredients.length || Date.now()-checkedAt<freshFor) return false;
       load();
@@ -61,6 +62,7 @@ export function createStoreBasket(ingredients, profile, signature = basketSignat
   async function load() {
     request?.abort();
     const controller = request = new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),45000);
     cart.loading=true;
     notify();
     const lines=ingredients.map(({name,need,unit,requiredLabel},i)=>({
@@ -71,14 +73,15 @@ export function createStoreBasket(ingredients, profile, signature = basketSignat
         headers:{'Content-Type':'application/json'},body:JSON.stringify({lines,budget:cart.budget,diet:profile.diet,allergies:profile.allergies})});
       if (!response.ok) throw Error('Store unavailable');
       const {rows,quote}=await response.json();
-      if (controller.signal.aborted) return;
+      if (controller!==request) return;
+      if (controller.signal.aborted || !Array.isArray(rows) || !quote) throw Error('Invalid quote');
       cart.rows=rows;
       cart.quote=quote;
     } catch {
-      if (controller.signal.aborted) return;
+      if (controller!==request) return;
       cart.rows=pendingRows('error');
       cart.quote=empty;
-    }
+    } finally { clearTimeout(timeout); }
     checkedAt=Date.now();
     cart.loading=false;
     notify();
@@ -88,6 +91,97 @@ export function createStoreBasket(ingredients, profile, signature = basketSignat
     load();
   }
   return cart;
+}
+
+export const lemonEstimate = row => estimatedLemons(row.option)>0 &&
+  (row.requiredLabel!=null ? /\b(?:lemons?|pcs?|pieces?|each)$/i.test(row.requiredLabel) : measure(row.need,row.unit)?.unit==='each');
+
+export async function copyRemaining(button,cart,ar=false) {
+  const text=cart.rows.filter(row=>!row.covered).map(row=>{
+    const quantity=row.requiredLabel??[row.need,row.unit].filter(Boolean).join(' ');
+    return [row.name,quantity,row.count?(ar?'راجع الكمية':'Check pack count'):''].filter(Boolean).join(' — ');
+  }).join('\n');
+  try {
+    if(window.MealdayAndroid)window.MealdayAndroid.copy(text);
+    else await navigator.clipboard.writeText(text);
+    button.textContent=ar?'تم النسخ':'List copied';
+  }catch{
+    const field=document.createElement('textarea');
+    field.readOnly=true;
+    field.className='control';
+    field.value=text;
+    field.setAttribute('aria-label',button.textContent);
+    button.replaceWith(field);
+    field.select();
+  }
+}
+
+// A merchant cart is editable. Plan validation still requires complete coverage
+// and budget compliance. Only an explicit Shop tap starts navigation.
+export function showCartTransfer(host,cart,{ar,allergies,dialog,current,review}) {
+  let timer,retried=false;
+  const unsubscribe=cart.subscribe(update);
+  function cancel(){
+    unsubscribe();
+    clearTimeout(timer);
+    dialog.removeEventListener('close',cancel);
+    window.removeEventListener('pagehide',cancel);
+  }
+  dialog.addEventListener('close',cancel);
+  window.addEventListener('pagehide',cancel);
+  const text=(en,arabic)=>ar?arabic:en;
+  const add=(tag,value,click)=>{
+    const el=document.createElement(tag);
+    el.textContent=value;
+    if(click){el.type='button';el.className='button ghost';el.onclick=()=>click(el);}
+    host.append(el);
+  };
+  function update(){
+    clearTimeout(timer);
+    if(!current())return cancel();
+    const {items,selected,total,subtotal,over,url,missing}=cart.quote;
+    const failed=cart.rows.some(row=>row.status==='error');
+    host.replaceChildren();
+    if(cart.loading){
+      add('strong',text('Checking QualityFood stock…','جارٍ التحقق من توفر المنتجات…'));
+      add('progress','');
+      return;
+    }
+    if(!total){add('p',text('Nothing left to buy.','لا توجد مشتريات متبقية.'));return;}
+    if(failed&&!retried){
+      retried=true;
+      cart.retry();
+      return;
+    }
+    if(!items || !/^https:\/\/www\.qualityfood\.ae\/cart\/[1-9]\d*:[1-9]\d*(?:,[1-9]\d*:[1-9]\d*)*\?storefront=true$/.test(url)){
+      add('strong',failed?text('QualityFood is unavailable.','تعذر الاتصال بالمتجر.'):
+        text('No matching packs selected','لم يتم تحديد عبوات مطابقة'));
+      add('p',text('Your list is saved. Check stock, pack sizes and dietary matches.','قائمتك محفوظة. راجع التوفر وأحجام العبوات والقيود الغذائية.'));
+      add('button',text('Try again','إعادة المحاولة'),()=>cart.retry());
+      add('button',text('Review products','مراجعة المنتجات'),review);
+      add('button',text('Copy remaining list','نسخ القائمة المتبقية'),el=>copyRemaining(el,cart,ar));
+      return;
+    }
+    const go=()=>{
+      if(!current())return cancel();
+      if(cart.refreshIfStale())return;
+      cancel();
+      dialog.close();
+      location.assign(url);
+    };
+    const estimate=cart.rows.some(row=>row.count&&lemonEstimate(row));
+    const allergy=(allergies||[]).some(item=>item!=='None');
+    if(!missing&&!over&&!allergy&&!estimate)return go();
+    add('strong',text('Opening cart','جارٍ فتح السلة')+' · '+dirhams(subtotal));
+    if(missing)add('p',text(selected+' of '+total+' covered. '+missing+' still need attention in Mealday.',
+      'تمت تغطية '+selected+' من '+total+'. تبقّى '+missing+' للمراجعة في Mealday.'));
+    if(over)add('p',text(dirhams(over)+' over grocery budget',dirhams(over)+' فوق الميزانية'));
+    if(estimate)add('p',text('Approx. 3 lemons per 500 g.','حوالي ٣ حبات ليمون لكل ٥٠٠ غرام.'));
+    if(allergy)add('p',text('Check allergen labels before ordering.','راجع مسببات الحساسية قبل الطلب.'));
+    add('button',text('Review products','مراجعة المنتجات'),review);
+    timer=setTimeout(go,2400);
+  }
+  update();
 }
 
 export function quoteAmount(cart) {
