@@ -49,7 +49,10 @@ try{
  await page.evaluate(()=>{Date.now=window.realTestNow;});
  // With a fully matched single-item basket, label the total as a LuLu reference subtotal.
  state.result.items.pop();state.result.total=10;
- await page.reload();await page.waitForSelector('body[data-view="week"]');await page.locator('[data-action="go-shopping"]').click();await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Prices & product options',exact:true}).click();
+ await page.reload();
+ await page.waitForFunction(()=>document.body.dataset.view==='shopping'&&document.querySelectorAll('.priced-grocery-item').length===1);
+ assert.equal(await page.locator('#shopping-store').inputValue(),'LuLu');
+ await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Prices & product options',exact:true}).click();
  await page.getByRole('button',{name:'Find LuLu price',exact:true}).click();await page.getByRole('button',{name:'Use this product',exact:true}).last().click();
  await page.waitForFunction(()=>document.querySelector('.basket-row .price')?.textContent.includes('AED 11.95'));
  assert.equal(await page.locator('.shopping-head .section-caption').textContent(),'LuLu UAE online subtotal');
@@ -65,7 +68,7 @@ try{
  assert.equal(await page.locator('.shopping-head .section-caption').textContent(),'LuLu UAE online subtotal');
  assert.equal(await page.locator('.basket-price-kind').innerText(),'Catalogue estimate');
  assert(!await page.content().then(s=>s.includes('PRIVATE_FIXTURE_KEY')));
- // The preferred-store action stays with LuLu and uses the same exact-product picker.
+ // The price comparison retains its exact-product picker without offering another checkout.
  fail=false;
  await context.close();
  userId='fixture-review';
@@ -77,11 +80,11 @@ try{
  await reviewPage.locator('[data-action="go-shopping"]').click();
  const storePicker=reviewPage.getByLabel('Supermarket',{exact:true});
  assert.equal(await storePicker.inputValue(),'LuLu');
- await reviewPage.getByRole('button',{name:'Shop at LuLu',exact:true}).click();
- await reviewPage.getByRole('heading',{name:'Shop ingredients',exact:true}).waitFor();
+ await reviewPage.locator('.list-tools summary').click();await reviewPage.locator('[data-action=price-review]').click();
+ await reviewPage.getByRole('heading',{name:'Compare prices',exact:true}).waitFor();
  const review=reviewPage.locator('.sw-retailer-row').filter({has:reviewPage.getByRole('heading',{name:'Tomatoes',exact:true})});
  assert.match(await review.innerText(),/Need 600 g/);
- assert.equal(await reviewPage.locator('.sw-cart').getAttribute('href'),'https://gcc.luluhypermarket.com/en-ae/grocery/');
+ assert.equal(await reviewPage.locator('.sw-cart').count(),0);
  await review.getByRole('button',{name:'Find LuLu products'}).click();
  await reviewPage.getByRole('button',{name:'Search',exact:true}).click();
  await reviewPage.getByRole('button',{name:'Use this product',exact:true}).first().click();
@@ -94,11 +97,12 @@ try{
  assert.equal(await reviewPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await reviewPage.getByRole('button',{name:'Back to grocery list'}).click();
  await storePicker.selectOption('Carrefour');
- await reviewPage.getByRole('button',{name:'Shop at Carrefour',exact:true}).click();
- assert.match(await reviewPage.getByRole('link',{name:'Open Carrefour'}).getAttribute('href'),/carrefouruae\.com/);
+ await reviewPage.locator('.list-tools summary').click();await reviewPage.locator('[data-action=price-review]').click();
+ await reviewPage.getByRole('heading',{name:'Compare prices',exact:true}).waitFor();
+ assert.equal(await reviewPage.locator('.sw-cart').count(),0);
  assert.equal(await reviewPage.getByRole('button',{name:'Find LuLu products'}).count(),0);
  await reviewPage.getByRole('button',{name:'Back to grocery list'}).click();
- await reviewPage.locator('.list-tools summary').click();await reviewPage.getByRole('button',{name:'Order matched items at QualityFood'}).click();
+ await reviewPage.getByRole('button',{name:'Shop with QualityFood',exact:true}).click();
  await reviewPage.getByText('QualityFood UAE',{exact:true}).waitFor();
  await reviewContext.close();console.log('LuLu phone browser passed: main-row selected prices, mixed and complete totals, pack changes, expiry and failure restoration, preferred-store routing, alternatives, explicit QualityFood cart, responsive layout, no secret exposure.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

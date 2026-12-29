@@ -60,7 +60,7 @@ try{
  assert.equal(await guest.locator('.grocery-bar strong').textContent(),'AED 7.82');
  await guest.locator('[data-action="confirm-packs"]').click();
  assert.equal(await guest.locator('.grocery-bar strong').textContent(),'AED 7.82');
- await guest.getByRole('button',{name:'Shop at LuLu'}).click();
+ await guest.locator('.list-tools summary').click();await guest.locator('[data-action=price-review]').click();
  await guest.locator('.sw-total strong').filter({hasText:'AED 7.82'}).waitFor();
  await guest.getByRole('button',{name:'Back to grocery list'}).click();
  await guest.reload();await guest.locator('[data-source="LuLu UAE"]').first().waitFor();
@@ -112,7 +112,7 @@ try{
  assert.equal(await bar.locator('strong').innerText(),'AED 27.61');
  assert.equal(await lemon.innerText(),'2 × 500 g');
  assert.equal(await veg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- await veg.getByRole('button',{name:'Shop at LuLu'}).click();
+ await veg.locator('.list-tools summary').click();await veg.locator('[data-action=price-review]').click();
  await veg.locator('.sw-total strong').filter({hasText:'AED 27.61 · 8/9 items priced'}).waitFor();
  await veg.getByRole('button',{name:'Back to grocery list'}).click();
  await count.selectOption('');

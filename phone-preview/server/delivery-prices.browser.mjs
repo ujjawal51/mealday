@@ -42,7 +42,7 @@ try{
  assert.equal(await page.locator('#delivery-zone').inputValue(),'');
  await page.selectOption('#delivery-zone','marina');await total('15.06');
  await action('go-week');await page.locator('.overview-cost').filter({hasText:'15.06'}).waitFor();
- await action('go-shopping');await action('shop-week');await page.locator('.sw-price').filter({hasText:'15.06'}).first().waitFor();
+ await action('go-shopping');await page.locator('.list-tools summary').click();await action('price-review');await page.locator('.sw-price').filter({hasText:'15.06'}).first().waitFor();
  await page.locator('.sw-back').click();
  await page.selectOption('#delivery-zone','');await total('14.00');
  await action('edit-pack');

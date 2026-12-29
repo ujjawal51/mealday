@@ -35,7 +35,7 @@ export function openUaeFilters({ loginOnly=false, profile: p, icon, save, onClos
   const steps = [
     ['Your location', 'Which emirate do you live in?', 'Dubai|Abu Dhabi|Sharjah|Ajman|Ras Al Khaimah|Fujairah|Umm Al Quwain'],
     ['Home', 'How many people are you feeding?'],
-    ['Your supermarket', 'Where do you prefer to shop?', 'Any supermarket|LuLu|Carrefour|Union Coop|Nesto|Spinneys|Waitrose|Choithrams|QualityFood'],
+    ['Your supermarket', 'Which supermarket’s prices should we use?', 'Any supermarket|LuLu|Carrefour|Union Coop|Nesto|Spinneys|Waitrose|Choithrams|QualityFood'],
     ['Weekly budget', 'How much would you like to spend on groceries?'],
     ['Cooking days', 'Which days do you cook each week?', 'Mon|Tue|Wed|Thu|Fri|Sat|Sun'],
     ['Your meals', 'Which meals do you need?', 'Breakfast|Lunch|Dinner'],

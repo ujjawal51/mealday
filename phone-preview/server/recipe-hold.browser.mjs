@@ -27,7 +27,7 @@ try{
  assert.equal(await page.getByText('Old instructions must not appear.').count(),0);
  await page.goto(origin+'/#shopping');
  await page.getByRole('heading',{name:'Your plan needs an update'}).waitFor();
- assert.equal(await page.getByRole('button',{name:'Shop ingredients'}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Shop with QualityFood'}).count(),0);
  await page.getByRole('button',{name:'Rebuild plan'}).click();
  await page.locator('.meal-open').first().waitFor({timeout:30000});
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));

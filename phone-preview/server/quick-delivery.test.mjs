@@ -6,7 +6,7 @@ import {createPinPrices} from './pin-prices.mjs';
 import {createCareem} from './careem-quik.mjs';
 import {createApp} from './app.mjs';
 import {digest} from './security.mjs';
-import {suggestedPacks} from '../dist/quick-delivery.js';
+import {suggestedPacks} from '../source/quick-delivery/quick-delivery.js';
 
 const pin={lat:25.08,lon:55.1403,consent:true};
 const input={...pin,shop:'noon Minutes',action:'search',query:'Basmati rice'};
@@ -63,13 +63,27 @@ test('Closed or mismatched stores cannot quote current delivery',async()=>{
     await assert.rejects(api(patch).quick(eta),{status:503});
   }
 });
+test('QualityFood-only deployment never serves the quick-delivery API or scripts',async t=>{
+  const server=createServer().listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const origin='http://127.0.0.1:'+server.address().port;
+  let calls=0;
+  server.on('request',createApp({origin,store:{},pinPrices:{quickShops:['noon Minutes'],quick:()=>calls++}}));
+  for(const path of ['/api/quick-delivery','/quick-delivery.js?v=1','/quick-delivery.css','/careem-callback.js']){
+    assert.equal((await fetch(origin+path)).status,404);
+  }
+  const result=await fetch(origin+'/api/quick-delivery',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(input)});
+  assert.equal(result.status,404); assert.equal(calls,0);
+  const oldCallback=await fetch(origin+'/careem-callback.html?code=ignore',{redirect:'manual'});
+  assert.equal(oldCallback.status,302);assert.equal(oldCallback.headers.get('Location'),'/#shopping');
+});
 test('Public discovery uses no credit. Checks require a valid login, origin, CSRF and a rate limit',async t=>{
   const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(()=>{server.closeAllConnections();server.close();});
   const origin='http://127.0.0.1:'+server.address().port;
   const store={session:async()=>({userId:'one',email:'fixture@example.invalid',csrf:'csrf'}),userByEmail:async()=>({_id:'one'})};
   let calls=0;
-  server.on('request',createApp({origin,store,pinPrices:{quickShops:['noon Minutes'],quick:async()=>({calls:++calls})}}));
+  server.on('request',createApp({origin,store,quickDelivery:{quickShops:['noon Minutes'],quick:async()=>({calls:++calls})}}));
   const path=origin+'/api/quick-delivery',auth={Cookie:'mealday_session='+'x'.repeat(43),'X-CSRF-Token':'csrf'};
   const send=(headers={},data=input)=>fetch(path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(data)});
   const result=await fetch(path);

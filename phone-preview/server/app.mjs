@@ -56,7 +56,7 @@ async function sendAsset(req,res,file,path){
   }
   res.writeHead(200,{...headers,'Content-Length':bytes.length});res.end(req.method==='HEAD'?undefined:bytes);
 }
-export function createApp({store,origin,branchPrices,marketGuides=async()=>[],production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,pinPrices=null,careem=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
+export function createApp({store,origin,branchPrices,marketGuides=async()=>[],production=false,allowRegistration=!production,proxySecret='',googleAuth=null,allowPasswordAuth=false,luluPrices=null,comparison=null,pinPrices=null,quickDelivery=null,careem=null,photoCalories=null,qualityFood=createQualityFood(),staticRoot=resolve(fileURLToPath(new URL('../dist/',import.meta.url)))}){
   async function reference(input,rows){
     const date=Math.max(0,...rows.filter(r=>!r.url).map(r=>r.time));
     return branchPrices?.(input,date);
@@ -102,6 +102,9 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         trustedProxy=provided.length===expected.length&&timingSafeEqual(provided,expected);
         if(!trustedProxy)return send(403,{error:'Use the configured Mealday app address.'});
       }
+      if(path==='/careem-callback.html')return send(302,{}, {Location:'/#shopping'});
+      // Pin pricing for supermarkets does not enable any quick-delivery platform.
+      if(path==='/api/quick-delivery'&&!quickDelivery)return send(404,{error:'Not found.'});
       if(path.startsWith('/api/')){
         const publicRecipeRead=req.method==='GET'&&(path==='/api/catalogue'||path==='/api/recipes'||path.startsWith('/api/recipe/'));
         if(req.headers['sec-fetch-site']==='cross-site'&&!publicRecipeRead)return send(403,{error:'Cross-site request rejected.'});
@@ -282,7 +285,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           return send(200,await photoCalories.estimate(String(session.userId),value?.image));
         }
         if(path==='/api/quick-delivery'&&req.method==='GET'){
-          return send(200,{shops:pinPrices?.quickShops||[],careem:!!careem,connected:!!(session&&careem?.connected(digest(rawCookie))),signedIn:!!session});
+          return send(200,{shops:quickDelivery?.quickShops||[],careem:!!careem,connected:!!(session&&careem?.connected(digest(rawCookie))),signedIn:!!session});
         }
         if(path==='/api/account'&&req.method==='GET')return send(200,{user:session?{id:session.userId,email:session.email,emailVerified:!!accountUser.emailVerifiedAt,authMethod:session.authMethod||'password'}:null,csrf:session?.csrf||null,allowRegistration:false,googleSignIn:!!googleAuth});
         if(path==='/api/auth/google/challenge'&&req.method==='GET'){
@@ -354,8 +357,8 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
             if(!careem)return send(503,{error:'Careem connection unavailable.'});
             return send(200,await careem.handle(digest(rawCookie),input));
           }
+          if(quick)return send(200,await quickDelivery.quick(input));
           if(!pinPrices)return send(503,{error:'Delivery pin lookup unavailable.'});
-          if(quick)return send(200,await pinPrices.quick(input));
           const {ingredients}=await liveCatalogue(store);
           return send(200,await pinPrices.lookup(input,ingredients));
         }

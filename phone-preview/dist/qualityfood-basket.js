@@ -103,12 +103,9 @@ export function checkoutStatus(cart,ar=false) {
   const detail=loading?(ar?'جارٍ التحقق':'Checking prices…'):failed?(ar?'تعذر جلب الأسعار':'Prices unavailable'):
     quote.missing?(ar?'تمت مطابقة '+quote.selected+'/'+quote.total:quote.selected+'/'+quote.total+' matched'):
     quote.over?(ar?'فوق الميزانية':'Over budget'):(ar?'المجموع الفرعي':'Subtotal');
-  const direct=loading || quote.canOpenDirect;
   return {
     caption:'QualityFood · '+detail,
-    cents:!loading && quote.items?quote.subtotal:null,
-    title:direct?(ar?'افتح السلة':'Open cart'):(ar?'مراجعة السلة':'Review cart'),
-    direct
+    cents:!loading && quote.items?quote.subtotal:null
   };
 }
 

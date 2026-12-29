@@ -6,7 +6,7 @@ const retailerLink = (url,label,css='') => '<a class="'+css+'" href="'+escape(ur
 const luluSearch = name => 'https://gcc.luluhypermarket.com/en-ae/list/?search_text='+encodeURIComponent(name.replace(/\([^)]*\)/g,'').trim());
 const quantity = row => row.need==null ? row.quantity : Number(row.need.toFixed(2))+' '+row.unit;
 
-export function mount(host,{retailer,url,rows,extras,profile,back,pricing,online=true,delivery,deliveryLine}){
+export function mount(host,{retailer,rows,extras,profile,back,pricing,online=true,delivery,deliveryLine}){
   const isLulu=retailer==='LuLu'&&online&&!delivery;
   const deliveryText=row=>{
    const item=delivery&&row.key&&deliveryLine?.(row);
@@ -20,7 +20,7 @@ export function mount(host,{retailer,url,rows,extras,profile,back,pricing,online
   const subtotal=matched.reduce((sum,g)=>sum+Math.round(g.subtotal*100),0)/100;
   const lulu=isLulu?window.MealdayLuluPrices:null;
   host.innerHTML='<header class="sw-header"><button type="button" class="sw-back" aria-label="Back to grocery list">←</button>'+
-    '<div><p>'+escape(retailer)+'</p><h1>Shop ingredients</h1></div></header>';
+    '<div><p>'+escape(retailer)+'</p><h1>Compare prices</h1></div></header>';
   host.querySelector('.sw-back').onclick=back;
   if(!rows.length&&!extras.length){
     host.insertAdjacentHTML('beforeend','<p class="sw-empty">Your list has no groceries left to buy.</p>');
@@ -28,8 +28,8 @@ export function mount(host,{retailer,url,rows,extras,profile,back,pricing,online
   }
   host.insertAdjacentHTML('beforeend',
     '<p class="sw-notice">'+(isLulu
-      ? 'LuLu UAE catalogue prices are estimates. Confirm stock, prices and fees at LuLu checkout.'
-      : 'Use your list to add the quantities below on '+escape(retailer)+'. Check prices and delivery with the store.')+'</p>'+
+      ? 'LuLu catalogue estimates are for comparison. QualityFood prices may differ.'
+      : 'These prices are for comparison. Check the QualityFood cart for your order subtotal.')+'</p>'+
     (delivery?'<p class="sw-notice" data-no-translate>'+escape(delivery.label)+' · '+escape(profile.city)+'</p>':'')+
     (branch?'<p class="sw-notice">'+escape(branch.name)+' · '+escape(branch.city)+' · Branch estimates only</p>':'')+
     '<button type="button" class="copy-market">Copy shopping list</button>'+
@@ -46,7 +46,7 @@ export function mount(host,{retailer,url,rows,extras,profile,back,pricing,online
         (retailer==='LuLu'?retailerLink(luluSearch(row.name),'Search on LuLu website'):'')+'</article>';
     }).join('')+'</div>'+
     '<div class="sw-bar"><div class="sw-total" aria-live="polite">'+(isLulu?'<small>LuLu catalogue subtotal</small><strong></strong>':matched.length?'<small>Branch est. · '+matched.length+'/'+(rows.length+extras.length)+'</small><strong>'+money(subtotal)+'</strong>':'<small>'+(rows.length+extras.length)+' items left to buy</small>')+
-    '</div>'+retailerLink(url,'Open '+retailer,'sw-cart')+'</div>');
+    '</div></div>');
   const copy=host.querySelector('.copy-market');
   copy.onclick=async()=>{
     const text=[retailer+' · '+profile.city+(branch?' · '+branch.name:''),...[...rows,...extras].map(row=>{

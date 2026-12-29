@@ -11,7 +11,7 @@ import {carryoverRows,confirmLeftovers} from './meal-carryover.js';
 import {mountGoogleSignIn} from './google-signin.js';
 import {createOnboardingMotion} from './onboarding-motion.js';
 import {savingsComparison} from './savings.js';
-const settingsToolsUrl='/settings-tools.js?v=3';
+const settingsToolsUrl='/settings-tools.js?v=4';
 import {createCloudBackup} from './cloud-backup.js';
 import {createCookingTimer,timerText} from './cooking-timer.js';
 import {COOKING_HISTORY_KEY,emptyHistory,loadHistory,hasCooked,recordCook,undoCookedMark,historyEntries} from './cooking-history.js';
@@ -72,7 +72,7 @@ const ICONS = {
 };
 Object.assign(ICONS,{cloud:'<path d="M6 18a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 1 1 0 9Z"/>',download:'<path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/>',bell:'<path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5Zm5 3h4"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18m0-18c5 5 5 13 0 18"/>',share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4m-6 8 6 4"/>',shield:'<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/>'});
 Object.assign(ICONS,orangeIcons);
-const labels = {home:'Home',week:'My week',recipes:'Meals',shopping:'Shopping',pantry:'Kitchen',plan:'Preferences',calories:'Camera',settings:'Settings',history:'Cooking history',day:'Day plan','shop-share':'Shop or share','shop-week':'Shop ingredients','quick-delivery':'Quick delivery'};
+const labels = {home:'Home',week:'My week',recipes:'Meals',shopping:'Shopping',pantry:'Kitchen',plan:'Preferences',calories:'Camera',settings:'Settings',history:'Cooking history',day:'Day plan','shop-share':'Shop or share','shop-week':'Shop ingredients'};
 function icon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[name]||'')+'</svg>';}
 const esc = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const money = amount => new Intl.NumberFormat('en-AE',{minimumFractionDigits:0,maximumFractionDigits:2}).format(amount);
@@ -96,7 +96,12 @@ const cookingTimer=createCookingTimer({onTick:updateTimerDisplay,onComplete:()=>
 let cloudApplying=false,deletingAccount=false;
 const cloudBackup=createCloudBackup({snapshot:()=>({state:structuredClone(state),history:structuredClone(cookingHistory)}),apply:data=>{
   cloudApplying=true;swapUndo=null;state=data.state;cookingHistory=loadHistory(data.history);persist();persistHistory();cloudApplying=false;detail=null;guidedStep=null;library.rows=[];library.count=0;
-  if(view==='settings'||view==='quick-delivery')render();else if(view!=='calories')setView(state.result?'week':'welcome',false);
+  // Keep a bookmarked grocery list open when the cloud kitchen finishes loading.
+  if(view==='shop-week'){
+    leaveShopWeek?.();leaveShopWeek=null;directShopRequest=false;screen.replaceChildren();
+  }
+  if(['settings','shopping','shop-week'].includes(view))render();
+  else if(view!=='calories')setView(state.result?'week':'welcome',false);
 },changed:()=>{if(['settings','account'].includes(view))render();if(view==='calories')calorieTracker?.syncAccount();}});
 let calorieTracker=null;
 async function openCalories(){
@@ -230,11 +235,17 @@ function initNavigation(){
   }
 }
 const qualityFoodName='QualityFood';
-let leaveQuickDelivery,leaveShopWeek, directShopRequest=false, reviewStoreOverride=null;
+const arabicUI=()=>document.documentElement.lang==='ar';
+function shopButton(style,symbol='shopping'){
+  return button(arabicUI()?'تسوّق مع QualityFood':'Shop with QualityFood','order-week',style,symbol,'data-no-translate');
+}
+let leaveShopWeek, directShopRequest=false, comparingPrices=false;
 const hasStoreEstimate=shop=>supermarkets.includes(shop)&&shop!==qualityFoodName&&shop!=='Any supermarket';
+// Store preferences set the price reference. Only an explicit price comparison
+// opens another catalogue, never a checkout or a bookmarked cart.
 function selectedReviewStore(){
-  const preferred=state.profile.shop;
-  return reviewStoreOverride||(retailers.has(preferred)?preferred:qualityFoodName);
+  if(view==='shop-week'&&!comparingPrices)return qualityFoodName;
+  return hasStoreEstimate(state.profile.shop)?state.profile.shop:qualityFoodName;
 }
 let activeStoreBasket, storePricing;
 const pricingUrl='/qualityfood-basket.js';
@@ -324,67 +335,27 @@ function renderShopWeek(){
   host.textContent='Opening store products…';
   screen.replaceChildren(host);
   const qualityFood=retailer===qualityFoodName;
-  const moduleUrl=qualityFood?'/shop-week.js':'/retailer-review.js?v=delivery2';
+  const moduleUrl=qualityFood?'/shop-week.js':'/retailer-review.js?v=prices3';
   const direct=directShopRequest;directShopRequest=false;
   const back=()=>setView('shopping');
   Promise.all([import(moduleUrl),qualityFood?loadStorePricing():refreshStorePrices()]).then(([module])=>{
     if(!host.isConnected)return;
     leaveShopWeek=qualityFood
       ? module.mount(host,{cart:getStoreBasket(),profile:state.profile,direct,back,plan:state.result,replaceMeal:swaps})
-      : module.mount(host,{retailer,url:retailers.get(retailer),rows,extras,profile:state.profile,back,pricing:currentStorePrices()?.data,online:luluCatalogueView(),delivery:delivery(),deliveryLine});
+      : module.mount(host,{retailer,rows,extras,profile:state.profile,back,pricing:currentStorePrices()?.data,online:luluCatalogueView(),delivery:delivery(),deliveryLine});
   }).catch(()=>{
     if(host.isConnected)host.innerHTML='<p>Store products could not open.</p>'+button('Grocery list','go-shopping','ghost');
   });
 }
-const quickModule='/quick-delivery.js?v=1';
-const quickStores=new Map([
-  ['noon Minutes','https://minutes.noon.com/uae-en/categories/'],
-  ['talabat mart','https://www.talabat.com/uae/talabat-mart'],
-  ['Deliveroo HOP','https://deliveroo.ae/en/deliveroo-hop'],
-  ['Careem Quik','https://www.careem.com/en-ae/quik/']
-]);
-let quickStore=location.hash.startsWith('#quick-delivery/')?'Careem Quik':'noon Minutes';
-function deliveryOptions(qualityFoodPrimary){
-  const ar=document.documentElement.lang==='ar';
-  const quick=button('<span><strong>'+(ar?'توصيل سريع':'Quick delivery')+'</strong>'+(qualityFoodPrimary?'<small dir="ltr">noon · talabat · Deliveroo · Careem</small>':'<small>'+(ar?'اختر المتجر':'Choose a store')+'</small>')+'</span><b aria-hidden="true">›</b>',
-    'quick-delivery','quick-entry','bolt','data-no-translate');
-  if(qualityFoodPrimary)return quick;
-  // A separate checkout never borrows the selected supermarket's total or changes its prices.
-  const quality=button('<img src="/stores/qualityfood.webp" width="36" height="36" alt=""><span><strong>QualityFood</strong><small>'+(ar?'افتح السلة':'Open cart')+'</small></span><b aria-hidden="true">›</b>',
-    'order-week','quality-entry','','data-no-translate');
-  return '<div class="grocery-delivery-options">'+quality+quick+'</div>';
-}
 function remainingGroceries(){
   return [...shoppingItems().filter(i=>!state.checked.includes(i.key)),...(state.extraGroceries||[]).filter(i=>!i.checked)];
 }
-function renderQuickDelivery(){
-  const items=remainingGroceries();
-  const revision=JSON.stringify([priceOwner(),state.profile.city,state.profile.allergies,items]);
-  if(screen.querySelector('.quick-shop')?.dataset.revision===revision)return;
-  leaveQuickDelivery?.();
-  const host=document.createElement('section');
-  host.className='quick-shop';host.dataset.revision=revision;host.dataset.noTranslate='';
-  host.textContent=document.documentElement.lang==='ar'?'جارٍ التحميل…':'Opening quick delivery…';
-  screen.replaceChildren(host);
-  if(!document.getElementById('quick-style')){
-    const styles=document.createElement('link');
-    styles.id='quick-style';styles.rel='stylesheet';styles.href='/quick-delivery.css?v=1';
-    document.head.append(styles);
-  }
-  import(quickModule).then(module=>{
-    if(!host.isConnected)return;
-    leaveQuickDelivery=module.mount(host,{items,stores:quickStores,initial:quickStore,select:name=>{quickStore=name;},
-      esc,icon,quantity,thumbnail:groceryThumbnail,city:state.profile.city,back:()=>setView('shopping'),login:()=>showFilters(true)});
-  }).catch(()=>{
-    if(host.isConnected)host.innerHTML='<p>Quick delivery is unavailable. Please try again.</p>'+button('Grocery list','go-shopping','ghost');
-  });
-}
-const heldPlanView=()=>['week','day','shopping','shop-week','shop-share','add-grocery','quick-delivery'].includes(view)&&planHasHeldRecipe(state.result);
+const heldPlanView=()=>['week','day','shopping','shop-week','shop-share','add-grocery'].includes(view)&&planHasHeldRecipe(state.result);
 function render(){
   dueReminders();
   onboardingMotion.cancel();
   document.body.dataset.view=view;
-  $('.nav').hidden=['welcome','quick-start','setup','recipe','account','add-grocery','shop-week','quick-delivery'].includes(view);
+  $('.nav').hidden=['welcome','quick-start','setup','recipe','account','add-grocery','shop-week'].includes(view);
   for(const b of document.querySelectorAll('.nav button')){
     const active=b.dataset.view===view||(b.dataset.view==='week'&&view==='day')||(b.dataset.view==='shopping'&&view==='shop-share')||(b.dataset.view==='settings'&&view==='plan')||(b.dataset.view==='home'&&view==='recipes')||(b.dataset.view==='pantry'&&['history','calories'].includes(view));b.classList.toggle('active',active);
     if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
@@ -402,8 +373,7 @@ function render(){
   }
   if(heldPlanView()){
     leaveShopWeek?.();leaveShopWeek=null;
-    leaveQuickDelivery?.();leaveQuickDelivery=null;
-    if(view==='shop-week'||view==='add-grocery'||view==='quick-delivery')$('.nav').hidden=false;
+    if(view==='shop-week'||view==='add-grocery')$('.nav').hidden=false;
     screen.innerHTML='<section class="page-head"><h1>Your plan needs an update</h1><p role="alert">'+
       esc(error||'A recipe’s ingredients have changed. Rebuild to update your meals and grocery list.')+'</p>'+
       button(busy?'Planning…':'Rebuild plan','generate','green','refresh',busy?'disabled':'')+planRecovery()+'</section>';
@@ -412,7 +382,6 @@ function render(){
   if(view==='week')screen.innerHTML=week();
   if(view==='day')screen.innerHTML=dayPlan();
   if(view==='shop-week')renderShopWeek();
-  if(view==='quick-delivery')renderQuickDelivery();
   if(view==='shop-share')screen.innerHTML=shopOrShare();
   if(view==='recipes')renderRecipes();
   if(view==='shopping'){screen.innerHTML=shopping();refreshStorePrices();checkProduce();}
@@ -479,7 +448,7 @@ function week(){
     button(mark+'<span>'+esc(preferred==='Any supermarket'?'Any store':preferred)+'</span>'+icon('right'),'go-plan','shop-pill','','aria-label="Supermarket preferences, '+esc(preferred)+'"')+lockControl+'</header>'+
     '<section class="plan-overview" aria-label="Weekly budget and groceries">'+quoteCard()+
     '<div class="overview-card week-shopping"><button class="grocery-link" type="button" data-action="go-shopping"><strong>Grocery list '+icon('right')+'</strong><small>'+bought+'/'+total+' items bought</small></button>'+
-    (bought<total?button('Shop ingredients','shop-week','week-shop','shopping','aria-label="Shop ingredients at '+esc(selectedReviewStore())+'"'):'')+'</div></section>'+
+    (bought<total?shopButton('week-shop'):'')+'</div></section>'+
     (error?'<p class="notice" role="alert">'+esc(error)+'</p>'+planRecovery():'')+
     '<div class="md-days" role="group" aria-label="View day">'+[...perDay.keys()].map(d=>button(DAYS[d].slice(0,3),'open-day','ghost','','data-id="'+d+'"')).join('')+'</div>'+
     '<section class="meal-list" aria-label="Planned meals">'+(rows||emptyState('Your week is ready to plan','Build my week','uae-filters'))+'</section>'+
@@ -946,7 +915,7 @@ function priceOwner(){
 M?.setOwner(priceOwner);
 const priceStorage=()=> 'mealday.local-packs.v1.'+priceOwner();
 const packId=i=>JSON.stringify([state.profile.shop,state.profile.city,M?.identity(state.profile)||priceInput().locationId||priceInput().branchId||'',i.key,i.name,i.unit]);
-const editableStore=()=>retailers.has(state.profile.shop)&&state.profile.shop!==qualityFoodName;
+const editableStore=()=>hasStoreEstimate(state.profile.shop);
 const dayMs=86400000;
 let packExpiryTimer;
 function localPacks(){
@@ -983,7 +952,7 @@ function editPack(item){
  const current=()=>view==='shopping'&&priceOwner()===owner&&identity===packId(item)&&shoppingItems().some(r=>r.key===item.key&&r.need===item.need);
  const online=luluCatalogueView();
  M.edit({item,local:localPack(item),p:state.profile,current,onlineView:online,pin:currentStorePrices()?.data?.pinLookup,
-  link:retailers.get(state.profile.shop),dialog,openDialog,priceMoney,priceDate,esc,button,savePacks});
+  dialog,openDialog,priceMoney,priceDate,esc,button,savePacks});
 }
 // Shared price suggestions require confirmation and must match the active list.
 function sharedPacks(){
@@ -1046,17 +1015,15 @@ function groceryTotal(cart){
  return [priced?(estimated?'Est. ':'')+(missing?'subtotal':'total'):'Price pending',priced?cents:null];
 }
 function groceryBar(cart,store){
- const ar=document.documentElement.lang==='ar';
  const quality=store===qualityFoodName;
- const status=quality&&cart?storePricing.checkoutStatus(cart,ar):null;
+ const status=quality&&cart?storePricing.checkoutStatus(cart,arabicUI()):null;
  const [caption,cents]=status?[status.caption,status.cents]:quality?[qualityFoodName,null]:groceryTotal(cart);
- const direct=quality&&(status?.direct??true);
- const title=status?.title||(quality?'Open cart':'Shop ingredients');
- const shopLabel=quality&&ar?title+' QualityFood':direct?'Checkout at QualityFood':'Shop at '+esc(store);
+ const source=quality?'':'<bdi>'+esc(store)+'</bdi> · ';
  return `<div class="grocery-sticky"><aside class="grocery-bar">
-   <div aria-live="polite" class="grocery-amount"><span>${caption}</span><strong>${cents===null?'—':'AED '+priceMoney(cents/100)}</strong></div>
-   ${button(title,direct?'order-week':'shop-week','grocery-shop-week','shopping','aria-label="'+shopLabel+'"')}</aside></div>`;
+   <div aria-live="polite" class="grocery-amount"><span>${source}<span class="amount-caption">${esc(caption)}</span></span><strong>${cents===null?'—':'AED '+priceMoney(cents/100)}</strong></div>
+   ${shopButton('grocery-shop-week')}</aside></div>`;
 }
+
 window.MealdayLuluPrices?.setPricing({
   personal:key=>{const item=shoppingItems().find(i=>i.key===key);return item&&localPack(item);},
   catalogue:luluCatalogueView,
@@ -1068,7 +1035,7 @@ window.MealdayLuluPrices?.subscribe(()=>{
  if(!bar||view!=='shopping'||state.profile.shop!=='LuLu')return;
  const [label,cents]=groceryTotal(null);
  const amount=cents===null?'—':'AED '+priceMoney(cents/100);
- const caption=bar.querySelector('.grocery-amount span'),value=bar.querySelector('.grocery-amount strong');
+ const caption=bar.querySelector('.amount-caption'),value=bar.querySelector('.grocery-amount strong');
  if(caption.textContent!==label)caption.textContent=label;
  if(value.textContent!==amount)value.textContent=amount;
 });
@@ -1107,7 +1074,7 @@ function shopping(){
  const tabs=[['all','All'],['todo','To buy'],['bought','Bought']].map(([id,label])=>button(label,'shopping-filter','shopping-tab'+(shoppingFilter===id?' selected':''),'','data-id="'+id+'" aria-pressed="'+(shoppingFilter===id)+'"')).join('');
  const emptyText=shoppingFilter==='bought'?'No items bought yet.':shoppingFilter==='todo'?'Everything is bought. You’re ready to cook!':state.result?'You have enough ingredients for your plan.':'Plan your meals to build a shopping list.';
  const store=state.profile.shop||'Any supermarket';
- const reviewStore=retailers.has(store)?store:qualityFoodName;
+ const reviewStore=selectedReviewStore();
  const pricing=currentStorePrices()?.data;
  const [basketLabel,basketCents]=groceryTotal(cart);
  const planOnly=basketLabel==='Est. total'&&!pricing?.matched&&!pricing?.items.some(i=>i.guide)&&!items.some(i=>localPack(i));
@@ -1122,17 +1089,17 @@ function shopping(){
   '<details class="list-tools" '+(toolsOpen?'open':'')+'><summary class="'+(filterActive?'filtered':'')+'" aria-label="More list options">•••</summary>'+
   '<div class="list-menu"><div class="shopping-tabs" role="group" aria-label="Filter shopping list">'+tabs+'</div>'+
   button(shoppingPricesOpen?'Hide price details':'Prices & product options','shopping-prices','ghost','','aria-expanded="'+shoppingPricesOpen+'"')+
-  (bought<total?button(cart?.quote.canOpenDirect?'Review QualityFood products':'Order matched items at QualityFood',cart?.quote.canOpenDirect?'shop-week':'order-week','ghost','shopping'):'')+
+  (bought<total&&editableStore()?button(arabicUI()?'مقارنة الأسعار':'Compare supermarket prices','price-review','ghost'):'')+
+  (bought<total?button(arabicUI()?'مراجعة منتجات QualityFood':'Review QualityFood products','shop-week','ghost','shopping'):'')+
   button('Shop or share','shop-share','ghost','share')+(state.result?button('Compare with my checkout','compare-checkout','ghost'):'')+
   '</div></details></header>'+
   (bought<total?groceryBar(cart,reviewStore):'')+
-  '<div class="grocery-controls"><div class="grocery-store-picker" title="'+esc(store)+'">'+storeMarkup+
+  '<div class="grocery-controls"><div class="grocery-store-picker" title="'+esc(store)+' · Price reference">'+storeMarkup+
   '<i aria-hidden="true"></i><label hidden for="shopping-store">Supermarket</label>'+dropdown('shopping-store',supermarkets,store)+
   '<span class="grocery-done">'+bought+'/'+total+' done</span></div>'+
   button('Uncheck all','shopping-reset','shopping-reset','','aria-label="Reset bought items" '+(!bought?'disabled':''))+
   button('Add groceries','grocery-add','grocery-add','plus','aria-label="+ Add groceries"')+'</div>'+
   '<span class="shopping-progress-label" aria-live="polite">'+bought+' / '+total+' items bought</span><progress class="shopping-progress" value="'+bought+'" max="'+Math.max(1,total)+'" aria-label="Shopping progress"></progress>'+
-  (bought<total?deliveryOptions(reviewStore===qualityFoodName):'')+
   (items.length?'<div class="market-tools">'+(M?.zoneControl(state.profile,pricing)||'')+(window.MealdayPricing?.controls(pricing?.branch,esc)||'')+button(currentStorePrices()?.loading?'Checking…':'Refresh prices','refresh-market','ghost small','refresh',currentStorePrices()?.loading?'disabled':'')+'</div>':'')+
   (sharedPacks().length?button('Review shared prices','review-packs','green wide'):'')+
   (!delivery()&&pricing?.status==='choose-location'&&!shoppingPricesOpen?button(esc(state.profile.city)+' · Choose price location','shopping-prices','ghost small'):'')+
@@ -1142,37 +1109,15 @@ function shopping(){
  (state.result?'<section class="shopping-price-area" aria-label="Grocery pricing"><div class="surface-card shopping-head"><div><p class="section-caption">'+esc(planOnly?'Planning catalogue estimate':basketLabel)+'</p><strong>'+(basketCents===null?'—':'AED '+priceMoney(basketCents/100))+'</strong><p class="subtle">'+esc(state.profile.shop)+' · '+esc(state.profile.city||'Dubai')+'<br>Delivery and checkout fees not included</p></div></div>'+storePricePanel()+'<details class="surface-card price-explanation"><summary>Estimate &amp; pack details</summary><p>Catalogue estimates use assumed pack prices. Reviewed products include their source and the date checked.</p></details></section>':'')+'</div>';
 
 }
-const retailers=new Map([
- [qualityFoodName,'https://www.qualityfood.ae/'],
- ['LuLu','https://gcc.luluhypermarket.com/en-ae/grocery/'],
- ['Carrefour','https://www.carrefouruae.com/mafuae/en/'],
- ['Spinneys','https://www.spinneys.com/en-ae/'],
- ['Waitrose','https://www.waitrose.ae/'],
- ['Union Coop','https://www.unioncoop.ae/'],
- ['Nesto','https://nestogroup.com/'],
- ['Choithrams','https://www.choithrams.com/'],
- ...quickStores,
- ['InstaShop','https://instashop.com/en-ae/vertical/grocery'],
-]);
-let shoppingRetailer=null;
 function shopOrShare(){
- const retailer=shoppingRetailer||(retailers.has(state.profile.shop)?state.profile.shop:retailers.keys().next().value);
- const remaining=remainingGroceries();
- const count=remaining.length;
- const quality=retailer===qualityFoodName&&count>0;
- const ar=document.documentElement.lang==='ar';
- const openStore=quality?button(ar?'افتح سلة QualityFood':'Open QualityFood cart','order-week','green'):
-   '<a class="button green" href="'+retailers.get(retailer)+'" target="_blank" rel="noopener noreferrer">Open '+esc(retailer)+'</a>';
- const hint=quality?(ar?'يؤكد QualityFood توفر المنتجات ورسوم التوصيل عند الدفع.':'QualityFood confirms stock and delivery fees at checkout.'):'Use your list to add items in the store. Check current prices and delivery with the retailer.';
- const productLinks=retailer==='LuLu'&&count?'<ul class="retailer-item-search">'+remaining.map(item=>
-   '<li><span>'+esc(item.name)+'</span><a href="https://gcc.luluhypermarket.com/en-ae/list/?search_text='+esc(encodeURIComponent(item.name))+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('Find '+item.name+' at LuLu')+'">Find at LuLu</a></li>').join('')+'</ul>':'';
+ const count=remainingGroceries().length;
+ const hint=arabicUI()?'يؤكد QualityFood توفر المنتجات ورسوم التوصيل عند الدفع.':'QualityFood confirms stock and delivery fees at checkout.';
  return '<section class="shop-share-page">'+button('Grocery list','go-shopping','ghost day-back','back')+
   '<header class="shop-share-hero"><h1>Shop or share</h1></header>'+
   '<article class="surface-card shopping-together"><img src="/chef.png" alt="" width="60" height="73"><div><h2>Shopping together?</h2><p>Share your grocery list with someone.</p>'+button('Share grocery list','shopping-share','ghost small','share')+'</div></article>'+
-  '<section class="surface-card retailer-card"><h2>Choose a store</h2><p>'+count+' '+(count===1?'item':'items')+' left to buy · '+esc(state.profile.city)+'</p>'+
-  '<div class="retailer-grid" role="group" aria-label="Grocery stores">'+[...retailers.keys()].map(name=>button(esc(name),'retailer','ghost','','data-id="'+esc(name)+'" aria-pressed="'+(name===retailer)+'"')).join('')+'</div>'+
-  '<div class="retailer-actions">'+button('Copy list','copy','ghost','copy')+openStore+'</div>'+
-  '<p class="quick-help">'+hint+'</p>'+productLinks+'</section></section>';
+  '<section class="surface-card retailer-card"><h2>'+count+' '+(count===1?'item':'items')+' left to buy</h2>'+
+  '<div class="retailer-actions">'+(count?shopButton('green'):'')+button('Copy list','copy','ghost','copy')+'</div>'+
+  (count?'<p class="quick-help">'+hint+'</p>':'')+'</section></section>';
 }
 function openCheckoutComparison(){
   openDialog('Compare with my checkout',delivery()?.label||'Enter your retailer’s total. Saving is optional.',
@@ -1646,8 +1591,7 @@ function undoSwap(){
  persist();dialog.close();render();notify('Previous meal and grocery list restored.');
 }
 function setView(target,hash=true){
-  if(view==='quick-delivery'&&target!=='quick-delivery'){leaveQuickDelivery?.();leaveQuickDelivery=null;}
-  if(view==='shop-week'&&target!=='shop-week'){leaveShopWeek?.();leaveShopWeek=null;directShopRequest=false;reviewStoreOverride=null;}
+  if(view==='shop-week'&&target!=='shop-week'){leaveShopWeek?.();leaveShopWeek=null;directShopRequest=false;comparingPrices=false;}
   if(view==='calories'&&target!=='calories')calorieTracker?.leave();
   view=Object.hasOwn(labels,target)||['welcome','quick-start','setup','recipe','account','add-grocery'].includes(target)?target:'week';
   if(hash&&location.hash!=='#'+view)history.replaceState(null,'','#'+view);
@@ -1750,19 +1694,12 @@ document.addEventListener('click',async event=>{
   else if(action==='forget-total'){window.MealdayPricing.forget();dialog.close();notify('Checkout total removed.');}
   else if(action==='compare-checkout'&&view==='shopping'&&state.result){openCheckoutComparison();}
   else if(action==='shopping-share'){await shareGroceries();}
-  else if(action==='order-week'||action==='shop-week'){
+  else if(action==='order-week'||action==='shop-week'||action==='price-review'){
     directShopRequest=action==='order-week';
-    reviewStoreOverride=directShopRequest?qualityFoodName:null;
+    comparingPrices=action==='price-review';
     setView('shop-week');
   }
-  else if(action==='quick-delivery'){
-    setView('quick-delivery');
-  }
   else if(action==='shop-share')setView('shop-share');
-  else if(action==='retailer'&&view==='shop-share'&&retailers.has(id)){
-    if(quickStores.has(id)&&remainingGroceries().length){quickStore=id;setView('quick-delivery');return;}
-    shoppingRetailer=id;render();screen.querySelector('[data-action=retailer][aria-pressed=true]')?.focus({preventScroll:true});
-  }
   else if(action==='setup-account-mode'){setupAccountMode=id;error='';render();}
   else if(action==='setup-account-back'){if(setupAccountBusy)return;error='';setupAccountMode='choice';wizardStory='benefits';setView('setup',false);}
   else if(action==='setup-account-guest'||action==='setup-account-continue'){await finishOnboarding();}
@@ -2087,7 +2024,6 @@ document.addEventListener('submit',async event=>{
 });
 async function updatePriceScope(){
     state={...state};
-    shoppingRetailer=null;
     persist();
     screen.innerHTML=shopping();
     const previous=state;
@@ -2251,7 +2187,7 @@ const steps=[
   {title:'Do you feel like you could save more on your shopping?',field:'savingConfidence',choices:savingsChoices,required:true},
   {title:'How long do you usually spend cooking your meals?',hint:'We’ll match recipes to your routine.',field:'minutes',choices:cookingTimes,required:true},
   {title:'Where did you hear about us?',field:'heardAbout',choices:discoveryChoices,required:true},
-  {title:'Choose your shop',hint:'Choose where to shop your grocery list.',field:'shop',choices:supermarkets.map(x=>[x,'',x]),required:true,layout:'shops'},
+  {title:'Choose your shop',hint:'Choose which prices to use for your plan.',field:'shop',choices:supermarkets.map(x=>[x,'',x]),required:true,layout:'shops'},
   {title:'How many are you cooking for?',hint:'We’ll scale your meals and budget.',type:'people'},
   {title:'Which days will you cook?',hint:'Pick the days you want meals planned for.',field:'days',choices:DAYS.map((day,index)=>[index,'',day]),multi:true,layout:'days'},
   {title:'Which meals should we plan?',hint:'Choose at least one meal.',field:'mealTypes',choices:[['breakfast','🌅','Breakfast'],['lunch','☀️','Lunch'],['dinner','🌙','Dinner']],multi:true},
@@ -2758,7 +2694,7 @@ async function showFilters(loginOnly=false){
       ? {...base,city:entryCity,neighbourhood:''} : base;
     filterPage=openUaeFilters({loginOnly,onClose:leaveFilters,onSaved:()=>{clearPendingSetup();removeFilters();},profile:draft,icon,showTerms,showPrivacy,
       offerAccount:()=>!cloudBackup.info().account,
-      signIn:(element,done)=>mountGoogleSignIn(element,{onSuccess:async()=>{const quick=view==='quick-delivery';await cloudBackup.init();if(loginOnly){removeFilters();if(quick){screen.replaceChildren();setView('quick-delivery');return;}if(view==='settings'){setView('settings');return;}setView(state.result?"week":"welcome");if(!state.result)showFilters();return;}done();}}),
+      signIn:(element,done)=>mountGoogleSignIn(element,{onSuccess:async()=>{await cloudBackup.init();if(loginOnly){removeFilters();if(view==='settings'){setView('settings');return;}setView(state.result?"week":"welcome");if(!state.result)showFilters();return;}done();}}),
       async save(profile,estimate){
         await generate(profile,null,estimate);
         if(state.profile!==profile)throw Object.assign(Error(error||'Please try again.'),{retryEstimate:!!planRetry});
@@ -2768,7 +2704,7 @@ async function showFilters(loginOnly=false){
 window.mealdayBack=()=>{
   if(filterPage){if(!busy)leaveFilters();return true;}
   if(dialog.open){if(!deletingAccount)dialog.close();return true;}
-  if(view==='add-grocery'||view==='shop-share'||view==='shop-week'||view==='quick-delivery'){setView('shopping',false);return true;}
+  if(view==='add-grocery'||view==='shop-share'||view==='shop-week'){setView('shopping',false);return true;}
   if(view==='calories'&&calorieTracker?.back())return true;
   if(view==='account'){if(setupAccountBusy)return true;wizardStory='benefits';setupAccountMode='choice';setView('setup',false);return true;}
   if(view==='setup'){backWizard();return true;}
@@ -2800,7 +2736,8 @@ function openLinkedRecipe(){
     if(target===recipeOrigin)window.scrollTo(0,recipeScroll);
   }
 }
-setView(location.hash==='#settings'?'settings':location.hash==='#welcome'?'welcome':location.hash==='#home'?'home':location.hash==='#pantry'?'pantry':location.hash==='#shopping'?'shopping':location.hash.startsWith('#quick-delivery')?'quick-delivery':location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
+if(location.hash.startsWith('#quick-delivery'))history.replaceState(null,'','#shopping');
+setView(location.hash==='#settings'?'settings':location.hash==='#welcome'?'welcome':location.hash==='#home'?'home':location.hash==='#pantry'?'pantry':location.hash==='#shopping'?'shopping':location.hash==='#shop-week'?'shop-week':location.hash==='#calories'?'calories':state.result?'week':'welcome',false);
 openLinkedRecipe();
 window.addEventListener('hashchange',openLinkedRecipe);
 window.mealdayStarted=true;

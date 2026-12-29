@@ -51,8 +51,8 @@ try{
  await page.getByRole('button',{name:/^Grocery list/}).click();await page.getByRole('heading',{name:'Grocery list',exact:true}).waitFor();assert.match(await page.locator('body').evaluate(node=>getComputedStyle(node).fontFamily),/^"DM Sans"/);assert.equal(await page.locator('.grocery-done').innerText(),'2/2 done');
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Shop or share',exact:true}).click();
  await page.getByRole('heading',{name:'Shop or share',exact:true}).waitFor();
- await page.getByRole('button',{name:'Carrefour',exact:true}).click();
- assert.match(await page.getByRole('link',{name:'Open Carrefour'}).getAttribute('href'),/^https:\/\/www\.carrefouruae\.com/);
+ assert.equal(await page.locator('.retailer-grid,.retailer-actions a,[data-action=order-week]').count(),0);
+ assert.equal(await page.locator('.retailer-card h2').innerText(),'0 items left to buy');
  await page.getByRole('button',{name:'Grocery list',exact:true}).click();
  await page.getByRole('button',{name:'Back to my week',exact:true}).click();
  await page.getByRole('button',{name:'View Monday meal plan',exact:true}).click();

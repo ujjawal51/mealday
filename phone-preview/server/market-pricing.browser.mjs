@@ -51,7 +51,7 @@ try{
  await click('go-week');await week('10.30');
  await click('go-shopping');await page.selectOption('#shopping-store','LuLu');await total('8.25');
  await click('go-week');await week('8.25');
- await click('go-shopping');await click('shop-week');
+ await click('go-shopping');await page.locator('.list-tools summary').click();await click('price-review');
  await page.locator('.sw-lulu-selection a').first().waitFor();
  await page.locator('.copy-market').click();
  assert.match(await page.evaluate(()=>window.copied),/1 × 1 kg.*8.25.*\n.*193-ea/);

@@ -53,9 +53,9 @@ try{
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'All',exact:true}).click();assert.equal(await page.locator('.priced-grocery-item').count(),8);
  await page.getByRole('checkbox',{name:'Bought Kitchen towels',exact:true}).check();
  await page.locator('.list-tools summary').click();await page.getByRole('button',{name:'Shop or share',exact:true}).click();
- await page.getByRole('button',{name:'LuLu',exact:true}).click();
- assert.equal(new URL(await page.getByRole('link',{name:'Find Green chilli at LuLu',exact:true}).getAttribute('href')).searchParams.get('search_text'),'Green chilli');
- assert.equal(await page.getByRole('link',{name:'Find Kitchen towels at LuLu'}).count(),0);
+ await page.getByRole('button',{name:'Shop with QualityFood',exact:true}).waitFor();
+ assert.equal(await page.locator('.retailer-grid,.retailer-item-search,[data-action=retailer]').count(),0);
+ assert.equal(await page.locator('.retailer-card h2').textContent(),'7 items left to buy');
  await page.getByRole('button',{name:'Grocery list',exact:true}).click();
  await page.getByRole('button',{name:'Share',exact:true}).click();
  const share=await page.evaluate(()=>window.sharedShopping);assert.match(share,/\[x\] Kitchen towels/);assert.match(share,/Tuna \(drained weight\) — 4 × 120 g/);assert.match(share,/catalogue estimate AED 5.00/);

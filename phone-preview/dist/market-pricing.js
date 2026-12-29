@@ -108,7 +108,7 @@
   };
  }
 
-function edit({item,local,p,current,onlineView,pin,link,dialog,openDialog,priceMoney,priceDate,esc,button,savePacks}){
+function edit({item,local,p,current,onlineView,pin,dialog,openDialog,priceMoney,priceDate,esc,button,savePacks}){
  const destination=active(p);
  const price=local&&!local.offer?priceMoney(local.cents/100):'';
  const online=onlineView?window.MealdayLuluPrices?.choice(item.key):null;
@@ -116,7 +116,6 @@ function edit({item,local,p,current,onlineView,pin,link,dialog,openDialog,priceM
  const pack=local?.pack??(online?.quote&&!online.choosePacks?selected.pack?.quantity:null)??item.pack;
  openDialog(item.name, p.shop+' · '+p.city+(destination?' · '+destination.label:''),
   '<form id="pack-editor">'+
-  (destination&&p.shop!=='LuLu'?'<a class="lulu-check-link" target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">'+t('Open ','افتح ')+esc(p.shop)+' ↗</a>':'')+
   (p.shop==='LuLu'?'<a class="lulu-check-link" href="'+esc(selected?.url||'https://gcc.luluhypermarket.com/en-ae/list/?search_text='+encodeURIComponent(item.name.replace(/\([^)]*\)/g,'').trim()))+'" target="_blank" rel="noopener noreferrer">'+(selected?'View pack at LuLu':'Check price at LuLu')+' ↗</a>':'')+
   (selected?'<p>'+esc(selected.name)+' · AED '+priceMoney(selected.price)+'<br>'+esc(online.source||'ReefAPI')+' · '+esc(priceDate(online.checkedAt))+'<br>Online price. Confirm your delivery area at checkout.</p>':'')+
   '<label class="field">Pack size ('+esc(item.unit)+')<input class="control" type="number" name="pack" min="0.001" step="0.001" max="1000000" inputmode="decimal" value="'+esc(pack)+'" required></label>'+
