@@ -65,7 +65,7 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
 .md-pill-btn.is-active{border-color:#659029;background:#eef4e3;color:#4f741c}
 .md-pill-btn.is-clear{padding:8px 10px;color:#5c6358}
 .md-community-feed{display:flex;flex-direction:column;background:#fff8e9}
-.md-community-post{background:#fff;margin:0 0 8px!important;padding:14px 16px 10px;border:0!important;border-top:1px solid #f1e7d1!important;border-bottom:1px solid #f1e7d1!important;border-radius:0!important;box-shadow:none!important}
+.md-community-post{background:#fff8e9;margin:0!important;padding:14px 16px 12px;border:0!important;border-bottom:6px solid #f4ebd4!important;border-radius:0!important;box-shadow:none!important}
 .md-post-author{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
 .md-post-avatar{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;overflow:hidden;background:#9bc4d1;color:#182124;font-weight:750;font-size:15px;flex:0 0 auto;cursor:pointer}
 .md-post-avatar img{width:100%;height:100%;object-fit:cover;display:block}
@@ -96,13 +96,13 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
 .md-poll-meta{font-size:12px;color:#7b8078;margin:2px 0 0}
 .md-post-stats{display:flex;justify-content:space-between;align-items:center;padding:6px 0 9px;color:#7b8078;font-size:12.5px}
 .md-post-stats-like{display:inline-flex;align-items:center;gap:5px;color:#5c6259;font-weight:500}
-.md-post-actions{display:flex;align-items:center;border-top:1px solid #eceee9;padding-top:4px;gap:4px}
+.md-post-actions{display:flex;align-items:center;border-top:1px solid #efe4cc;padding-top:4px;gap:4px}
 .md-post-actions button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;background:transparent;color:#3d423b;padding:10px 6px;font-size:13.5px;font-weight:550;border-radius:10px;cursor:pointer}
-.md-post-actions button:hover{background:#f5f6f3}
+.md-post-actions button:hover{background:#fff2d6}
 .md-post-actions button.is-liked{color:#df4c57;font-weight:650}
 .md-post-actions button.is-saved{color:#659029;font-weight:650}
 .md-post-actions button.md-save-icon{flex:0 0 42px;padding:10px 6px}
-.md-top-comment{margin:8px -16px -10px;padding:12px 16px 12px;border-top:1px solid #f0f2ee;background:#fff}
+.md-top-comment{margin:8px -16px -12px;padding:12px 16px 12px;border-top:1px solid #efe4cc;background:#fff8e9}
 .md-tc-head{display:flex;align-items:flex-start;gap:10px}
 .md-tc-body{flex:1;min-width:0}
 .md-tc-meta{display:flex;align-items:center;gap:6px;font-size:13px;line-height:1.25}
@@ -212,7 +212,7 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
 .md-sheet-actions button{flex:1;min-height:44px;border-radius:999px;border:1px solid #d7dcd1;background:#fff;color:#1c1f1b;font-size:14px;font-weight:700;cursor:pointer}
 .md-sheet-actions button.is-primary{background:#659029;border-color:#659029;color:#fff}
 .md-sheet-actions button.is-danger{background:#b43a24;border-color:#b43a24;color:#fff}
-.md-mod-card{background:#fff;border-bottom:8px solid #fff8e9;border-top:1px solid #f1e7d1;padding:14px 16px;display:grid;gap:10px}
+.md-mod-card{background:#fff8e9;border-bottom:6px solid #f4ebd4;padding:14px 16px;display:grid;gap:10px}
 .md-mod-preview{background:#f7f8f5;border:1px solid #e6e8e3;border-radius:12px;padding:10px;display:grid;gap:8px}
 .md-mod-preview-head{display:flex;align-items:center;gap:8px;font-size:12.5px}
 .md-mod-preview-head small{color:#7b8078;display:block;font-size:11px}
