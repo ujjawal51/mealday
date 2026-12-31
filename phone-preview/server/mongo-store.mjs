@@ -135,6 +135,12 @@ export async function connectStore(uri,dbName){
       await communityReports.updateOne({_id:reportId},{$set:{status,action,reviewedAt:new Date(),reviewedBy:adminId}});
       return {ok:true,status};
     },
+    async hiddenCommunityPosts(){return {posts:await community.find({status:'hidden'}).sort({moderatedAt:-1}).limit(100).toArray()};},
+    async restoreCommunityPost(postId,adminId){
+      const result=await community.updateOne({_id:postId,status:'hidden'},{$set:{status:'published',moderatedAt:new Date(),moderatedBy:adminId}});
+      if(result.matchedCount)await communityReports.updateMany({postId,status:'actioned'},{$set:{status:'restored',restoredAt:new Date()}});
+      return result.matchedCount>0;
+    },
     async removeCommunityPost(postId,userId,isAdmin=false){
       const filter=isAdmin?{_id:postId}:{_id:postId,userId};
       const result=await community.deleteOne(filter);if(result.deletedCount)await communityReports.updateMany({postId},{$set:{status:'dismissed',reviewedAt:new Date()}});return result.deletedCount>0;
