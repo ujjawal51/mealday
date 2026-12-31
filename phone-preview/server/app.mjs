@@ -318,7 +318,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         const communityAdmin=String(process.env.MEALDAY_COMMUNITY_ADMIN_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).includes(String(session?.email||'').toLowerCase());
         if(path==='/api/community/profile/me'&&req.method==='GET'){
           if(!session)return send(401,{error:'Sign in to view your profile.'});
-          return send(200,{profile:await store.communityProfile(String(session.userId),String(session.userId)),admin:communityAdmin});
+          return send(200,{profile:await store.communityProfile(String(session.userId),String(session.userId)),...(await store.communityUserPosts(String(session.userId),String(session.userId))),admin:communityAdmin});
         }
         if(path==='/api/community/profile'&&req.method==='PATCH'){
           if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
@@ -330,7 +330,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         if(communityUser&&req.method==='GET'){
           if(!session)return send(401,{error:'Sign in to view profiles.'});
           const profile=await store.communityProfile(communityUser[1],String(session.userId));
-          return profile?send(200,{profile}):send(404,{error:'Profile not found.'});
+          return profile?send(200,{profile,...(await store.communityUserPosts(communityUser[1],String(session.userId)))}):send(404,{error:'Profile not found.'});
         }
         const communityFollow=path.match(/^\/api\/community\/users\/([\w-]+)\/follow$/);
         if(communityFollow&&req.method==='POST'){
