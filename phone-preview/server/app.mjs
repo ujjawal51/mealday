@@ -368,6 +368,18 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
           return send(200,await store.communityModerationQueue());
         }
+        if(path==='/api/community/admin/hidden'&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          return send(200,await store.hiddenCommunityPosts());
+        }
+        const communityRestore=path.match(/^\/api\/community\/admin\/posts\/([\w-]+)\/restore$/);
+        if(communityRestore&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          const restored=await store.restoreCommunityPost(communityRestore[1],String(session.userId));
+          return restored?send(200,{ok:true}):send(404,{error:'Hidden post not found.'});
+        }
         const communityModeration=path.match(/^\/api\/community\/admin\/reports\/([\w-]+)$/);
         if(communityModeration&&req.method==='PATCH'){
           if(!session)return send(401,{error:'Sign in required.'});
