@@ -37,7 +37,9 @@ export async function connectStore(uri,dbName){
   ]);
   const notify=async(userId,actor,type,postId=null)=>{
     if(String(userId)===String(actor.id))return;
-    await communityNotifications.insertOne({_id:randomUUID(),userId:String(userId),actor,type,postId,readAt:null,createdAt:new Date()});
+    const profile=await communityProfiles.findOne({_id:String(actor.id)});
+    const publicActor={...actor,...(profile?.displayName?{name:profile.displayName}:{}),...(profile?.avatarUrl?{avatar:profile.avatarUrl}:{})};
+    await communityNotifications.insertOne({_id:randomUUID(),userId:String(userId),actor:publicActor,type,postId,readAt:null,createdAt:new Date()});
   };
   const profileFor=async(userId)=>{
     const user=await users.findOne({_id:userId},{projection:{email:1}});
@@ -87,7 +89,9 @@ export async function connectStore(uri,dbName){
     },
     async addCommunityComment(postId,comment){
       const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});if(!post)return null;
-      const record={_id:comment._id,postId,user:comment.user,text:comment.text,createdAt:comment.createdAt};
+      const profile=await communityProfiles.findOne({_id:String(comment.user.id)});
+      const publicUser={...comment.user,...(profile?.displayName?{name:profile.displayName}:{}),...(profile?.avatarUrl?{avatar:profile.avatarUrl}:{})};
+      const record={_id:comment._id,postId,user:publicUser,text:comment.text,createdAt:comment.createdAt};
       await communityCommentsData.insertOne(record);
       await notify(post.userId,comment.user,'comment',postId);
       return {comment:record};
