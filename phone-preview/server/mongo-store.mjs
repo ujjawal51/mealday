@@ -19,7 +19,30 @@ export async function connectStore(uri,dbName){
   }catch(error){await client.close();throw error;}
   const users=db.collection('users'),sessions=db.collection('sessions'),kitchens=db.collection('kitchens'),googleChallenges=db.collection('google_challenges');
   await Promise.all([users.createIndex({email:1},{unique:true}),sessions.createIndex({expiresAt:1},{expireAfterSeconds:0}),users.createIndex({googleSub:1},{unique:true,sparse:true}),googleChallenges.createIndex({expiresAt:1},{expireAfterSeconds:0})]);
+  const community=db.collection('community_posts');
+  await Promise.all([community.createIndex({createdAt:-1,_id:-1}),community.createIndex({userId:1,createdAt:-1})]);
   return {
+    async communityFeed({userId,cursor='',limit=20}){
+      const filter=cursor?{_id:{$lt:cursor}}:{};
+      const rows=await community.find(filter).sort({createdAt:-1,_id:-1}).limit(Math.min(30,limit)).toArray();
+      return {posts:rows.map(p=>({...p,liked:p.likes?.includes(userId)||false,likeCount:p.likes?.length||0,commentCount:p.comments?.length||0,likes:undefined,comments:undefined})),next:rows.length===Math.min(30,limit)?rows.at(-1)._id:null};
+    },
+    async createCommunityPost(post){await community.insertOne({...post,likes:[],comments:[]});},
+    async toggleCommunityLike(postId,userId){
+      const post=await community.findOne({_id:postId});if(!post)return null;
+      const liked=(post.likes||[]).includes(userId);
+      await community.updateOne({_id:postId},liked?{$pull:{likes:userId}}:{$addToSet:{likes:userId}});
+      const fresh=await community.findOne({_id:postId},{projection:{likes:1,comments:1}});
+      return {liked:!liked,likeCount:fresh?.likes?.length||0,commentCount:fresh?.comments?.length||0};
+    },
+    async communityComments(postId){
+      const post=await community.findOne({_id:postId},{projection:{comments:1}});
+      return {comments:post?.comments||[]};
+    },
+    async addCommunityComment(postId,comment){
+      const result=await community.updateOne({_id:postId},{$push:{comments:{$each:[comment],$slice:-100}}});
+      return result.matchedCount?{comment}:null;
+    },
     close:()=>client.close(),
     ping:()=>db.command({ping:1}),
     async saveFeedback(submission){
