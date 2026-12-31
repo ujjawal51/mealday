@@ -116,6 +116,7 @@ try{
 
 
   // Community social graph, notifications, saves, pagination and moderation.
+  assert.equal(await store.createUser({_id:'community-a',email:'community-a@example.com'}),true);
   assert.equal(await store.createUser({_id:'community-b',email:'community-b@example.com'}),true);
   const profile=await store.updateCommunityProfile('community-a',{username:'community_cook',displayName:'One Cook',bio:'Home cook'});
   assert.equal(profile.username,'community_cook');assert.equal(profile.displayName,'One Cook');
@@ -135,7 +136,7 @@ try{
   assert.deepEqual(new Set(notices.map(n=>n.type)),new Set(['follow','like','comment']));
   assert.equal((await store.reportCommunityPost(post._id,'community-a','inappropriate','test report')).reported,true);
   const queue=await store.communityModerationQueue();assert.equal(queue.reports.length,1);
-  assert.equal((await store.moderateCommunityReport(queue.reports[0]._id,'admin','hide')).status,'acticommunity-ad');
+  assert.equal((await store.moderateCommunityReport(queue.reports[0]._id,'admin','hide'))undefined);
   assert.equal((await store.communityFeed({userId:'community-a'})).posts.length,0);
   assert.equal((await store.hiddenCommunityPosts()).posts.length,1);
   assert.equal(await store.restoreCommunityPost(post._id,'admin'),true);
