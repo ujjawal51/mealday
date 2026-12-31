@@ -268,7 +268,15 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
     const button = nav?.querySelector('[data-view="community"]');
     if (!nav || !screen || !button) return;
 
-    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6m3-3h-6"/></svg><span>Community</span>';
+    const COMMUNITY_BTN_HTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6m3-3h-6"/></svg><span>Community</span>';
+    const ensureCommunityButton = () => {
+      if (!button.querySelector('svg') || button.textContent.trim() !== 'Community') {
+        button.innerHTML = COMMUNITY_BTN_HTML;
+      }
+    };
+    ensureCommunityButton();
+    const btnObserver = new MutationObserver(() => ensureCommunityButton());
+    btnObserver.observe(button, {childList: true, subtree: true, characterData: true});
 
     let csrf = '', busy = false, feedLoading = false, posts = [], nextCursor = null;
     let currentUser = null, isAdmin = false, unreadCount = 0, sessionReady = false;
@@ -316,6 +324,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       }
     };
     const markNavActive = () => {
+      ensureCommunityButton();
       document.body.dataset.view = 'community';
       nav.querySelectorAll('button').forEach(b => {
         const active = b === button;
