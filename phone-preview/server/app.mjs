@@ -277,6 +277,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         if(session&&(!accountUser||String(accountUser._id)!==String(session.userId)||(session.authVersion||0)!==(accountUser.authVersion||0))){await store.deleteSession(digest(rawCookie));session=null;accountUser=null;}
         if(path==='/api/community/status'&&req.method==='GET')return send(200,{configured:cloudinaryReady(),signedIn:!!session});
         if(path==='/api/community/upload-signature'&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in to upload a community post.'});
           if(!cloudinaryReady())return send(503,{error:'Community media uploads are not configured.'});
           const value=await body(2048);
           const resourceType=value?.mediaType==='video'?'video':'image';
@@ -284,10 +285,12 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           return send(200,{...cloudinarySignature({folder}),resourceType,maxBytes:resourceType==='video'?50000000:10000000});
         }
         if(path==='/api/community/posts'&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in to view the community.'});
           const cursor=new URL(req.url,origin).searchParams.get('cursor')||'';
           return send(200,await store.communityFeed({userId:String(session.userId),cursor,limit:20}));
         }
         if(path==='/api/community/posts'&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in to post to the community.'});
           if(!cloudinaryReady())return send(503,{error:'Community media uploads are not configured.'});
           const post=validateCommunityPost(await body(8192),accountUser);
           await store.createCommunityPost(post);
@@ -295,12 +298,14 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         }
         const communityLike=path.match(/^\\/api\\/community\\/posts\\/([\\w-]+)\\/like$/);
         if(communityLike&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in to like posts.'});
           const changed=await store.toggleCommunityLike(communityLike[1],String(session.userId));
           return changed?send(200,changed):send(404,{error:'Post not found.'});
         }
         const communityComments=path.match(/^\\/api\\/community\\/posts\\/([\\w-]+)\\/comments$/);
-        if(communityComments&&req.method==='GET')return send(200,await store.communityComments(communityComments[1]));
+        if(communityComments&&req.method==='GET'){if(!session)return send(401,{error:'Sign in to view comments.'});return send(200,await store.communityComments(communityComments[1]));}
         if(communityComments&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in to comment.'});
           const value=await body(4096),comment=String(value?.text||'').trim();
           if(!comment||comment.length>500)return send(400,{error:'Write a comment up to 500 characters.'});
           const result=await store.addCommunityComment(communityComments[1],{_id:randomUUID(),user:safeCommunityUser(accountUser),text:comment,createdAt:new Date()});
