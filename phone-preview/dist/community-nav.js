@@ -5,7 +5,7 @@
     const button=nav?.querySelector('[data-view="community"]');
     if(!nav||!screen||!button)return;
     button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6m3-3h-6"/></svg><span>Community</span>';
-    let csrf='',busy=false,posts=[];
+    let csrf='',busy=false,posts=[],nextCursor=null,currentUser=null,isAdmin=false;
     const api=async(path,options={})=>{
       const headers={'Content-Type':'application/json',...(options.headers||{})};
       if(options.method&&options.method!=='GET'&&csrf)headers['x-csrf-token']=csrf;
@@ -15,37 +15,35 @@
       return data;
     };
     const toast=message=>{const node=document.querySelector('#toast');if(node){node.textContent=message;setTimeout(()=>{node.textContent='';},3200);}else alert(message);};
+    const shell=(heading,sub,body)=>`<section style="padding:22px 2px 30px"><p style="color:#c7420c;font-weight:800;letter-spacing:.12em;font-size:11px">MEALDAY COMMUNITY</p><h1 style="font-size:32px;line-height:1.1;margin:8px 0">${heading}</h1><p style="color:#7f746c;line-height:1.55;margin-bottom:20px">${sub}</p>${body}</section>`;
+    const controls=()=>'<div style="display:flex;gap:7px;flex-wrap:wrap;margin:0 0 18px"><button class="button ghost small" data-community-page="profile">My profile</button><button class="button ghost small" data-community-page="saved">Saved</button><button class="button ghost small" data-community-page="notifications">Notifications</button>'+(isAdmin?'<button class="button ghost small" data-community-page="moderation">Moderation</button>':'')+'</div>';
     const render=()=>{
-      screen.innerHTML=`
-        <section style="padding:22px 2px 30px">
-          <p style="color:#c7420c;font-weight:800;letter-spacing:.12em;font-size:11px">MEALDAY COMMUNITY</p>
-          <h1 style="font-size:32px;line-height:1.1;margin:8px 0">Real food. Real people.</h1>
-          <p style="color:#7f746c;line-height:1.55;margin-bottom:20px">Share what you cooked, learn from home cooks and save fresh inspiration.</p>
-          <form id="community-create" style="background:white;border:1px solid #eee5dd;border-radius:18px;padding:15px;margin-bottom:22px">
-            <h2 style="font-size:18px;margin-bottom:12px">Share your cooking</h2>
-            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:7px" for="community-caption">Caption</label>
-            <textarea id="community-caption" maxlength="1200" placeholder="What did you cook today?" style="width:100%;min-height:78px;border:1px solid #eee5dd;border-radius:10px;padding:11px;font:inherit;resize:vertical"></textarea>
-            <label style="display:block;font-size:12px;font-weight:700;margin:12px 0 7px" for="community-media">Add a dish photo or video</label>
-            <input id="community-media" type="file" accept="image/*,video/mp4,video/webm" style="width:100%;font-size:12px">
-            <p style="font-size:11px;color:#8a817a;margin:8px 0 13px">Images up to 10 MB · Videos up to 50 MB</p>
-            <button type="submit" class="button" style="width:100%">Post to Community</button>
-          </form>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="font-size:21px">Community feed</h2><button id="community-refresh" class="button ghost small" type="button">Refresh</button></div>
-          <div id="community-feed"><p style="color:#7f746c">Loading posts…</p></div>
-        </section>`;
+      screen.innerHTML=shell('Real food. Real people.','Share what you cooked, learn from home cooks and save fresh inspiration.',controls()+`
+        <form id="community-create" style="background:white;border:1px solid #eee5dd;border-radius:18px;padding:15px;margin-bottom:22px">
+          <h2 style="font-size:18px;margin-bottom:12px">Share your cooking</h2>
+          <label style="display:block;font-size:12px;font-weight:700;margin-bottom:7px" for="community-caption">Caption</label>
+          <textarea id="community-caption" maxlength="1200" placeholder="What did you cook today?" style="width:100%;min-height:78px;border:1px solid #eee5dd;border-radius:10px;padding:11px;font:inherit;resize:vertical"></textarea>
+          <label style="display:block;font-size:12px;font-weight:700;margin:12px 0 7px" for="community-media">Add a dish photo or video</label>
+          <input id="community-media" type="file" accept="image/*,video/mp4,video/webm" style="width:100%;font-size:12px">
+          <p style="font-size:11px;color:#8a817a;margin:8px 0 13px">Images up to 10 MB · Videos up to 50 MB</p>
+          <button type="submit" class="button" style="width:100%">Post to Community</button>
+        </form>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="font-size:21px">Community feed</h2><button id="community-refresh" class="button ghost small" type="button">Refresh</button></div>
+        <div id="community-feed"><p style="color:#7f746c">Loading posts…</p></div><button id="community-more" class="button ghost" type="button" style="width:100%;margin-top:4px" hidden>Load more posts</button>`);
       document.querySelector('#community-create')?.addEventListener('submit',submitPost);
-      document.querySelector('#community-refresh')?.addEventListener('click',loadFeed);
-      loadFeed();
+      document.querySelector('#community-refresh')?.addEventListener('click',()=>loadFeed(false));
+      document.querySelector('#community-more')?.addEventListener('click',()=>loadFeed(true));
+      loadFeed(false);
     };
     const postCard=p=>{
-      const id=esc(p._id),author=esc(p.author?.name||'Mealday cook'),caption=esc(p.caption||''),url=esc(p.mediaUrl||'');
+      const id=esc(p._id),author=esc(p.author?.name||'Mealday cook'),caption=esc(p.caption||''),url=esc(p.mediaUrl||''),owner=esc(p.userId||'');
       const media=p.mediaType==='video'?'<video controls playsinline preload="metadata" style="width:100%;max-height:420px;object-fit:cover;background:#181818"><source src="'+url+'"></video>':'<img src="'+url+'" alt="Dish shared by '+author+'" loading="lazy" style="width:100%;max-height:420px;object-fit:cover;border-radius:10px">';
-      return '<article style="background:white;border:1px solid #eee5dd;border-radius:16px;padding:12px;margin-bottom:13px"><div style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><div style="width:34px;height:34px;border-radius:50%;background:#fff1e7;display:grid;place-items:center;font-weight:800;color:#c7420c">'+author.slice(0,1).toUpperCase()+'</div><div style="font-size:13px;font-weight:750">'+author+'<div style="font-size:10px;color:#8a817a;font-weight:400">'+new Date(p.createdAt).toLocaleDateString()+'</div></div></div>'+(url?media:'')+(caption?'<p style="font-size:13px;line-height:1.5;margin:10px 1px">'+caption+'</p>':'')+'<div style="display:flex;align-items:center;gap:12px;margin-top:11px"><button data-like="'+id+'" class="button ghost small" type="button">'+(p.liked?'♥ Liked':'♡ Like')+' · '+(p.likeCount||0)+'</button><button data-comment="'+id+'" class="button ghost small" type="button">Comment · '+(p.commentCount||0)+'</button></div><div id="comments-'+id+'" hidden style="margin-top:10px"></div></article>';
+      return '<article style="background:white;border:1px solid #eee5dd;border-radius:16px;padding:12px;margin-bottom:13px"><div style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><div style="width:34px;height:34px;border-radius:50%;background:#fff1e7;display:grid;place-items:center;font-weight:800;color:#c7420c">'+author.slice(0,1).toUpperCase()+'</div><div style="flex:1;font-size:13px;font-weight:750"><button class="text-button" data-open-profile="'+owner+'" style="border:0;background:none;padding:0;color:inherit;font:inherit">'+author+'</button><div style="font-size:10px;color:#8a817a;font-weight:400">'+new Date(p.createdAt).toLocaleDateString()+'</div></div>'+(p.userId===currentUser?'<button class="button ghost small" data-delete="'+id+'" type="button">Delete</button>':'<button class="button ghost small" data-report="'+id+'" type="button">Report</button>')+'</div>'+(url?media:'')+(caption?'<p style="font-size:13px;line-height:1.5;margin:10px 1px">'+caption+'</p>':'')+'<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:11px"><button data-like="'+id+'" class="button ghost small" type="button">'+(p.liked?'♥ Liked':'♡ Like')+' · '+(p.likeCount||0)+'</button><button data-save="'+id+'" class="button ghost small" type="button">'+(p.saved?'▣ Saved':'＋ Save')+'</button><button data-comment="'+id+'" class="button ghost small" type="button">Comment · '+(p.commentCount||0)+'</button></div><div id="comments-'+id+'" hidden style="margin-top:10px"></div></article>';
     };
-    async function loadFeed(){
-      const target=document.querySelector('#community-feed');if(!target)return;
-      try{const data=await api('/api/community/posts');posts=data.posts||[];target.innerHTML=posts.length?posts.map(postCard).join(''):'<div style="background:#fff5ec;border-radius:15px;padding:20px"><strong>Be the first to share!</strong><p style="color:#7f746c;margin-top:7px;line-height:1.5">Post a photo of your cooked dish and inspire the Mealday community.</p></div>';}
-      catch(error){target.innerHTML='<p style="color:#7f746c;line-height:1.5">'+esc(error.message)+'</p>';}
+    async function loadFeed(append=false){
+      const target=document.querySelector('#community-feed'),more=document.querySelector('#community-more');if(!target)return;
+      try{const data=await api('/api/community/posts'+(append&&nextCursor?'?cursor='+encodeURIComponent(nextCursor):''));posts=append?posts.concat(data.posts||[]):(data.posts||[]);nextCursor=data.next||null;target.innerHTML=posts.length?posts.map(postCard).join(''):'<div style="background:#fff5ec;border-radius:15px;padding:20px"><strong>Be the first to share!</strong><p style="color:#7f746c;margin-top:7px;line-height:1.5">Post a photo of your cooked dish and inspire the Mealday community.</p></div>';if(more)more.hidden=!nextCursor;}
+      catch(error){target.innerHTML='<p style="color:#7f746c;line-height:1.5">'+esc(error.message)+'</p>';if(more)more.hidden=true;}
     }
     async function submitPost(event){
       event.preventDefault();if(busy)return;
@@ -64,13 +62,44 @@
           mediaUrl=result.secure_url;
         }
         await api('/api/community/posts',{method:'POST',body:JSON.stringify({caption,mediaUrl,mediaType})});
-        document.querySelector('#community-create').reset();toast('Your post is live!');await loadFeed();
+        document.querySelector('#community-create').reset();toast('Your post is live!');await loadFeed(false);
       }catch(error){toast(error.message);}
       finally{busy=false;const b=document.querySelector('#community-create button[type=submit]');if(b){b.disabled=false;b.textContent='Post to Community';}}
     }
+    async function showProfile(id='me'){
+      try{
+        const data=await api(id==='me'?'/api/community/profile/me':'/api/community/users/'+encodeURIComponent(id));const p=data.profile;
+        const own=id==='me';
+        screen.innerHTML=shell(esc(p.displayName||'Mealday cook'),'@'+esc(p.username||'cook')+' · '+p.posts+' posts · '+p.followers+' followers · '+p.following+' following',
+          '<div style="background:white;border:1px solid #eee5dd;border-radius:16px;padding:17px"><p style="line-height:1.6">'+esc(p.bio||'Add a short introduction about your cooking.')+'</p>'+(own?'<form id="profile-edit" style="display:grid;gap:9px;margin-top:16px"><input class="control" name="displayName" maxlength="60" placeholder="Display name" value="'+esc(p.displayName)+'" required><input class="control" name="username" maxlength="24" placeholder="Username" value="'+esc(p.username)+'" required><textarea class="control" name="bio" maxlength="180" placeholder="Your cooking bio">'+esc(p.bio)+'</textarea><input class="control" name="avatarUrl" placeholder="Avatar image URL (optional)" value="'+esc(p.avatarUrl)+'"><button class="button" type="submit">Save profile</button></form>':'<div style="display:flex;gap:8px;margin-top:15px"><button class="button" id="profile-follow" type="button">'+(p.isFollowing?'Following · Unfollow':'Follow')+'</button><button class="button ghost" id="profile-block" type="button">'+(p.blocked?'Unblock':'Block')+'</button></div>')+'</div><button class="button ghost" data-community-page="home" style="margin-top:14px">Back to feed</button>');
+        if(own)document.querySelector('#profile-edit').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{const result=await api('/api/community/profile',{method:'PATCH',body:JSON.stringify(Object.fromEntries(f))});toast('Profile saved.');showProfile('me');}catch(err){toast(err.message);}};
+        else{
+          document.querySelector('#profile-follow').onclick=async()=>{try{const result=await api('/api/community/users/'+encodeURIComponent(id)+'/follow',{method:'POST',body:'{}'});toast(result.following?'Following':'Unfollowed');showProfile(id);}catch(err){toast(err.message);}};
+          document.querySelector('#profile-block').onclick=async()=>{if(!confirm('Block or unblock this cook?'))return;try{const result=await api('/api/community/users/'+encodeURIComponent(id)+'/block',{method:'POST',body:'{}'});toast(result.blocked?'User blocked':'User unblocked');showProfile(id);}catch(err){toast(err.message);}};
+        }
+      }catch(error){toast(error.message);}
+    }
+    async function showSaved(){
+      try{const data=await api('/api/community/saved');screen.innerHTML=shell('Saved posts','Your personal collection of cooking inspiration.','<div id="saved-feed">'+(data.posts?.length?data.posts.map(postCard).join(''):'<p style="color:#7f746c">No saved posts yet. Tap Save on a post to keep it here.</p>')+'</div><button class="button ghost" data-community-page="home">Back to feed</button>');}
+      catch(error){toast(error.message);}
+    }
+    async function showNotifications(){
+      try{const data=await api('/api/community/notifications');const rows=data.notifications||[];screen.innerHTML=shell('Notifications','Updates from cooks in your community.','<div style="background:white;border:1px solid #eee5dd;border-radius:15px;padding:12px">'+(rows.length?rows.map(n=>'<p style="padding:11px 4px;border-bottom:1px solid #eee5dd;font-size:13px"><b>'+esc(n.actor?.name||'A cook')+'</b> '+(n.type==='follow'?'started following you.':n.type==='like'?'liked your post.':'commented on your post.')+'<small style="display:block;color:#8a817a;margin-top:4px">'+new Date(n.createdAt).toLocaleString()+'</small></p>').join(''):'<p style="color:#7f746c;padding:12px">No notifications yet.</p>')+'</div><button class="button ghost" id="notifications-read" style="margin-top:12px">Mark all as read</button> <button class="button ghost" data-community-page="home">Back to feed</button>');document.querySelector('#notifications-read').onclick=async()=>{try{await api('/api/community/notifications/read',{method:'POST',body:'{}'});toast('Notifications marked as read.');}catch(err){toast(err.message);}};}
+      catch(error){toast(error.message);}
+    }
+    async function showModeration(){
+      try{const data=await api('/api/community/admin/reports');screen.innerHTML=shell('Moderation','Review reported posts and keep the cooking community safe.','<div style="display:grid;gap:10px">'+(data.reports?.length?data.reports.map(r=>'<article style="background:white;border:1px solid #eee5dd;border-radius:14px;padding:13px"><b>Reason: '+esc(r.reason)+'</b><p style="font-size:12px;color:#7f746c;margin:7px 0">'+esc(r.details||'No additional details')+'</p><div style="display:flex;gap:7px;flex-wrap:wrap"><button class="button small" data-moderate="'+esc(r._id)+'" data-action="hide">Hide post</button><button class="button ghost small" data-moderate="'+esc(r._id)+'" data-action="dismiss">Dismiss</button></div></article>').join(''):'<p style="color:#7f746c">No open reports. Good work!</p>')+'</div><button class="button ghost" data-community-page="home" style="margin-top:14px">Back to feed</button>');}
+      catch(error){toast(error.message);}
+    }
     screen.addEventListener('click',async event=>{
-      const like=event.target.closest('[data-like]'),comment=event.target.closest('[data-comment]');
+      const page=event.target.closest('[data-community-page]');if(page){const v=page.dataset.communityPage;if(v==='profile')showProfile();else if(v==='saved')showSaved();else if(v==='notifications')showNotifications();else if(v==='moderation')showModeration();else render();return;}
+      const profile=event.target.closest('[data-open-profile]');if(profile){showProfile(profile.dataset.openProfile);return;}
+      const like=event.target.closest('[data-like]'),save=event.target.closest('[data-save]'),comment=event.target.closest('[data-comment]'),report=event.target.closest('[data-report]'),del=event.target.closest('[data-delete]'),moderate=event.target.closest('[data-moderate]');
       if(like){like.disabled=true;try{const data=await api('/api/community/posts/'+encodeURIComponent(like.dataset.like)+'/like',{method:'POST',body:'{}'});like.textContent=(data.liked?'♥ Liked':'♡ Like')+' · '+data.likeCount;}catch(error){toast(error.message);}finally{like.disabled=false;}}
+      if(save){save.disabled=true;try{const data=await api('/api/community/posts/'+encodeURIComponent(save.dataset.save)+'/save',{method:'POST',body:'{}'});save.textContent=data.saved?'▣ Saved':'＋ Save';}catch(error){toast(error.message);}finally{save.disabled=false;}}
+      if(report){const reason=prompt('Report reason: spam, harassment, misleading, inappropriate, other','inappropriate');if(reason){try{await api('/api/community/posts/'+encodeURIComponent(report.dataset.report)+'/report',{method:'POST',body:JSON.stringify({reason})});toast('Report sent to moderators.');}catch(error){toast(error.message);}}}
+      if(del&&confirm('Delete your post? This cannot be undone.')){try{await api('/api/community/posts/'+encodeURIComponent(del.dataset.delete),{method:'DELETE'});toast('Post deleted.');await loadFeed(false);}catch(error){toast(error.message);}}
+      if(moderate){try{await api('/api/community/admin/reports/'+encodeURIComponent(moderate.dataset.moderate),{method:'PATCH',body:JSON.stringify({action:moderate.dataset.action})});toast('Report reviewed.');showModeration();}catch(error){toast(error.message);}}
       if(comment){
         const id=comment.dataset.comment,box=document.querySelector('#comments-'+CSS.escape(id));box.hidden=!box.hidden;
         if(!box.hidden){try{const data=await api('/api/community/posts/'+encodeURIComponent(id)+'/comments');box.innerHTML=(data.comments||[]).map(c=>'<p style="font-size:12px;padding:7px 0;border-bottom:1px solid #eee5dd"><b>'+esc(c.user?.name||'Cook')+'</b> '+esc(c.text)+'</p>').join('')+'<form data-comment-form="'+esc(id)+'" style="display:flex;gap:6px;margin-top:8px"><input maxlength="500" required placeholder="Write a comment…" style="flex:1;min-width:0;border:1px solid #eee5dd;border-radius:8px;padding:8px"><button class="button small" type="submit">Send</button></form>';}catch(error){box.textContent=error.message;}}
@@ -83,7 +112,7 @@
     });
     button.addEventListener('click',async()=>{
       document.body.dataset.view='community';nav.querySelectorAll('button').forEach(b=>{const active=b===button;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-      try{const account=await fetch('/api/account',{credentials:'same-origin'}).then(r=>r.json());csrf=account.csrf||'';if(!account.user){screen.innerHTML='<section style="padding:35px 12px"><h1>Join the Mealday Community</h1><p style="color:#7f746c;line-height:1.6;margin:12px 0 20px">Sign in to share your dishes and join the conversation.</p><button class="button" id="community-login">Go to sign in</button></section>';document.querySelector('#community-login').onclick=()=>location.hash='#login';return;}render();}
+      try{const account=await fetch('/api/account',{credentials:'same-origin'}).then(r=>r.json());csrf=account.csrf||'';currentUser=account.user?.id||null;if(!account.user){screen.innerHTML='<section style="padding:35px 12px"><h1>Join the Mealday Community</h1><p style="color:#7f746c;line-height:1.6;margin:12px 0 20px">Sign in to share your dishes and join the conversation.</p><button class="button" id="community-login">Go to sign in</button></section>';document.querySelector('#community-login').onclick=()=>location.hash='#login';return;}const status=await api('/api/community/profile/me');isAdmin=!!status.admin;render();}
       catch(error){screen.textContent=error.message;}
       main?.focus({preventScroll:true});
     });
