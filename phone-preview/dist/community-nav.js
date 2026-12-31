@@ -63,6 +63,10 @@ body[data-view="community"]{background:#fff8e9!important;margin:0!important;padd
 body[data-view="community"] main,
 body[data-view="community"] #main,
 body[data-view="community"] #screen{background:#fff8e9!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;padding-inline:0!important}
+body .nav:not([hidden]){position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:60!important}
+body .nav button[data-view="community"]{display:flex!important;visibility:visible!important;opacity:1!important}
+body .nav button[data-view="community"].active{color:#ed5117!important}
+body[data-view="community"] .nav{display:grid!important;visibility:visible!important;opacity:1!important}
 .md-community{width:100%!important;padding:0 0 128px!important;max-width:none!important;margin:0!important;color:#1c1f1b;background:#fff8e9;min-height:100vh;font-family:inherit;box-sizing:border-box}
 .md-community-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px;background:#fff8e9}
 .md-community-head h1{font-size:26px!important;font-weight:800!important;letter-spacing:-.5px!important;margin:0!important;color:#1c1f1b!important}
@@ -1549,10 +1553,14 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
       main?.focus({preventScroll: true});
     };
 
-    button.addEventListener('click', () => {
+    button.addEventListener('click', event => {
+      // Prevent app.js global click handler from calling setView('community') -> fallback 'week'.
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
       setCommunityHash('');
       openCommunityRoute('#community');
-    });
+    }, true);
 
     // Restore Community route immediately after a page refresh when URL hash is #community...
     if (location.hash === '#community' || location.hash.startsWith('#community/')) {
