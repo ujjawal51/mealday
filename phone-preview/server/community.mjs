@@ -48,15 +48,34 @@ export function validateCommunityPoll(raw){
   return {question,options};
 }
 
-export function validateCommunityPost(input,user,{isAdmin=false}={}){
+export function sanitizeTaggedRecipe(raw){
+  if(!raw||typeof raw!=='object')return null;
+  const id=clean(raw.id,120);
+  const name=clean(raw.name,120);
+  if(!id||!/^[\w-]+$/.test(id)||!name)return null;
+  const img=clean(raw.imageUrl,500);
+  const safeImg=(img.startsWith('/recipes/')||/^https:\/\//i.test(img))?img:'';
+  const mins=Number(raw.minutes);
+  return {
+    id,
+    name,
+    cuisine:clean(raw.cuisine,60),
+    diet:clean(raw.diet,40),
+    minutes:Number.isFinite(mins)&&mins>=0&&mins<=1440?Math.round(mins):0,
+    imageUrl:safeImg
+  };
+}
+
+export function validateCommunityPost(input,user,{isAdmin=false,recipe=null}={}){
   const caption=clean(input?.caption,1200);
   const mediaUrl=clean(input?.mediaUrl,1500);
   const mediaType=input?.mediaType==='video'?'video':'image';
   const poll=validateCommunityPoll(input?.poll);
+  const tagged=sanitizeTaggedRecipe(recipe);
   const requestedGroup=clean(input?.groupId,40)||'general';
   const group=COMMUNITY_GROUPS.find(g=>g.id===requestedGroup)||COMMUNITY_GROUPS[0];
   if(group.adminOnly&&!isAdmin)throw Object.assign(Error('Only moderators can post in '+group.name+'.'),{status:403});
-  if(!caption&&!mediaUrl&&!poll)throw Object.assign(Error('Add a photo, a caption, or a poll.'),{status:400});
+  if(!caption&&!mediaUrl&&!poll&&!tagged)throw Object.assign(Error('Add a photo, a caption, a poll, or tag a recipe.'),{status:400});
   const cloudName=String(process.env.CLOUDINARY_CLOUD_NAME||'').trim();
   if(mediaUrl){
     const expectedType=mediaType==='video'?'video':'image';
@@ -84,7 +103,8 @@ export function validateCommunityPost(input,user,{isAdmin=false}={}){
     mediaUrl,
     mediaType,
     ...(poll?{poll}:{}),
-    recipeId:clean(input?.recipeId,100),
+    recipeId:tagged?tagged.id:clean(input?.recipeId,100),
+    ...(tagged?{recipe:tagged}:{}),
     viewCount:0,
     createdAt:new Date(),
     likes:[],

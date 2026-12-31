@@ -52,6 +52,7 @@
     compose: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
     photo: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
     poll: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="8" y1="17" x2="8" y2="11"/><line x1="12" y1="17" x2="12" y2="7"/><line x1="16" y1="17" x2="16" y2="13"/></svg>',
+    recipe: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/><path d="M6 12a6 6 0 0 1 12 0"/><path d="M5 15h14l-1.5 4h-11z"/></svg>',
     back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
     bubbles: '<svg viewBox="0 0 88 70" width="76" height="62" fill="#e5e7e3"><path d="M10 10h36a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H24l-11 9v-9h-3a8 8 0 0 1-8-8V18a8 8 0 0 1 8-8z"/><path d="M40 24h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8h-3v9l-11-9H40a8 8 0 0 1-8-8V32a8 8 0 0 1 8-8z" fill="#dcdfd9"/></svg>',
     info: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="7.5" r=".7" fill="currentColor"/></svg>'
@@ -208,6 +209,23 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
 #toast{z-index:1200!important}
 .md-comp-error{background:#fdecea;border:1px solid #f2c0ba;color:#9f2718;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
 .md-sr-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.md-recipe-tag{margin:6px 0 12px;background:#fff;border:1px solid #efe4cc;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px #261e190a}
+.md-recipe-tag-top{display:flex;align-items:center;gap:11px;padding:10px}
+.md-recipe-thumb{width:58px;height:58px;border-radius:10px;object-fit:cover;background:#f4ebd4;flex:0 0 auto;display:block}
+.md-recipe-tag-info{flex:1;min-width:0}
+.md-recipe-tag-kicker{font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.4px;color:var(--orange,#fa5c20);display:block;margin-bottom:2px}
+.md-recipe-tag-info b{display:block;font-size:14px;line-height:1.25;color:#1c1f1b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-recipe-tag-info small{display:block;font-size:12px;color:#7b8078;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-recipe-tag-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 10px 10px}
+.md-recipe-tag-actions button{min-height:36px;border-radius:10px;font-size:12.5px;font-weight:700;cursor:pointer;border:1px solid #e2d6bc;background:#fff8e9;color:#1c1f1b}
+.md-recipe-tag-actions button.is-primary{background:var(--orange,#fa5c20);border-color:var(--orange,#fa5c20);color:#fff}
+.md-recipe-picker-list{display:grid;gap:7px;max-height:52vh;overflow:auto;margin-top:10px}
+.md-recipe-picker-row{display:flex;align-items:center;gap:10px;width:100%;border:1px solid #efe4cc;background:#fff;border-radius:12px;padding:8px;text-align:left;cursor:pointer;color:#1c1f1b}
+.md-recipe-picker-row:hover{background:#fff8e9;border-color:var(--orange,#fa5c20)}
+.md-recipe-picker-row img{width:46px;height:46px;border-radius:9px;object-fit:cover;background:#f4ebd4;flex:0 0 auto}
+.md-recipe-picker-row b{display:block;font-size:13.5px;line-height:1.25}
+.md-recipe-picker-row small{display:block;font-size:11.5px;color:#7b8078;margin-top:2px}
+.md-share-cooked-btn{display:inline-flex;align-items:center;gap:5px;margin-left:6px;border:1px solid #fa5c2044;background:#fff1e7;color:#c7420c;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;min-height:32px}
 .md-sheet-backdrop{position:fixed;inset:0;z-index:1000;background:#1c1f1b66;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px)}
 .md-sheet{width:100%;max-width:520px;background:#fff;border-radius:20px 20px 0 0;padding:12px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -10px 35px #1c1f1b28;color:#1c1f1b;max-height:85vh;overflow:auto;box-sizing:border-box}
 .md-sheet-handle{width:38px;height:4px;border-radius:999px;background:#dde0d9;margin:0 auto 12px}
@@ -654,10 +672,58 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       xhr.send(form);
     });
 
-    const openComposer = ({withPoll = false, initialGroup = ''} = {}) => {
+    const openRecipePickerSheet = ({onSelect}) => {
+      let timer = null, seq = 0;
+      openSheet({
+        title: 'Tag a Mealday recipe',
+        bodyHtml: `<input id="md-recipe-search" type="search" placeholder="Search recipes (e.g. biryani, dal, pasta)…" autocomplete="off">
+          <div id="md-recipe-results" class="md-recipe-picker-list"><p class="md-community-loading">Loading recipes…</p></div>`,
+        onMount: (sheet, close) => {
+          const input = sheet.querySelector('#md-recipe-search');
+          const list = sheet.querySelector('#md-recipe-results');
+          const load = async (q = '') => {
+            const id = ++seq;
+            try {
+              const data = await fetch('/api/recipes?q=' + encodeURIComponent(q), {credentials:'same-origin'}).then(r => r.json());
+              if (id !== seq) return;
+              const rows = Array.isArray(data.recipes) ? data.recipes : [];
+              if (!rows.length) { list.innerHTML = '<p style="font-size:13px;color:#7b8078;text-align:center;padding:16px 0">No matching recipes found.</p>'; return; }
+              list.innerHTML = rows.map(r => {
+                const thumb = safeHttps(r.imageUrl) || (String(r.imageUrl || '').startsWith('/recipes/') ? r.imageUrl : '');
+                const meta = [r.cuisine, r.diet, r.minutes ? r.minutes + ' min' : ''].filter(Boolean).join(' · ');
+                return `<button type="button" class="md-recipe-picker-row" data-pick-recipe="${esc(r.id)}">`
+                  + (thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : '<span class="md-recipe-thumb" style="width:46px;height:46px"></span>')
+                  + `<div style="min-width:0"><b>${esc(r.name)}</b><small>${esc(meta)}</small></div></button>`;
+              }).join('');
+              list.querySelectorAll('[data-pick-recipe]').forEach((btn, idx) => {
+                btn.onclick = () => { close(); onSelect(rows[idx]); };
+              });
+            } catch {
+              if (id === seq) list.innerHTML = '<p style="font-size:13px;color:#9f2718;text-align:center;padding:12px 0">Could not load recipes.</p>';
+            }
+          };
+          input.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => load(input.value.trim()), 200);
+          });
+          load('');
+          input.focus();
+        }
+      });
+    };
+
+    const guessGroupForCuisine = cuisine => {
+      const c = String(cuisine || '').toLowerCase();
+      if (c.includes('south asian') || c.includes('indian') || c.includes('desi') || c.includes('pakistani')) return 'desi-cooking';
+      if (c.includes('emirati') || c.includes('arab') || c.includes('middle eastern')) return 'emirati-arab';
+      return 'general';
+    };
+
+    const openComposer = ({withPoll = false, initialGroup = '', initialRecipe = null, initialCaption = ''} = {}) => {
       closeComposer();
-      let selectedGroup = initialGroup || (activeGroup !== 'all' && !(groupById(activeGroup).adminOnly && !isAdmin) ? activeGroup : 'general');
+      let selectedGroup = initialGroup || (initialRecipe ? guessGroupForCuisine(initialRecipe.cuisine) : (activeGroup !== 'all' && !(groupById(activeGroup).adminOnly && !isAdmin) ? activeGroup : 'general'));
       let selectedFile = null;
+      let selectedRecipe = initialRecipe || null;
       let pollOpen = withPoll;
       let pollOptions = ['', ''];
 
@@ -676,8 +742,9 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
             <span class="md-post-avatar sm">${avatarContent(meInfo.displayName, meInfo.avatarUrl)}</span>
             <button type="button" class="md-group-picker" id="md-comp-group">Choose a group ▾</button>
           </div>
-          <textarea class="md-composer-textarea" id="md-comp-text" maxlength="1200" placeholder="Say something: share a question, an idea, a poll, an opinion..."></textarea>
+          <textarea class="md-composer-textarea" id="md-comp-text" maxlength="1200" placeholder="Say something: share a question, an idea, a poll, an opinion...">${esc(initialCaption)}</textarea>
           <div id="md-comp-error" class="md-comp-error" hidden></div>
+          <div id="md-comp-recipe-wrap" hidden></div>
           <div id="md-comp-poll-wrap" hidden></div>
           <div id="md-comp-preview" class="md-media-preview" hidden></div>
           <div id="md-comp-progress" hidden>
@@ -688,6 +755,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
         </div>
         <div class="md-composer-toolbar">
           <label for="md-comp-file" class="md-pill-btn" id="md-comp-photo">${ICONS.photo} Photo</label>
+          <button type="button" class="md-pill-btn" id="md-comp-recipe">${ICONS.recipe} Recipe</button>
           <button type="button" class="md-pill-btn" id="md-comp-poll">${ICONS.poll} Poll</button>
         </div>`;
 
@@ -702,6 +770,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       const fileEl = overlay.querySelector('#md-comp-file');
       const previewEl = overlay.querySelector('#md-comp-preview');
       const pollWrap = overlay.querySelector('#md-comp-poll-wrap');
+      const recipeWrap = overlay.querySelector('#md-comp-recipe-wrap');
       const progWrap = overlay.querySelector('#md-comp-progress');
       const progFill = overlay.querySelector('#md-comp-fill');
       const progText = overlay.querySelector('#md-comp-ptext');
@@ -709,6 +778,17 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       const showCompError = msg => {
         if (errBox) { errBox.textContent = msg || ''; errBox.hidden = !msg; }
         if (msg) toast(msg);
+      };
+
+      const renderSelectedRecipe = () => {
+        if (!selectedRecipe) { recipeWrap.hidden = true; recipeWrap.innerHTML = ''; syncReady(); return; }
+        const r = selectedRecipe;
+        const thumb = safeHttps(r.imageUrl) || (String(r.imageUrl || '').startsWith('/recipes/') ? r.imageUrl : '');
+        const meta = [r.cuisine, r.diet, r.minutes ? r.minutes + ' min' : ''].filter(Boolean).join(' · ');
+        recipeWrap.hidden = false;
+        recipeWrap.innerHTML = `<div class="md-recipe-tag" style="margin:0"><div class="md-recipe-tag-top">${thumb ? `<img class="md-recipe-thumb" src="${esc(thumb)}" alt="">` : ''}<div class="md-recipe-tag-info"><span class="md-recipe-tag-kicker">Tagged recipe</span><b>${esc(r.name)}</b><small>${esc(meta)}</small></div><button type="button" class="md-media-remove" id="md-comp-rm-recipe">Remove</button></div></div>`;
+        recipeWrap.querySelector('#md-comp-rm-recipe').onclick = () => { selectedRecipe = null; renderSelectedRecipe(); };
+        syncReady();
       };
 
       const updateGroupLabel = () => {
@@ -722,7 +802,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
         return !!q && filled >= 2;
       };
       const syncReady = () => {
-        const ok = !!(textEl.value.trim() || selectedFile || pollReady());
+        const ok = !!(textEl.value.trim() || selectedFile || selectedRecipe || pollReady());
         postBtn.disabled = !ok || busy;
         postBtn.classList.toggle('is-ready', ok && !busy);
       };
@@ -759,6 +839,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
 
       overlay.querySelector('.md-composer-x').onclick = closeComposer;
       groupBtn.onclick = () => openGroupsSheet({mode:'post', selected:selectedGroup, onSelect:id => { selectedGroup = id; updateGroupLabel(); }});
+      overlay.querySelector('#md-comp-recipe').onclick = () => openRecipePickerSheet({onSelect:r => { selectedRecipe = r; showCompError(''); renderSelectedRecipe(); }});
       overlay.querySelector('#md-comp-poll').onclick = () => { pollOpen = !pollOpen; showCompError(''); renderPollBuilder(); };
       fileEl.addEventListener('change', async () => {
         showCompError('');
@@ -784,7 +865,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           if (!question || options.length < 2) return showCompError('Add a poll question and at least 2 options.');
           poll = {question, options};
         }
-        if (!caption && !selectedFile && !poll) return showCompError('Add a photo, a caption, or a poll.');
+        if (!caption && !selectedFile && !selectedRecipe && !poll) return showCompError('Add a photo, a caption, a poll, or tag a recipe.');
         busy = true; syncReady(); postBtn.textContent = selectedFile ? 'Uploading…' : 'Posting…';
         try {
           let mediaUrl = '', mediaType = 'image';
@@ -797,7 +878,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
             mediaUrl = uploaded.secure_url;
             setProg(100, 'Publishing post…');
           }
-          const created = await api('/api/community/posts', {method:'POST', body:JSON.stringify({caption, mediaUrl, mediaType, groupId:selectedGroup, ...(poll ? {poll} : {})})});
+          const created = await api('/api/community/posts', {method:'POST', body:JSON.stringify({caption, mediaUrl, mediaType, groupId:selectedGroup, ...(selectedRecipe ? {recipeId:selectedRecipe.id} : {}), ...(poll ? {poll} : {})})});
           if (created.post) {
             const newPost = created.post;
             postCache.set(newPost._id, newPost);
@@ -827,7 +908,8 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
         }
       };
 
-      if (initialGroup) updateGroupLabel();
+      if (initialGroup || selectedRecipe) updateGroupLabel();
+      renderSelectedRecipe();
       renderPollBuilder();
       textEl.focus();
     };
@@ -887,6 +969,21 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       </div>`;
     };
 
+    const renderTaggedRecipe = recipe => {
+      if (!recipe || !recipe.id || !recipe.name) return '';
+      const thumb = safeHttps(recipe.imageUrl) || (String(recipe.imageUrl || '').startsWith('/recipes/') ? recipe.imageUrl : '');
+      const meta = [recipe.cuisine, recipe.diet, recipe.minutes ? recipe.minutes + ' min' : ''].filter(Boolean).join(' · ');
+      return `<div class="md-recipe-tag" data-recipe-tag="${esc(recipe.id)}">`
+        + `<div class="md-recipe-tag-top">`
+        + (thumb ? `<img class="md-recipe-thumb" src="${esc(thumb)}" alt="${esc(recipe.name)}" loading="lazy" decoding="async">` : `<span class="md-recipe-thumb"></span>`)
+        + `<div class="md-recipe-tag-info"><span class="md-recipe-tag-kicker">Mealday recipe</span><b>${esc(recipe.name)}</b>${meta ? `<small>${esc(meta)}</small>` : ''}</div>`
+        + `</div>`
+        + `<div class="md-recipe-tag-actions">`
+        + `<button type="button" data-view-recipe="${esc(recipe.id)}">View recipe</button>`
+        + `<button type="button" class="is-primary" data-add-recipe-week="${esc(recipe.id)}">Add to my week</button>`
+        + `</div></div>`;
+    };
+
     const postCard = (p, {showTopComment = true} = {}) => {
       postCache.set(p._id, p);
       const id = esc(p._id);
@@ -910,6 +1007,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
         + `</header>`
         + renderCaption(p._id, p.caption || '')
         + media
+        + renderTaggedRecipe(p.recipe)
         + renderPoll(p._id, p.poll)
         + `<div class="md-post-stats"><span class="md-post-stats-like" data-like-stat="${id}">${ICONS.heartFill} ${p.likeCount || 0}</span><span data-comment-stat="${id}">${p.commentCount || 0} comments${viewsText}</span></div>`
         + `<div class="md-post-actions">`
@@ -1295,6 +1393,33 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       }
       const groupFilter = event.target.closest('[data-filter-group]');
       if (groupFilter) { activeGroup = groupFilter.dataset.filterGroup; render(); return; }
+      const viewRecipeBtn = event.target.closest('[data-view-recipe]');
+      if (viewRecipeBtn) {
+        const rid = viewRecipeBtn.dataset.viewRecipe;
+        if (rid) location.hash = '#recipe/' + encodeURIComponent(rid);
+        return;
+      }
+      const addWeekBtn = event.target.closest('[data-add-recipe-week]');
+      if (addWeekBtn) {
+        const rid = addWeekBtn.dataset.addRecipeWeek;
+        if (!rid) return;
+        location.hash = '#recipe/' + encodeURIComponent(rid);
+        let tries = 0;
+        const clickPlace = () => {
+          const placeBtn = document.querySelector('#screen [data-action="place-recipe"]');
+          if (placeBtn) { placeBtn.click(); return; }
+          if (++tries < 40) setTimeout(clickPlace, 100);
+        };
+        setTimeout(clickPlace, 120);
+        return;
+      }
+      const shareCooked = event.target.closest('[data-share-cooked-id]');
+      if (shareCooked) {
+        event.preventDefault();
+        event.stopPropagation();
+        window.mealdayShareRecipe?.(shareCooked.dataset.shareCookedId, shareCooked.dataset.shareCookedName || '');
+        return;
+      }
       const notifPost = event.target.closest('[data-notif-post]');
       if (notifPost) {
         const pid = notifPost.dataset.notifPost;
@@ -1552,6 +1677,44 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       }
       main?.focus({preventScroll: true});
     };
+
+    window.mealdayShareRecipe = async (recipeId, recipeName = '') => {
+      if (!recipeId) return;
+      let recipe = {id: recipeId, name: recipeName || 'Mealday recipe', cuisine: '', diet: '', minutes: 0, imageUrl: ''};
+      try {
+        const detail = await fetch('/api/recipe/' + encodeURIComponent(recipeId), {credentials:'same-origin'}).then(r => r.ok ? r.json() : null);
+        if (detail?.id) recipe = {id: detail.id, name: detail.name || recipe.name, cuisine: detail.cuisine || '', diet: detail.diet || '', minutes: detail.minutes || 0, imageUrl: detail.imageUrl || ''};
+      } catch {}
+      setCommunityHash('');
+      markNavActive();
+      if (!sessionReady) {
+        const boot = await loadCommunityBootstrap().catch(() => ({signedIn: false}));
+        if (!boot.signedIn) return showSignInGate();
+        await render({skipFetch: boot.hasFeed});
+      }
+      openComposer({initialRecipe: recipe, initialCaption: `Just cooked ${recipe.name}!`});
+    };
+
+    const enhanceCookingHistory = () => {
+      if (document.body.dataset.view !== 'history') return;
+      screen.querySelectorAll('.cooking-history-list li').forEach(li => {
+        if (li.querySelector('[data-share-cooked-id]')) return;
+        const viewBtn = li.querySelector('[data-action="recipe"][data-id]');
+        const rid = viewBtn?.dataset.id;
+        if (!rid) return;
+        const name = li.querySelector('h2')?.textContent?.trim() || 'Mealday recipe';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'md-share-cooked-btn';
+        btn.dataset.shareCookedId = rid;
+        btn.dataset.shareCookedName = name;
+        btn.textContent = 'Share to Community';
+        viewBtn.insertAdjacentElement('afterend', btn);
+      });
+    };
+    const historyObserver = new MutationObserver(() => enhanceCookingHistory());
+    historyObserver.observe(screen, {childList: true, subtree: true});
+    enhanceCookingHistory();
 
     button.addEventListener('click', event => {
       // Prevent app.js global click handler from calling setView('community') -> fallback 'week'.

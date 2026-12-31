@@ -328,7 +328,18 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to post to the community.'});
           const limited=communityLimited('post',10,15*60000);if(limited)return limited;
-          const post=validateCommunityPost(await body(16384),accountUser,{isAdmin:communityAdmin});
+          const payload=await body(16384);
+          let taggedRecipe=null;
+          const reqRecipeId=String(payload?.recipeId||'').trim().slice(0,120);
+          if(reqRecipeId){
+            if(!/^[\w-]+$/.test(reqRecipeId))return send(400,{error:'Choose a valid Mealday recipe.'});
+            const snapshot=await liveCatalogue(store);
+            const found=snapshot.recipes.find(r=>r.id===reqRecipeId);
+            if(!found)return send(400,{error:'Recipe not found in Mealday catalogue.'});
+            const s=catalogueSummary(found);
+            taggedRecipe={id:s.id,name:s.name,cuisine:s.cuisine||'',diet:s.diet||'',minutes:s.minutes||0,imageUrl:s.imageUrl||''};
+          }
+          const post=validateCommunityPost(payload,accountUser,{isAdmin:communityAdmin,recipe:taggedRecipe});
           await store.createCommunityPost(post);
           return send(201,{post:{...post,liked:false,likeCount:0,commentCount:0,viewCount:0,likes:undefined,comments:undefined,...(post.poll?{poll:{question:post.poll.question,options:post.poll.options.map(o=>({...o,votes:0})),totalVotes:0,userVote:null}}:{})}});
         }

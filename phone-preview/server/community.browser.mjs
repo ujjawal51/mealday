@@ -44,6 +44,8 @@ try{
   if(path==='/api/community/bootstrap'&&method==='GET')return reply({signedIn:true,user:{id:'u1'},csrf:'test-csrf',admin:true,unreadCount:unread,groups,me:{displayName:'Test Cook',avatarUrl:''},posts,next:null});
   if(path==='/api/community/session'&&method==='GET')return reply({admin:true,unreadCount:unread,groups,me:{displayName:'Test Cook',avatarUrl:'',points:14,nextMilestone:200}});
   if(path==='/api/community/groups'&&method==='GET')return reply({groups});
+  if(path==='/api/recipes'&&method==='GET')return reply({recipes:[{id:'desi-khichdi',name:'Moong Dal Khichdi',cuisine:'South Asian',diet:'Vegan',minutes:25,imageUrl:'/recipes/desi-khichdi.webp'}]});
+  if(path==='/api/recipe/desi-khichdi'&&method==='GET')return reply({id:'desi-khichdi',name:'Moong Dal Khichdi',cuisine:'South Asian',diet:'Vegan',minutes:25,imageUrl:'/recipes/desi-khichdi.webp'});
   if(path==='/api/community/profile/me'&&method==='GET'){
    return reply({admin:true,profile:{_id:'u1',username:'tester',displayName:'Test Cook',bio:'',avatarUrl:'',followers:2,following:1,posts:posts.filter(p=>p.userId==='u1').length,points:14,nextMilestone:200,pointsBreakdown:{posts:10,comments:4,likesReceived:0,votes:0,profile:0}},posts:posts.filter(p=>p.userId==='u1')});
   }
@@ -60,7 +62,8 @@ try{
    return reply({posts:g?posts.filter(p=>p.groupId===g):posts,next:null});
   }
   if(path==='/api/community/posts'&&method==='POST'){
-   const post={_id:'new-post-'+(posts.length+1),userId:'u1',groupId:body.groupId||'general',author:{id:'u1',name:'Test Cook',avatar:''},caption:body.caption,mediaUrl:body.mediaUrl,mediaType:body.mediaType,viewCount:0,createdAt:new Date().toISOString(),liked:false,saved:false,likeCount:0,commentCount:0,...(body.poll?{poll:{question:body.poll.question,options:body.poll.options.map((t,i)=>({id:'opt-'+i,text:t,votes:0})),totalVotes:0,userVote:null}}:{})};
+   const tagged=body.recipeId==='desi-khichdi'?{id:'desi-khichdi',name:'Moong Dal Khichdi',cuisine:'South Asian',diet:'Vegan',minutes:25,imageUrl:'/recipes/desi-khichdi.webp'}:undefined;
+   const post={_id:'new-post-'+(posts.length+1),userId:'u1',groupId:body.groupId||'general',author:{id:'u1',name:'Test Cook',avatar:''},caption:body.caption,mediaUrl:body.mediaUrl,mediaType:body.mediaType,viewCount:0,createdAt:new Date().toISOString(),liked:false,saved:false,likeCount:0,commentCount:0,...(tagged?{recipeId:tagged.id,recipe:tagged}:{}),...(body.poll?{poll:{question:body.poll.question,options:body.poll.options.map((t,i)=>({id:'opt-'+i,text:t,votes:0})),totalVotes:0,userVote:null}}:{})};
    posts.unshift(post);return reply({post},201);
   }
   const singleMatch=path.match(/^\/api\/community\/posts\/([\w-]+)$/);
@@ -145,6 +148,16 @@ try{
  await page.locator('#md-comp-post').click();
  await page.getByText('Your post is live!').waitFor();
  assert.equal(uploaded,true);
+
+ // Create recipe-tagged post
+ await page.locator('#community-compose-open').click();
+ await page.locator('#md-comp-recipe').click();
+ await page.locator('[data-pick-recipe="desi-khichdi"]').click();
+ await page.locator('#md-comp-text').fill('Cooked this tonight!');
+ await page.locator('#md-comp-post').click();
+ await page.getByText('Your post is live!').waitFor();
+ await page.locator('[data-recipe-tag="desi-khichdi"] [data-view-recipe="desi-khichdi"]').waitFor();
+ await page.locator('[data-recipe-tag="desi-khichdi"] [data-add-recipe-week="desi-khichdi"]').waitFor();
 
  // Create poll post
  await page.locator('#community-compose-open').click();

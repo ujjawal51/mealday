@@ -37,3 +37,10 @@ test('Community groups enforce admin-only news posting and polls validate option
   assert.equal(pollPost.poll.options.length,2);
   assert.throws(()=>validateCommunityPoll({question:'Only one?',options:['Yes']}),/at least two/);
 });
+test('Community posts accept sanitized Mealday recipe tags',()=>{
+  const post=validateCommunityPost({caption:'',recipeId:'desi-khichdi'},{_id:'u1'},{recipe:{id:'desi-khichdi',name:'Moong Dal Khichdi',cuisine:'South Asian',diet:'Vegan',minutes:25,imageUrl:'/recipes/desi-khichdi.webp'}});
+  assert.equal(post.recipeId,'desi-khichdi');
+  assert.equal(post.recipe.name,'Moong Dal Khichdi');
+  assert.equal(post.recipe.imageUrl,'/recipes/desi-khichdi.webp');
+  assert.equal(validateCommunityPost({caption:'Hi',recipeId:'x'},{_id:'u1'},{recipe:{id:'bad id!',name:'Bad',imageUrl:'javascript:alert(1)'}}).recipe,undefined);
+});
