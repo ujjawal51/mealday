@@ -291,7 +291,6 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         }
         if(path==='/api/community/posts'&&req.method==='POST'){
           if(!session)return send(401,{error:'Sign in to post to the community.'});
-          if(!cloudinaryReady())return send(503,{error:'Community media uploads are not configured.'});
           const post=validateCommunityPost(await body(8192),accountUser);
           await store.createCommunityPost(post);
           return send(201,{post:{...post,liked:false,likeCount:0,commentCount:0,likes:undefined,comments:undefined}});
