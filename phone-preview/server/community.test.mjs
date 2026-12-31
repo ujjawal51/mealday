@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cloudinaryReady,cloudinarySignature,validateCommunityPost} from './community.mjs';
+import {cloudinaryReady,cloudinarySignature,validateCommunityPost,validateCommunityPoll,COMMUNITY_GROUPS} from './community.mjs';
 
 test('Cloudinary readiness requires all three credentials',()=>{
   assert.equal(cloudinaryReady({CLOUDINARY_CLOUD_NAME:'cloud',CLOUDINARY_API_KEY:'key',CLOUDINARY_API_SECRET:'secret'}),true);
@@ -27,4 +27,13 @@ test('Community media must belong to the signed-in user folder',()=>{
     assert.throws(()=>validateCommunityPost({caption:'Dinner',mediaUrl:valid,mediaType:'image'},{_id:'user-2'}),/own Mealday folder/);
     assert.throws(()=>validateCommunityPost({caption:'Dinner',mediaUrl:'https://example.com/dish.jpg'},{_id:'user-1'}),/own Mealday folder/);
   }finally{if(previous===undefined)delete process.env.CLOUDINARY_CLOUD_NAME;else process.env.CLOUDINARY_CLOUD_NAME=previous;}
+});
+test('Community groups enforce admin-only news posting and polls validate options',()=>{
+  assert.ok(COMMUNITY_GROUPS.some(g=>g.id==='mealday-news'&&g.adminOnly));
+  assert.throws(()=>validateCommunityPost({caption:'News',groupId:'mealday-news'},{_id:'u1'},{isAdmin:false}),/Only moderators/);
+  assert.equal(validateCommunityPost({caption:'News',groupId:'mealday-news'},{_id:'u1'},{isAdmin:true}).groupId,'mealday-news');
+  const pollPost=validateCommunityPost({poll:{question:'Dinner tonight?',options:['Cooking','Snacks','Cooking']}},{_id:'u1'});
+  assert.equal(pollPost.poll.question,'Dinner tonight?');
+  assert.equal(pollPost.poll.options.length,2);
+  assert.throws(()=>validateCommunityPoll({question:'Only one?',options:['Yes']}),/at least two/);
 });

@@ -129,6 +129,10 @@ try{
   const comment=await store.addCommunityComment(post._id,{_id:'comment-1',user:{id:'community-a',name:'One Cook'},text:'Looks great',createdAt:new Date()});
   assert.equal(comment.comment.text,'Looks great');
   assert.equal(comment.commentCount,1);
+  assert.equal((await store.toggleCommunityCommentLike(post._id,'comment-1','community-b')).liked,true);
+  assert.equal((await store.communityUserComments('community-a','community-b')).comments.length,1);
+  assert.equal((await store.incrementCommunityPostView(post._id,'community-a')).viewCount,1);
+  assert.ok((await store.communityProfile('community-a','community-a')).points>=10);
   assert.equal((await store.communityComments(post._id)).comments.length,1);
   const editedPost=await store.updateCommunityPost(post._id,'community-b','Fresh dinner edited');
   assert.equal(editedPost.caption,'Fresh dinner edited');
