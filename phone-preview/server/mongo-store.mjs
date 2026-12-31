@@ -28,13 +28,42 @@ export async function connectStore(uri,dbName){
     community.createIndex({status:1,createdAt:-1,_id:-1}),community.createIndex({userId:1,createdAt:-1}),
     communityLikes.createIndex({postId:1,userId:1},{unique:true}),communityLikes.createIndex({postId:1}),
     communityCommentsData.createIndex({postId:1,createdAt:-1}),
+    communityCommentsData.createIndex({'user.id':1}),
     communityFollows.createIndex({followerId:1,followingId:1},{unique:true}),
+    communityFollows.createIndex({followingId:1}),
     communityProfiles.createIndex({username:1},{unique:true,sparse:true}),
     communitySaves.createIndex({userId:1,postId:1},{unique:true}),
+    communitySaves.createIndex({postId:1}),
     communityNotifications.createIndex({userId:1,createdAt:-1}),
+    communityNotifications.createIndex({'actor.id':1}),
     communityReports.createIndex({status:1,createdAt:1}),communityReports.createIndex({postId:1,reporterId:1},{unique:true,partialFilterExpression:{status:'open'}}),
-    communityBlocks.createIndex({blockerId:1,blockedId:1},{unique:true})
+    communityBlocks.createIndex({blockerId:1,blockedId:1},{unique:true}),
+    communityBlocks.createIndex({blockedId:1})
   ]);
+  const isBlocked=async(a,b)=>{
+    const left=String(a||''),right=String(b||'');
+    if(!left||!right||left===right)return false;
+    return !!(await communityBlocks.findOne({$or:[{blockerId:left,blockedId:right},{blockerId:right,blockedId:left}]}));
+  };
+  const blockedUserIds=async(userId)=>{
+    const id=String(userId);
+    const rows=await communityBlocks.find({$or:[{blockerId:id},{blockedId:id}]},{projection:{blockerId:1,blockedId:1}}).toArray();
+    return rows.map(b=>b.blockerId===id?b.blockedId:b.blockerId);
+  };
+  const hydratePosts=async(page,viewerId)=>{
+    const ids=page.map(p=>p._id);
+    if(!ids.length)return [];
+    const [saved,likes,comments]=await Promise.all([
+      communitySaves.find({userId:viewerId,postId:{$in:ids}},{projection:{postId:1}}).toArray(),
+      communityLikes.find({postId:{$in:ids}},{projection:{postId:1,userId:1}}).toArray(),
+      communityCommentsData.find({postId:{$in:ids}},{projection:{postId:1}}).toArray()
+    ]);
+    const savedSet=new Set(saved.map(x=>x.postId)),likedSet=new Set(likes.filter(x=>x.userId===viewerId).map(x=>x.postId));
+    const likeCounts=new Map(),commentCounts=new Map();
+    for(const x of likes)likeCounts.set(x.postId,(likeCounts.get(x.postId)||0)+1);
+    for(const x of comments)commentCounts.set(x.postId,(commentCounts.get(x.postId)||0)+1);
+    return page.map(p=>({...p,liked:likedSet.has(p._id),saved:savedSet.has(p._id),likeCount:likeCounts.get(p._id)||0,commentCount:commentCounts.get(p._id)||0,likes:undefined,comments:undefined}));
+  };
   const notify=async(userId,actor,type,postId=null)=>{
     if(String(userId)===String(actor.id))return;
     const profile=await communityProfiles.findOne({_id:String(actor.id)});
@@ -50,65 +79,71 @@ export async function connectStore(uri,dbName){
       communityFollows.countDocuments({followerId:String(userId)}),
       community.countDocuments({userId:String(userId),status:{$in:[null,'published']}})
     ]);
-    return {_id:String(userId),username:profile?.username||'cook_'+String(userId).slice(0,7),displayName:profile?.displayName||user.email?.split('@')[0]||'Mealday cook',bio:profile?.bio||'',avatarUrl:profile?.avatarUrl||'',followers,following,posts};
+    return {_id:String(userId),username:profile?.username||'cook_'+String(userId).slice(0,7),displayName:profile?.displayName||'Mealday cook',bio:profile?.bio||'',avatarUrl:profile?.avatarUrl||'',followers,following,posts};
   };
   return {
     async communityFeed({userId,cursor='',limit=20}){
-      const blocks=await communityBlocks.find({$or:[{blockerId:userId},{blockedId:userId}]},{projection:{blockerId:1,blockedId:1}}).toArray();
-      const excluded=blocks.map(b=>b.blockerId===userId?b.blockedId:b.blockerId);
+      const excluded=await blockedUserIds(userId);
       const filter={status:{$in:[null,'published']},userId:{$nin:excluded}};
-      if(cursor){try{const [stamp,id]=Buffer.from(cursor,'base64url').toString().split('|');const date=new Date(Number(stamp));filter.$or=[{createdAt:{$lt:date}},{createdAt:date,_id:{$lt:id}}];}catch{}}
+      if(cursor){try{const [stamp,id]=Buffer.from(cursor,'base64url').toString().split('|');const ts=Number(stamp);const date=new Date(ts);if(id&&Number.isFinite(ts)&&!Number.isNaN(date.getTime()))filter.$or=[{createdAt:{$lt:date}},{createdAt:date,_id:{$lt:id}}];}catch{}}
       const rows=await community.find(filter).sort({createdAt:-1,_id:-1}).limit(Math.min(30,limit)+1).toArray();
       const page=rows.slice(0,Math.min(30,limit));
-      const ids=page.map(p=>p._id);
-      const [saved,likes,comments]=await Promise.all([
-        communitySaves.find({userId,postId:{$in:ids}},{projection:{postId:1}}).toArray(),
-        communityLikes.find({postId:{$in:ids}},{projection:{postId:1,userId:1}}).toArray(),
-        communityCommentsData.find({postId:{$in:ids}},{projection:{postId:1}}).toArray()
-      ]);
-      const savedSet=new Set(saved.map(x=>x.postId)),likedSet=new Set(likes.filter(x=>x.userId===userId).map(x=>x.postId));
-      const likeCounts=new Map(),commentCounts=new Map();
-      for(const x of likes)likeCounts.set(x.postId,(likeCounts.get(x.postId)||0)+1);
-      for(const x of comments)commentCounts.set(x.postId,(commentCounts.get(x.postId)||0)+1);
-      return {posts:page.map(p=>({...p,liked:likedSet.has(p._id),saved:savedSet.has(p._id),likeCount:likeCounts.get(p._id)||0,commentCount:commentCounts.get(p._id)||0,likes:undefined,comments:undefined})),next:rows.length>page.length?Buffer.from(String(page.at(-1).createdAt.getTime())+'|'+page.at(-1)._id).toString('base64url'):null};
+      return {posts:await hydratePosts(page,userId),next:rows.length>page.length?Buffer.from(String(page.at(-1).createdAt.getTime())+'|'+page.at(-1)._id).toString('base64url'):null};
+    },
+    async communityPostById(postId,viewerId){
+      const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});
+      if(!post)return null;
+      if(await isBlocked(viewerId,post.userId))return null;
+      return (await hydratePosts([post],viewerId))[0]||null;
+    },
+    async updateCommunityPost(postId,userId,caption){
+      const existing=await community.findOne({_id:postId,userId:String(userId),status:{$in:[null,'published']}});
+      if(!existing)return null;
+      const cleanCaption=String(caption??'').trim().slice(0,1200);
+      if(!cleanCaption&&!existing.mediaUrl)throw Object.assign(Error('Add a photo or a caption.'),{status:400});
+      const editedAt=new Date();
+      await community.updateOne({_id:postId,userId:String(userId)},{$set:{caption:cleanCaption,editedAt}});
+      return (await hydratePosts([{...existing,caption:cleanCaption,editedAt}],String(userId)))[0];
     },
     async createCommunityPost(post){const profile=await communityProfiles.findOne({_id:post.userId});const author={...post.author,...(profile?.displayName?{name:profile.displayName}:{}),...(profile?.avatarUrl?{avatar:profile.avatarUrl}:{})};await community.insertOne({...post,author,status:'published',likes:[],comments:[]});},
     async toggleCommunityLike(postId,userId,actor){
       const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});if(!post)return null;
+      if(await isBlocked(userId,post.userId))throw Object.assign(Error('Action unavailable for this account.'),{status:403});
       const existing=await communityLikes.deleteOne({postId,userId});
       let liked=false;
       if(!existing.deletedCount){try{await communityLikes.insertOne({postId,userId,createdAt:new Date()});liked=true;}catch(error){if(error.code!==11000)throw error;liked=true;}}
       if(liked)await notify(post.userId,actor,'like',postId);
       return {liked,likeCount:await communityLikes.countDocuments({postId}),commentCount:await communityCommentsData.countDocuments({postId})};
     },
-    async communityComments(postId){
+    async communityComments(postId,viewerId=''){
       const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});
       if(!post)return {comments:[]};
+      if(viewerId&&await isBlocked(viewerId,post.userId))return {comments:[]};
+      const excluded=viewerId?new Set(await blockedUserIds(viewerId)):new Set();
       const comments=await communityCommentsData.find({postId}).sort({createdAt:-1}).limit(100).toArray();
-      return {comments:comments.reverse()};
+      return {comments:comments.reverse().filter(c=>!excluded.has(String(c.user?.id||'')))};
     },
     async addCommunityComment(postId,comment){
       const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});if(!post)return null;
+      if(await isBlocked(comment.user.id,post.userId))throw Object.assign(Error('Action unavailable for this account.'),{status:403});
       const profile=await communityProfiles.findOne({_id:String(comment.user.id)});
       const publicUser={...comment.user,...(profile?.displayName?{name:profile.displayName}:{}),...(profile?.avatarUrl?{avatar:profile.avatarUrl}:{})};
       const record={_id:comment._id,postId,user:publicUser,text:comment.text,createdAt:comment.createdAt};
       await communityCommentsData.insertOne(record);
       await notify(post.userId,comment.user,'comment',postId);
-      return {comment:record};
+      return {comment:record,commentCount:await communityCommentsData.countDocuments({postId})};
+    },
+    async removeCommunityComment(postId,commentId,userId,isAdmin=false){
+      const filter=isAdmin?{_id:commentId,postId}:{_id:commentId,postId,'user.id':String(userId)};
+      const result=await communityCommentsData.deleteOne(filter);
+      if(!result.deletedCount)return null;
+      return {ok:true,commentCount:await communityCommentsData.countDocuments({postId})};
     },
     async communityProfile(userId,viewerId){const profile=await profileFor(userId);if(!profile)return null;return {...profile,isFollowing:viewerId!==userId?!!(await communityFollows.findOne({followerId:viewerId,followingId:userId})):false,blocked:!!(await communityBlocks.findOne({blockerId:viewerId,blockedId:userId}))};},
     async communityUserPosts(userId,viewerId){
       if(await communityBlocks.findOne({$or:[{blockerId:viewerId,blockedId:userId},{blockerId:userId,blockedId:viewerId}]}))return {posts:[]};
       const page=await community.find({userId,status:{$in:[null,'published']}}).sort({createdAt:-1,_id:-1}).limit(30).toArray();
-      const ids=page.map(p=>p._id);
-      const [likes,comments,saved]=await Promise.all([
-        communityLikes.find({postId:{$in:ids}},{projection:{postId:1,userId:1}}).toArray(),
-        communityCommentsData.find({postId:{$in:ids}},{projection:{postId:1}}).toArray(),
-        communitySaves.find({userId:viewerId,postId:{$in:ids}},{projection:{postId:1}}).toArray()
-      ]);
-      const likedSet=new Set(likes.filter(x=>x.userId===viewerId).map(x=>x.postId)),savedSet=new Set(saved.map(x=>x.postId)),lc=new Map(),cc=new Map();
-      for(const x of likes)lc.set(x.postId,(lc.get(x.postId)||0)+1);for(const x of comments)cc.set(x.postId,(cc.get(x.postId)||0)+1);
-      return {posts:page.map(p=>({...p,liked:likedSet.has(p._id),saved:savedSet.has(p._id),likeCount:lc.get(p._id)||0,commentCount:cc.get(p._id)||0,likes:undefined,comments:undefined}))};
+      return {posts:await hydratePosts(page,viewerId)};
     },
     async updateCommunityProfile(userId,patch){
       const username=String(patch.username||'').trim().toLowerCase();
@@ -119,7 +154,12 @@ export async function connectStore(uri,dbName){
       if(username)fields.username=username;
       try{await communityProfiles.updateOne({_id:String(userId)},{$set:fields,$setOnInsert:{createdAt:new Date()}},{upsert:true});}
       catch(error){if(error.code===11000)throw Object.assign(Error('That username is already taken.'),{status:409});throw error;}
-      await community.updateMany({userId:String(userId)},{$set:{'author.name':fields.displayName,'author.avatar':fields.avatarUrl}});
+      const id=String(userId);
+      await Promise.all([
+        community.updateMany({userId:id},{$set:{'author.name':fields.displayName,'author.avatar':fields.avatarUrl}}),
+        communityCommentsData.updateMany({'user.id':id},{$set:{'user.name':fields.displayName,'user.avatar':fields.avatarUrl}}),
+        communityNotifications.updateMany({'actor.id':id},{$set:{'actor.name':fields.displayName,'actor.avatar':fields.avatarUrl}})
+      ]);
       return profileFor(userId);
     },
     async toggleCommunityFollow(targetId,followerId,actor){
@@ -132,20 +172,29 @@ export async function connectStore(uri,dbName){
     async toggleCommunitySave(postId,userId){
       const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});if(!post)return null;
       const key={userId,postId},existing=await communitySaves.findOne(key);
-      if(existing)await communitySaves.deleteOne({_id:existing._id});else await communitySaves.insertOne({...key,createdAt:new Date()});
-      return {saved:!existing};
+      if(existing){await communitySaves.deleteOne({_id:existing._id});return {saved:false};}
+      if(await isBlocked(userId,post.userId))throw Object.assign(Error('Action unavailable for this account.'),{status:403});
+      await communitySaves.insertOne({...key,createdAt:new Date()});
+      return {saved:true};
     },
     async savedCommunityPosts(userId,{cursor='',limit=20}={}){
+      const excluded=await blockedUserIds(userId);
       const saves=await communitySaves.find({userId}).sort({createdAt:-1,_id:-1}).limit(Math.min(30,limit)).toArray();
       const ids=saves.map(s=>s.postId);
-      const posts=await community.find({_id:{$in:ids},status:{$in:[null,'published']}}).toArray();
+      const posts=await community.find({_id:{$in:ids},status:{$in:[null,'published']},userId:{$nin:excluded}}).toArray();
       const map=new Map(posts.map(p=>[p._id,p]));
-      const [likes,comments]=await Promise.all([communityLikes.find({postId:{$in:ids}},{projection:{postId:1,userId:1}}).toArray(),communityCommentsData.find({postId:{$in:ids}},{projection:{postId:1}}).toArray()]);
-      const likedSet=new Set(likes.filter(x=>x.userId===userId).map(x=>x.postId)),lc=new Map(),cc=new Map();
-      for(const x of likes)lc.set(x.postId,(lc.get(x.postId)||0)+1);for(const x of comments)cc.set(x.postId,(cc.get(x.postId)||0)+1);
-      return {posts:ids.map(id=>map.get(id)).filter(Boolean).map(p=>({...p,saved:true,liked:likedSet.has(p._id),likeCount:lc.get(p._id)||0,commentCount:cc.get(p._id)||0,likes:undefined,comments:undefined})),next:null};
+      const ordered=ids.map(id=>map.get(id)).filter(Boolean);
+      return {posts:await hydratePosts(ordered,userId),next:null};
     },
-    async communityNotifications(userId){return {notifications:await communityNotifications.find({userId}).sort({createdAt:-1}).limit(50).toArray()};},
+    async communityUnreadCount(userId){return communityNotifications.countDocuments({userId:String(userId),readAt:null});},
+    async communityNotifications(userId){
+      const id=String(userId);
+      const [notifications,unreadCount]=await Promise.all([
+        communityNotifications.find({userId:id}).sort({createdAt:-1}).limit(50).toArray(),
+        communityNotifications.countDocuments({userId:id,readAt:null})
+      ]);
+      return {notifications,unreadCount};
+    },
     async markCommunityNotificationsRead(userId){await communityNotifications.updateMany({userId,readAt:null},{$set:{readAt:new Date()}});return {ok:true};},
     async toggleCommunityBlock(blockerId,blockedId){
       if(blockerId===blockedId)throw Object.assign(Error('You cannot block yourself.'),{status:400});
@@ -161,7 +210,13 @@ export async function connectStore(uri,dbName){
       catch(error){if(error.code===11000)return {reported:true,duplicate:true};throw error;}
       return {reported:true};
     },
-    async communityModerationQueue(){return {reports:await communityReports.find({status:'open'}).sort({createdAt:1}).limit(100).toArray()};},
+    async communityModerationQueue(){
+      const reports=await communityReports.find({status:'open'}).sort({createdAt:1}).limit(100).toArray();
+      const postIds=[...new Set(reports.map(r=>r.postId).filter(Boolean))];
+      const postDocs=postIds.length?await community.find({_id:{$in:postIds}},{projection:{_id:1,userId:1,author:1,caption:1,mediaUrl:1,mediaType:1,status:1,createdAt:1}}).toArray():[];
+      const postMap=new Map(postDocs.map(p=>[p._id,p]));
+      return {reports:reports.map(r=>({...r,post:postMap.get(r.postId)||null}))};
+    },
     async moderateCommunityReport(reportId,adminId,action){
       const report=await communityReports.findOne({_id:reportId,status:'open'});if(!report)return null;
       const status=action==='hide'?'actioned':'dismissed';
@@ -273,12 +328,24 @@ export async function connectStore(uri,dbName){
       return client.withSession(session=>session.withTransaction(async()=>{
         const user=await users.findOne({_id:userId},{session});
         if(!user||(user.authVersion||0)!==authVersion)return false;
+        const id=String(userId);
+        const userPosts=await community.find({userId:id},{projection:{_id:1},session}).toArray();
+        const postIds=userPosts.map(p=>p._id);
         await users.deleteOne({_id:userId},{session});
         await kitchens.deleteMany({_id:userId},{session});
         await sessions.deleteMany({userId},{session});
         await db.collection('accounts').deleteMany({userId},{session});
         await db.collection('plan_history').deleteMany({userId},{session});
         await googleChallenges.deleteMany({userId},{session});
+        await community.deleteMany({userId:id},{session});
+        await communityProfiles.deleteMany({_id:id},{session});
+        await communityFollows.deleteMany({$or:[{followerId:id},{followingId:id}]},{session});
+        await communityLikes.deleteMany(postIds.length?{$or:[{userId:id},{postId:{$in:postIds}}]}:{userId:id},{session});
+        await communityCommentsData.deleteMany(postIds.length?{$or:[{'user.id':id},{postId:{$in:postIds}}]}:{'user.id':id},{session});
+        await communitySaves.deleteMany(postIds.length?{$or:[{userId:id},{postId:{$in:postIds}}]}:{userId:id},{session});
+        await communityNotifications.deleteMany(postIds.length?{$or:[{userId:id},{'actor.id':id},{postId:{$in:postIds}}]}:{$or:[{userId:id},{'actor.id':id}]},{session});
+        await communityReports.deleteMany(postIds.length?{$or:[{reporterId:id},{postId:{$in:postIds}}]}:{reporterId:id},{session});
+        await communityBlocks.deleteMany({$or:[{blockerId:id},{blockedId:id}]},{session});
         return true;
       }));
     },

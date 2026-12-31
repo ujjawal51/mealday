@@ -128,14 +128,27 @@ try{
   assert.equal(liked.liked,true);assert.equal(liked.likeCount,1);
   const comment=await store.addCommunityComment(post._id,{_id:'comment-1',user:{id:'community-a',name:'One Cook'},text:'Looks great',createdAt:new Date()});
   assert.equal(comment.comment.text,'Looks great');
+  assert.equal(comment.commentCount,1);
   assert.equal((await store.communityComments(post._id)).comments.length,1);
+  const editedPost=await store.updateCommunityPost(post._id,'community-b','Fresh dinner edited');
+  assert.equal(editedPost.caption,'Fresh dinner edited');
+  assert.ok(editedPost.editedAt);
+  assert.equal((await store.communityPostById(post._id,'community-a')).caption,'Fresh dinner edited');
+  assert.equal(await store.updateCommunityPost(post._id,'community-a','Not allowed'),null);
+  await store.updateCommunityProfile('community-a',{username:'community_cook',displayName:'Renamed Cook',bio:'Home cook',avatarUrl:'https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg'});
+  assert.equal((await store.communityComments(post._id)).comments[0].user.name,'Renamed Cook');
+  const noticesAfterRename=(await store.communityNotifications('community-b')).notifications;
+  assert.ok(noticesAfterRename.every(n=>n.actor.id!=='community-a'||n.actor.name==='Renamed Cook'));
+  assert.equal(await store.communityUnreadCount('community-b'),3);
   assert.equal((await store.toggleCommunitySave(post._id,'community-a')).saved,true);
   const communityFeed=await store.communityFeed({userId:'community-a',limit:20});
   assert.equal(communityFeed.posts[0].liked,true);assert.equal(communityFeed.posts[0].saved,true);assert.equal(communityFeed.posts[0].commentCount,1);
   const notices=(await store.communityNotifications('community-b')).notifications;
   assert.deepEqual(new Set(notices.map(n=>n.type)),new Set(['follow','like','comment']));
+  assert.equal(await store.removeCommunityComment(post._id,'comment-1','other-user',false),null);
+  assert.equal((await store.removeCommunityComment(post._id,'comment-1','community-a',false)).commentCount,0);
   assert.equal((await store.reportCommunityPost(post._id,'community-a','inappropriate','test report')).reported,true);
-  const queue=await store.communityModerationQueue();assert.equal(queue.reports.length,1);
+  const queue=await store.communityModerationQueue();assert.equal(queue.reports.length,1);assert.equal(queue.reports[0].post.caption,'Fresh dinner edited');
   assert.equal((await store.moderateCommunityReport(queue.reports[0]._id,'admin','hide')).status,'actioned');
   assert.equal((await store.communityFeed({userId:'community-a'})).posts.length,0);
   assert.equal((await store.hiddenCommunityPosts()).posts.length,1);
@@ -143,8 +156,18 @@ try{
   assert.equal((await store.communityFeed({userId:'community-a'})).posts.length,1);
   assert.equal((await store.toggleCommunityBlock('community-a','community-b')).blocked,true);
   assert.equal((await store.communityFeed({userId:'community-a'})).posts.length,0);
+  assert.equal((await store.savedCommunityPosts('community-a')).posts.length,0);
+  assert.equal((await store.communityComments(post._id,'community-a')).comments.length,0);
+  await assert.rejects(store.toggleCommunityLike(post._id,'community-a',{id:'community-a',name:'Renamed Cook'}),{status:403});
+  await assert.rejects(store.addCommunityComment(post._id,{_id:'blocked-comment',user:{id:'community-a',name:'Renamed Cook'},text:'nope',createdAt:new Date()}),{status:403});
   assert.equal((await store.communityProfile('community-b','community-a')).blocked,true);
   assert.equal((await store.toggleCommunityBlock('community-a','community-b')).blocked,false);
+  // Default profile hides email prefix.
+  assert.equal(await store.createUser({_id:'community-c',email:'secretname@example.com'}),true);
+  assert.equal((await store.communityProfile('community-c','community-a')).displayName,'Mealday cook');
+  // Account deletion cleans up Community data.
+  assert.equal(await store.deleteAccount('community-c',0),true);
+  assert.equal(await store.communityProfile('community-c','community-a'),null);
   const many=Array.from({length:24},(_,i)=>({_id:'page-post-'+String(i).padStart(2,'0'),userId:'community-b',author:{id:'community-b',name:'Two Cook'},caption:'Page '+i,mediaUrl:'',mediaType:'image',createdAt:new Date(Date.now()+i+1),likes:[],comments:[]}));
   for(const item of many)await store.createCommunityPost(item);
   const firstPage=await store.communityFeed({userId:'community-a',limit:10});

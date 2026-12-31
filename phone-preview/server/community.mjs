@@ -1,7 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 
 const clean=(value,max)=>String(value??'').trim().slice(0,max);
-const safeUser=user=>({id:String(user._id),name:clean(user.name||user.displayName||user.email?.split('@')[0]||'Mealday cook',60),avatar:clean(user.avatarUrl,500)});
+const safeUser=user=>({id:String(user._id),name:clean(user.name||user.displayName||'Mealday cook',60),avatar:clean(user.avatarUrl,500)});
 export function cloudinaryReady(env=process.env){
   return !!(env.CLOUDINARY_CLOUD_NAME&&env.CLOUDINARY_API_KEY&&env.CLOUDINARY_API_SECRET);
 }
