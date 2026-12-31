@@ -299,7 +299,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         const communityLike=path.match(/^\/api\/community\/posts\/([\w-]+)\/like$/);
         if(communityLike&&req.method==='POST'){
           if(!session)return send(401,{error:'Sign in to like posts.'});
-          const changed=await store.toggleCommunityLike(communityLike[1],String(session.userId));
+          const changed=await store.toggleCommunityLike(communityLike[1],String(session.userId),safeCommunityUser(accountUser));
           return changed?send(200,changed):send(404,{error:'Post not found.'});
         }
         const communityComments=path.match(/^\/api\/community\/posts\/([\w-]+)\/comments$/);
@@ -310,6 +310,79 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           if(!comment||comment.length>500)return send(400,{error:'Write a comment up to 500 characters.'});
           const result=await store.addCommunityComment(communityComments[1],{_id:randomUUID(),user:safeCommunityUser(accountUser),text:comment,createdAt:new Date()});
           return result?send(201,result):send(404,{error:'Post not found.'});
+        }
+        const communityAdmin=String(process.env.MEALDAY_COMMUNITY_ADMIN_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).includes(String(session?.email||'').toLowerCase());
+        if(path==='/api/community/profile/me'&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in to view your profile.'});
+          return send(200,{profile:await store.communityProfile(String(session.userId),String(session.userId)),admin:communityAdmin});
+        }
+        if(path==='/api/community/profile'&&req.method==='PATCH'){
+          if(!session)return send(401,{error:'Sign in to edit your profile.'});
+          const value=await body(4096);
+          return send(200,{profile:await store.updateCommunityProfile(String(session.userId),value)});
+        }
+        const communityUser=path.match(/^\/api\/community\/users\/([\w-]+)$/);
+        if(communityUser&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in to view profiles.'});
+          const profile=await store.communityProfile(communityUser[1],String(session.userId));
+          return profile?send(200,{profile}):send(404,{error:'Profile not found.'});
+        }
+        const communityFollow=path.match(/^\/api\/community\/users\/([\w-]+)\/follow$/);
+        if(communityFollow&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in to follow cooks.'});
+          const result=await store.toggleCommunityFollow(communityFollow[1],String(session.userId),safeCommunityUser(accountUser));
+          return send(200,result);
+        }
+        const communityBlock=path.match(/^\/api\/community\/users\/([\w-]+)\/block$/);
+        if(communityBlock&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in to manage blocked users.'});
+          return send(200,await store.toggleCommunityBlock(String(session.userId),communityBlock[1]));
+        }
+        const communitySave=path.match(/^\/api\/community\/posts\/([\w-]+)\/save$/);
+        if(communitySave&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in to save posts.'});
+          const result=await store.toggleCommunitySave(communitySave[1],String(session.userId));
+          return result?send(200,result):send(404,{error:'Post not found.'});
+        }
+        if(path==='/api/community/saved'&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in to view saved posts.'});
+          return send(200,await store.savedCommunityPosts(String(session.userId)));
+        }
+        if(path==='/api/community/notifications'&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in to view notifications.'});
+          return send(200,await store.communityNotifications(String(session.userId)));
+        }
+        if(path==='/api/community/notifications/read'&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in to update notifications.'});
+          return send(200,await store.markCommunityNotificationsRead(String(session.userId)));
+        }
+        const communityReport=path.match(/^\/api\/community\/posts\/([\w-]+)\/report$/);
+        if(communityReport&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in to report posts.'});
+          const value=await body(2048),reason=String(value.reason||'other').slice(0,40),details=String(value.details||'').trim().slice(0,500);
+          if(!['spam','harassment','misleading','inappropriate','other'].includes(reason))return send(400,{error:'Choose a valid report reason.'});
+          const result=await store.reportCommunityPost(communityReport[1],String(session.userId),reason,details);
+          return result?send(201,result):send(404,{error:'Post not found.'});
+        }
+        if(path==='/api/community/admin/reports'&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          return send(200,await store.communityModerationQueue());
+        }
+        const communityModeration=path.match(/^\/api\/community\/admin\/reports\/([\w-]+)$/);
+        if(communityModeration&&req.method==='PATCH'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          const value=await body(2048),action=String(value.action||'');
+          if(!['hide','restore','dismiss'].includes(action))return send(400,{error:'Invalid moderation action.'});
+          const result=await store.moderateCommunityReport(communityModeration[1],String(session.userId),action);
+          return result?send(200,result):send(404,{error:'Report already reviewed or not found.'});
+        }
+        const communityDelete=path.match(/^\/api\/community\/posts\/([\w-]+)$/);
+        if(communityDelete&&req.method==='DELETE'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          const deleted=await store.removeCommunityPost(communityDelete[1],String(session.userId),communityAdmin);
+          return deleted?send(200,{ok:true}):send(404,{error:'Post not found or not yours.'});
         }
         if(path==='/api/calories/status'&&req.method==='GET'){
           const configured=!!photoCalories&&(!photoCalories.allowed||photoCalories.allowed(session?.email,!!accountUser?.emailVerifiedAt));
