@@ -1,4 +1,7 @@
 name: Phone account checks
+concurrency:
+  group: phone-account-checks-${{ github.ref }}
+  cancel-in-progress: true
 on:
   pull_request:
     branches: [main]
@@ -25,6 +28,8 @@ jobs:
           git add phone-preview/dist
           if ! git diff --cached --quiet; then
             git commit -m "Build generated phone client assets"
+            git fetch origin main
+            git rebase origin/main
             git push origin HEAD:main
           fi
       - name: Upload generated phone bundle for review
