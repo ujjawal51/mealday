@@ -115,6 +115,42 @@ try{
   }finally{await rm(folder,{recursive:true,force:true});}
 
 
+  // Community social graph, notifications, saves, pagination and moderation.
+  assert.equal(await store.createUser({_id:'two',email:'two@example.com'}),true);
+  const profile=await store.updateCommunityProfile('one',{username:'one_cook',displayName:'One Cook',bio:'Home cook'});
+  assert.equal(profile.username,'one_cook');assert.equal(profile.displayName,'One Cook');
+  const follow=await store.toggleCommunityFollow('two','one',{id:'one',name:'One Cook'});
+  assert.equal(follow.following,true);assert.equal(follow.followers,1);
+  const post={_id:'community-post-1',userId:'two',author:{id:'two',name:'Two Cook'},caption:'Fresh dinner',mediaUrl:'',mediaType:'image',createdAt:new Date(),likes:[],comments:[]};
+  await store.createCommunityPost(post);
+  const liked=await store.toggleCommunityLike(post._id,'one',{id:'one',name:'One Cook'});
+  assert.equal(liked.liked,true);assert.equal(liked.likeCount,1);
+  const comment=await store.addCommunityComment(post._id,{_id:'comment-1',user:{id:'one',name:'One Cook'},text:'Looks great',createdAt:new Date()});
+  assert.equal(comment.comment.text,'Looks great');
+  assert.equal((await store.communityComments(post._id)).comments.length,1);
+  assert.equal((await store.toggleCommunitySave(post._id,'one')).saved,true);
+  const communityFeed=await store.communityFeed({userId:'one',limit:20});
+  assert.equal(communityFeed.posts[0].liked,true);assert.equal(communityFeed.posts[0].saved,true);assert.equal(communityFeed.posts[0].commentCount,1);
+  const notices=(await store.communityNotifications('two')).notifications;
+  assert.deepEqual(new Set(notices.map(n=>n.type)),new Set(['follow','like','comment']));
+  assert.equal((await store.reportCommunityPost(post._id,'one','inappropriate','test report')).reported,true);
+  const queue=await store.communityModerationQueue();assert.equal(queue.reports.length,1);
+  assert.equal((await store.moderateCommunityReport(queue.reports[0]._id,'admin','hide')).status,'actioned');
+  assert.equal((await store.communityFeed({userId:'one'})).posts.length,0);
+  assert.equal((await store.hiddenCommunityPosts()).posts.length,1);
+  assert.equal(await store.restoreCommunityPost(post._id,'admin'),true);
+  assert.equal((await store.communityFeed({userId:'one'})).posts.length,1);
+  assert.equal((await store.toggleCommunityBlock('one','two')).blocked,true);
+  assert.equal((await store.communityFeed({userId:'one'})).posts.length,0);
+  assert.equal((await store.communityProfile('two','one')).blocked,true);
+  assert.equal((await store.toggleCommunityBlock('one','two')).blocked,false);
+  const many=Array.from({length:24},(_,i)=>({_id:'page-post-'+String(i).padStart(2,'0'),userId:'two',author:{id:'two',name:'Two Cook'},caption:'Page '+i,mediaUrl:'',mediaType:'image',createdAt:new Date(Date.now()+i+1),likes:[],comments:[]}));
+  for(const item of many)await store.createCommunityPost(item);
+  const firstPage=await store.communityFeed({userId:'one',limit:10});
+  assert.equal(firstPage.posts.length,10);assert.ok(firstPage.next);
+  const secondPage=await store.communityFeed({userId:'one',cursor:firstPage.next,limit:10});
+  assert.equal(secondPage.posts.length,10);assert.notEqual(firstPage.posts[0]._id,secondPage.posts[0]._id);
+  assert.equal(await store.removeCommunityPost(post._id,'two'),true);
   await assert.rejects(store.saveKitchen('one',0,{note:'must not resurrect'}),{status:401});
   await assert.rejects(store.saveSession({_id:'after-delete',userId:'one',expiresAt:new Date(Date.now()+60000)}),{status:401});
  }finally{await inspector.close();}
