@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 jobs:
   account-tests:
     runs-on: ubuntu-latest
@@ -18,6 +18,15 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build:phone
+      - name: Commit rebuilt phone assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add phone-preview/dist
+          if ! git diff --cached --quiet; then
+            git commit -m "Build generated phone client assets"
+            git push origin HEAD:main
+          fi
       - name: Upload generated phone bundle for review
         uses: actions/upload-artifact@v4
         with:
@@ -86,6 +95,8 @@ jobs:
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
