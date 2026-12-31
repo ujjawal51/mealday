@@ -136,7 +136,7 @@ try{
   assert.deepEqual(new Set(notices.map(n=>n.type)),new Set(['follow','like','comment']));
   assert.equal((await store.reportCommunityPost(post._id,'community-a','inappropriate','test report')).reported,true);
   const queue=await store.communityModerationQueue();assert.equal(queue.reports.length,1);
-  assert.equal((await store.moderateCommunityReport(queue.reports[0]._id,'admin','hide'))undefined);
+  assert.equal((await store.moderateCommunityReport(queue.reports[0]._id,'admin','hide')).status,'actioned');
   assert.equal((await store.communityFeed({userId:'community-a'})).posts.length,0);
   assert.equal((await store.hiddenCommunityPosts()).posts.length,1);
   assert.equal(await store.restoreCommunityPost(post._id,'admin'),true);
