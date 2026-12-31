@@ -18,6 +18,15 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build:phone
+      - name: Upload generated phone bundle for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-build-output
+          path: |
+            phone-preview/dist/client-*.js
+            phone-preview/dist/index.html
+          if-no-files-found: error
+          retention-days: 2
       - name: Check committed browser assets
         run: git diff --exit-code -- phone-preview/dist
       - name: Syntax and regression tests
