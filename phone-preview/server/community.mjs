@@ -15,8 +15,12 @@ export function validateCommunityPost(input,user){
   const mediaUrl=clean(input?.mediaUrl,1500);
   const mediaType=input?.mediaType==='video'?'video':'image';
   if(!caption&&!mediaUrl)throw Object.assign(Error('Add a photo or a caption.'),{status:400});
-  if(!/^https:\/\/res\.cloudinary\.com\/[\w-]+\/(?:image|video)\/upload\//.test(mediaUrl))throw Object.assign(Error('Upload your media to Mealday first.'),{status:400});
   const cloudName=process.env.CLOUDINARY_CLOUD_NAME;
-  if(!cloudName||!mediaUrl.startsWith('https://res.cloudinary.com/'+cloudName+'/'))throw Object.assign(Error('Invalid media upload.'),{status:400});
+  if(mediaUrl){
+    const expectedType=mediaType==='video'?'video':'image';
+    if(!/^https:\/\/res\.cloudinary\.com\/[\w-]+\/(?:image|video)\/upload\//.test(mediaUrl)||
+      !mediaUrl.startsWith('https://res.cloudinary.com/'+cloudName+'/'+expectedType+'/upload/'))
+      throw Object.assign(Error('Upload your media to Mealday first.'),{status:400});
+  }
   return {_id:randomUUID(),userId:String(user._id),author:safeUser(user),caption,mediaUrl,mediaType,recipeId:clean(input.recipeId,100),createdAt:new Date(),likes:[],comments:[]};
 }
