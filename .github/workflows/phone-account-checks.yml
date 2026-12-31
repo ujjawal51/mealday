@@ -24,6 +24,10 @@ jobs:
         run: |
           node --check phone-preview/dist/google-signin.js
           node --check phone-preview/server/google-auth.mjs
+          node --check phone-preview/server/community.mjs
+          node --check phone-preview/server/app.mjs
+          node --check phone-preview/server/mongo-store.mjs
+          node --check phone-preview/dist/community-nav.js
           node --test phone-preview/server/*.test.mjs
           node phone-preview/source/nutrition.test.mjs
           node phone-preview/scripts/audit-nutrition.mjs --check
@@ -52,6 +56,7 @@ jobs:
           npx playwright install chromium --with-deps
       - name: Test the phone onboarding account flow
         run: |
+          node phone-preview/server/community.browser.mjs
           node phone-preview/server/onboarding-account.browser.mjs
           node phone-preview/server/quick-start.browser.mjs
           node phone-preview/server/store-prices.browser.mjs
