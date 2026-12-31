@@ -113,7 +113,7 @@
     screen.addEventListener('submit',async event=>{
       const form=event.target.closest('[data-comment-form]');if(!form)return;
       event.preventDefault();const input=form.querySelector('input');
-      try{await api('/api/community/posts/'+encodeURIComponent(form.dataset.commentForm)+'/comments',{method:'POST',body:JSON.stringify({text:input.value})});toast('Comment added.');const box=form.parentElement;const data=await api('/api/community/posts/'+encodeURIComponent(form.dataset.commentForm)+'/comments');box.innerHTML=(data.comments||[]).map(c=>'<p style="font-size:12px;padding:7px 0;border-bottom:1px solid #eee5dd"><b>'+esc(c.user?.name||'Cook')+'</b> '+esc(c.text)+'</p>').join('');}catch(error){toast(error.message);}
+      try{await api('/api/community/posts/'+encodeURIComponent(form.dataset.commentForm)+'/comments',{method:'POST',body:JSON.stringify({text:input.value})});toast('Comment added.');const box=form.parentElement;const data=await api('/api/community/posts/'+encodeURIComponent(form.dataset.commentForm)+'/comments');const rows=data.comments||[];box.innerHTML=rows.map(c=>'<p style="font-size:12px;padding:7px 0;border-bottom:1px solid #eee5dd"><b>'+esc(c.user?.name||'Cook')+'</b> '+esc(c.text)+'</p>').join('');const trigger=screen.querySelector('[data-comment="'+CSS.escape(form.dataset.commentForm)+'"]');if(trigger)trigger.textContent='Comment · '+rows.length;}catch(error){toast(error.message);}
     });
     button.addEventListener('click',async()=>{
       document.body.dataset.view='community';nav.querySelectorAll('button').forEach(b=>{const active=b===button;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
