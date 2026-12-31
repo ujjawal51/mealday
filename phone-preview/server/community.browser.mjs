@@ -41,7 +41,7 @@ try{
   if(path==='/api/community/users/u2/block'&&method==='POST')return reply({blocked:true});
   if(path==='/api/community/notifications'&&method==='GET')return reply({notifications:[{_id:'n1',actor:{name:'Home Cook'},type:'follow',createdAt:new Date().toISOString()}]});
   if(path==='/api/community/notifications/read'&&method==='POST')return reply({ok:true});
-  if(path==='/api/community/admin/reports'&&method==='GET')return reply({reports:[{_id:'r1',reason:'inappropriate',details:'Test report'}]});
+  if(path==='/api/community/admin/reports'&&method==='GET')return reply({reports:moderated?[]:[{_id:'r1',reason:'inappropriate',details:'Test report'}]});
   if(path==='/api/community/admin/reports/r1'&&method==='PATCH'){moderated=true;return reply({ok:true});}
   if(path==='/api/community/admin/hidden'&&method==='GET')return reply({posts:[{_id:'hidden-1',author:{name:'Home Cook'},caption:'Hidden dish'}]});
   if(path==='/api/community/admin/posts/hidden-1/restore'&&method==='POST'){restored=true;return reply({ok:true});}
