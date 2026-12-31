@@ -16,12 +16,15 @@ export const COMMUNITY_GROUPS=[
 export const findCommunityGroup=id=>COMMUNITY_GROUPS.find(g=>g.id===String(id||''))||COMMUNITY_GROUPS[0];
 
 export function cloudinaryReady(env=process.env){
-  return !!(env.CLOUDINARY_CLOUD_NAME&&env.CLOUDINARY_API_KEY&&env.CLOUDINARY_API_SECRET);
+  return !!(String(env.CLOUDINARY_CLOUD_NAME||'').trim()&&String(env.CLOUDINARY_API_KEY||'').trim()&&String(env.CLOUDINARY_API_SECRET||'').trim());
 }
 export function cloudinarySignature({folder='mealday/community',timestamp=Math.floor(Date.now()/1000)},env=process.env){
+  const cloudName=String(env.CLOUDINARY_CLOUD_NAME||'').trim();
+  const apiKey=String(env.CLOUDINARY_API_KEY||'').trim();
+  const secret=String(env.CLOUDINARY_API_SECRET||'').trim();
   const params={folder,timestamp};
-  const signature=createHash('sha1').update(Object.keys(params).sort().map(k=>k+'='+params[k]).join('&')+env.CLOUDINARY_API_SECRET).digest('hex');
-  return {cloudName:env.CLOUDINARY_CLOUD_NAME,apiKey:env.CLOUDINARY_API_KEY,timestamp,folder,signature};
+  const signature=createHash('sha1').update(Object.keys(params).sort().map(k=>k+'='+params[k]).join('&')+secret).digest('hex');
+  return {cloudName,apiKey,timestamp,folder,signature};
 }
 
 export function validateCommunityPoll(raw){
@@ -54,15 +57,15 @@ export function validateCommunityPost(input,user,{isAdmin=false}={}){
   const group=COMMUNITY_GROUPS.find(g=>g.id===requestedGroup)||COMMUNITY_GROUPS[0];
   if(group.adminOnly&&!isAdmin)throw Object.assign(Error('Only moderators can post in '+group.name+'.'),{status:403});
   if(!caption&&!mediaUrl&&!poll)throw Object.assign(Error('Add a photo, a caption, or a poll.'),{status:400});
-  const cloudName=process.env.CLOUDINARY_CLOUD_NAME;
+  const cloudName=String(process.env.CLOUDINARY_CLOUD_NAME||'').trim();
   if(mediaUrl){
     const expectedType=mediaType==='video'?'video':'image';
     const owner=String(user._id).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
     let parsed,publicId='';
     try{
       parsed=new URL(mediaUrl);
-      const prefix='/'+cloudName+'/'+expectedType+'/upload/';
-      if(parsed.origin==='https://res.cloudinary.com'&&parsed.pathname.startsWith(prefix)){
+      const prefix='/'+cloudName.toLowerCase()+'/'+expectedType+'/upload/';
+      if(parsed.origin==='https://res.cloudinary.com'&&parsed.pathname.toLowerCase().startsWith(prefix)){
         publicId=parsed.pathname.slice(prefix.length);
         const slash=publicId.indexOf('/');
         const version=publicId.slice(1,slash);

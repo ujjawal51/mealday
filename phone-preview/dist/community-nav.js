@@ -193,6 +193,9 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
 .md-comment-history-item span{display:block;font-size:11.5px;color:#7b8078;margin-top:5px}
 
 /* Bottom sheets */
+#toast{z-index:1200!important}
+.md-comp-error{background:#fdecea;border:1px solid #f2c0ba;color:#9f2718;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
+.md-sr-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
 .md-sheet-backdrop{position:fixed;inset:0;z-index:1000;background:#1c1f1b66;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px)}
 .md-sheet{width:100%;max-width:520px;background:#fff;border-radius:20px 20px 0 0;padding:12px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -10px 35px #1c1f1b28;color:#1c1f1b;max-height:85vh;overflow:auto;box-sizing:border-box}
 .md-sheet-handle{width:38px;height:4px;border-radius:999px;background:#dde0d9;margin:0 auto 12px}
@@ -524,6 +527,41 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
       activeComposer.el.remove();
       activeComposer = null;
     };
+    const compressImageIfNeeded = file => new Promise(resolve => {
+      if (!file || !file.type || !file.type.startsWith('image/') || file.type === 'image/gif' || file.size <= 1500000) return resolve(file);
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxSide = 1600;
+          let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h) { URL.revokeObjectURL(url); return resolve(file); }
+          if (Math.max(w, h) > maxSide) {
+            const scale = maxSide / Math.max(w, h);
+            w = Math.round(w * scale);
+            h = Math.round(h * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) { URL.revokeObjectURL(url); return resolve(file); }
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob(blob => {
+            URL.revokeObjectURL(url);
+            if (!blob || blob.size >= file.size) return resolve(file);
+            const name = (file.name || 'dish').replace(/\.[^.]+$/, '') + '.jpg';
+            try { resolve(new File([blob], name, {type: 'image/jpeg'})); }
+            catch { resolve(blob); }
+          }, 'image/jpeg', 0.85);
+        } catch {
+          URL.revokeObjectURL(url);
+          resolve(file);
+        }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+
     const uploadToCloudinary = (signed, file, onProgress) => new Promise((resolve, reject) => {
       const form = new FormData();
       form.append('file', file);
@@ -533,6 +571,7 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
       form.append('signature', signed.signature);
       const xhr = new XMLHttpRequest();
       xhr.open('POST', 'https://api.cloudinary.com/v1_1/' + encodeURIComponent(signed.cloudName) + '/' + signed.resourceType + '/upload');
+      xhr.timeout = 90000;
       xhr.upload.addEventListener('progress', e => {
         if (e.lengthComputable && onProgress) onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
       });
@@ -540,8 +579,9 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
         let data = {};
         try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
         if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) { if (onProgress) onProgress(100); resolve(data); }
-        else reject(Error(data.error?.message || 'Media upload failed.'));
+        else reject(Error(data.error?.message || ('Media upload failed (HTTP ' + xhr.status + ').')));
       });
+      xhr.addEventListener('timeout', () => reject(Error('Upload timed out. Check your connection and try again.')));
       xhr.addEventListener('error', () => reject(Error('Network error while uploading media.')));
       xhr.addEventListener('abort', () => reject(Error('Upload cancelled.')));
       xhr.send(form);
@@ -570,16 +610,17 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
             <button type="button" class="md-group-picker" id="md-comp-group">Choose a group ▾</button>
           </div>
           <textarea class="md-composer-textarea" id="md-comp-text" maxlength="1200" placeholder="Say something: share a question, an idea, a poll, an opinion..."></textarea>
+          <div id="md-comp-error" class="md-comp-error" hidden></div>
           <div id="md-comp-poll-wrap" hidden></div>
           <div id="md-comp-preview" class="md-media-preview" hidden></div>
           <div id="md-comp-progress" hidden>
             <div class="md-upload-progress-track"><div class="md-upload-progress-fill" id="md-comp-fill"></div></div>
             <p class="md-upload-progress-text" id="md-comp-ptext">Uploading… 0%</p>
           </div>
-          <input id="md-comp-file" type="file" accept="image/*,video/mp4,video/webm" hidden>
+          <input id="md-comp-file" class="md-sr-file" type="file" accept="image/*,video/mp4,video/webm">
         </div>
         <div class="md-composer-toolbar">
-          <button type="button" class="md-pill-btn" id="md-comp-photo">${ICONS.photo} Photo</button>
+          <label for="md-comp-file" class="md-pill-btn" id="md-comp-photo">${ICONS.photo} Photo</label>
           <button type="button" class="md-pill-btn" id="md-comp-poll">${ICONS.poll} Poll</button>
         </div>`;
 
@@ -597,6 +638,11 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
       const progWrap = overlay.querySelector('#md-comp-progress');
       const progFill = overlay.querySelector('#md-comp-fill');
       const progText = overlay.querySelector('#md-comp-ptext');
+      const errBox = overlay.querySelector('#md-comp-error');
+      const showCompError = msg => {
+        if (errBox) { errBox.textContent = msg || ''; errBox.hidden = !msg; }
+        if (msg) toast(msg);
+      };
 
       const updateGroupLabel = () => {
         const g = groupById(selectedGroup);
@@ -646,32 +692,37 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
 
       overlay.querySelector('.md-composer-x').onclick = closeComposer;
       groupBtn.onclick = () => openGroupsSheet({mode:'post', selected:selectedGroup, onSelect:id => { selectedGroup = id; updateGroupLabel(); }});
-      overlay.querySelector('#md-comp-photo').onclick = () => fileEl.click();
-      overlay.querySelector('#md-comp-poll').onclick = () => { pollOpen = !pollOpen; renderPollBuilder(); };
-      fileEl.addEventListener('change', () => {
-        const f = fileEl.files?.[0] || null;
-        if (f && f.size > (f.type.startsWith('video/') ? 50000000 : 10000000)) { fileEl.value = ''; return toast('This file is too large.'); }
-        selectedFile = f;
+      overlay.querySelector('#md-comp-poll').onclick = () => { pollOpen = !pollOpen; showCompError(''); renderPollBuilder(); };
+      fileEl.addEventListener('change', async () => {
+        showCompError('');
+        const raw = fileEl.files?.[0] || null;
+        if (!raw) { selectedFile = null; renderPreview(); return; }
+        const isVideo = (raw.type || '').startsWith('video/') || /\.(mp4|webm|mov)$/i.test(raw.name || '');
+        if (isVideo && raw.size > 50000000) { fileEl.value = ''; return showCompError('Video is too large (max 50 MB).'); }
+        const processed = isVideo ? raw : await compressImageIfNeeded(raw);
+        if (!isVideo && processed.size > 10000000) { fileEl.value = ''; return showCompError('Image is too large (max 10 MB). Try a smaller photo.'); }
+        selectedFile = processed;
         renderPreview();
       });
-      textEl.addEventListener('input', syncReady);
+      textEl.addEventListener('input', () => { if (errBox && !errBox.hidden) showCompError(''); syncReady(); });
 
       postBtn.onclick = async () => {
         if (busy) return;
+        showCompError('');
         const caption = textEl.value.trim();
         let poll = undefined;
         if (pollOpen) {
           const question = pollWrap.querySelector('#md-poll-q')?.value.trim() || '';
           const options = pollOptions.map(x => x.trim()).filter(Boolean);
-          if (!question || options.length < 2) return toast('Add a poll question and at least 2 options.');
+          if (!question || options.length < 2) return showCompError('Add a poll question and at least 2 options.');
           poll = {question, options};
         }
-        if (!caption && !selectedFile && !poll) return toast('Add a photo, a caption, or a poll.');
+        if (!caption && !selectedFile && !poll) return showCompError('Add a photo, a caption, or a poll.');
         busy = true; syncReady(); postBtn.textContent = selectedFile ? 'Uploading…' : 'Posting…';
         try {
           let mediaUrl = '', mediaType = 'image';
           if (selectedFile) {
-            mediaType = selectedFile.type.startsWith('video/') ? 'video' : 'image';
+            mediaType = ((selectedFile.type || '').startsWith('video/') || /\.(mp4|webm|mov)$/i.test(selectedFile.name || '')) ? 'video' : 'image';
             const setProg = (pct, label) => { progWrap.hidden = false; progFill.style.width = pct + '%'; progText.textContent = label || `Uploading… ${pct}%`; };
             setProg(5, 'Preparing upload…');
             const signed = await api('/api/community/upload-signature', {method:'POST', body:JSON.stringify({mediaType})});
@@ -686,7 +737,7 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
           else await render();
         } catch (err) {
           progWrap.hidden = true;
-          toast(err.message);
+          showCompError(err.message || 'Could not post right now. Please try again.');
         } finally {
           busy = false;
           if (activeComposer) { postBtn.textContent = 'Post'; syncReady(); }
