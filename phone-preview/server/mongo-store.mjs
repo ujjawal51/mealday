@@ -114,6 +114,8 @@ export async function connectStore(uri,dbName){
       const username=String(patch.username||'').trim().toLowerCase();
       if(username&&!/^[a-z0-9_]{3,24}$/.test(username))throw Object.assign(Error('Username must be 3–24 characters: letters, numbers or underscore.'),{status:400});
       const fields={displayName:String(patch.displayName||'').trim().slice(0,60),bio:String(patch.bio||'').trim().slice(0,180),avatarUrl:String(patch.avatarUrl||'').trim().slice(0,500)};
+      if(!fields.displayName)throw Object.assign(Error('Add a display name.'),{status:400});
+      if(fields.avatarUrl&&!/^https:\/\//i.test(fields.avatarUrl))throw Object.assign(Error('Profile photo URL must use HTTPS.'),{status:400});
       if(username)fields.username=username;
       try{await communityProfiles.updateOne({_id:String(userId)},{$set:fields,$setOnInsert:{createdAt:new Date()}},{upsert:true});}
       catch(error){if(error.code===11000)throw Object.assign(Error('That username is already taken.'),{status:409});throw error;}
