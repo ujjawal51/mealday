@@ -316,6 +316,10 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           return result?send(201,result):send(404,{error:'Post not found.'});
         }
         const communityAdmin=String(process.env.MEALDAY_COMMUNITY_ADMIN_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).includes(String(session?.email||'').toLowerCase());
+        if(path==='/api/community/session'&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in to open Community.'});
+          return send(200,{admin:communityAdmin});
+        }
         if(path==='/api/community/profile/me'&&req.method==='GET'){
           if(!session)return send(401,{error:'Sign in to view your profile.'});
           return send(200,{profile:await store.communityProfile(String(session.userId),String(session.userId)),...(await store.communityUserPosts(String(session.userId),String(session.userId))),admin:communityAdmin});
