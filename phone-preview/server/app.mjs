@@ -296,13 +296,13 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           await store.createCommunityPost(post);
           return send(201,{post:{...post,liked:false,likeCount:0,commentCount:0,likes:undefined,comments:undefined}});
         }
-        const communityLike=path.match(/^\\/api\\/community\\/posts\\/([\\w-]+)\\/like$/);
+        const communityLike=path.match(/^\/api\/community\/posts\/([\w-]+)\/like$/);
         if(communityLike&&req.method==='POST'){
           if(!session)return send(401,{error:'Sign in to like posts.'});
           const changed=await store.toggleCommunityLike(communityLike[1],String(session.userId));
           return changed?send(200,changed):send(404,{error:'Post not found.'});
         }
-        const communityComments=path.match(/^\\/api\\/community\\/posts\\/([\\w-]+)\\/comments$/);
+        const communityComments=path.match(/^\/api\/community\/posts\/([\w-]+)\/comments$/);
         if(communityComments&&req.method==='GET'){if(!session)return send(401,{error:'Sign in to view comments.'});return send(200,await store.communityComments(communityComments[1]));}
         if(communityComments&&req.method==='POST'){
           if(!session)return send(401,{error:'Sign in to comment.'});
