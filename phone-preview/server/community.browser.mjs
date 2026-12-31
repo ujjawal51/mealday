@@ -94,7 +94,7 @@ try{
 
  // Feed matches reference layout: Explore Groups pill, Admin badge, avatar, poll, inline comment, views, floating controls
  await page.locator('#community-explore-groups').waitFor();
- assert.equal(await page.locator('[data-post-card="post-1"] .md-post-avatar img').getAttribute('src'),avatarUrl);
+ assert.equal(await page.locator('[data-post-card="post-1"] .md-post-avatar img').getAttribute('src'),avatarUrl.replace('/image/upload/','/image/upload/f_auto,q_auto,w_160/'));
  assert.equal(await page.locator('.md-admin-badge').innerText(),'Admin');
  assert.match(await page.locator('[data-comment-stat="post-1"]').innerText(),/295 views/);
 

@@ -1,6 +1,14 @@
 (() => {
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeHttps = url => typeof url === 'string' && /^https:\/\//i.test(url.trim()) ? url.trim() : '';
+  const fastImageUrl = (url, width = 800) => {
+    const clean = safeHttps(url);
+    if (!clean) return '';
+    if (clean.startsWith('https://res.cloudinary.com/') && clean.includes('/image/upload/') && !clean.includes('/image/upload/f_auto')) {
+      return clean.replace('/image/upload/', `/image/upload/f_auto,q_auto,w_${width}/`);
+    }
+    return clean;
+  };
   const formatBytes = bytes => bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
   const formatCount = n => {
     const num = Number(n) || 0;
@@ -253,6 +261,32 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
     const expandedCaptions = new Set();
     const viewedPosts = new Set();
 
+    const CACHE_KEY = 'md_community_cache_v1';
+    const readSessionCache = () => {
+      try {
+        const raw = sessionStorage.getItem(CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.posts) && Date.now() - (parsed.at || 0) < 300000) return parsed;
+      } catch {}
+      return null;
+    };
+    const writeSessionCache = () => {
+      try {
+        sessionStorage.setItem(CACHE_KEY, JSON.stringify({at: Date.now(), isAdmin, unreadCount, meInfo, groups, posts: posts.slice(0, 20), nextCursor}));
+      } catch {}
+    };
+    const hydrated = readSessionCache();
+    if (hydrated) {
+      isAdmin = !!hydrated.isAdmin;
+      unreadCount = Number(hydrated.unreadCount) || 0;
+      if (hydrated.meInfo) meInfo = {...meInfo, ...hydrated.meInfo};
+      if (Array.isArray(hydrated.groups) && hydrated.groups.length) groups = hydrated.groups;
+      posts = hydrated.posts;
+      nextCursor = hydrated.nextCursor || null;
+      feedCache.set('all', {posts, next: nextCursor, at: hydrated.at});
+    }
+
     const setCommunityHash = (sub = '') => {
       const target = sub ? '#community/' + sub : '#community';
       if (location.hash !== target) {
@@ -292,9 +326,9 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
 
     const avatarContent = (name, avatarUrl) => {
       const initial = esc((name || 'M').slice(0, 1).toUpperCase());
-      const src = safeHttps(avatarUrl);
+      const src = fastImageUrl(avatarUrl, 160);
       if (!src) return initial;
-      return `<img src="${esc(src)}" alt="${esc(name || 'Cook')}" loading="lazy" data-md-avatar><span class="md-avatar-fallback" hidden>${initial}</span>`;
+      return `<img src="${esc(src)}" alt="${esc(name || 'Cook')}" loading="lazy" decoding="async" data-md-avatar><span class="md-avatar-fallback" hidden>${initial}</span>`;
     };
     screen.addEventListener('error', event => {
       const img = event.target;
@@ -858,7 +892,7 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
       const url = esc(p.mediaUrl || '');
       const media = !url ? '' : p.mediaType === 'video'
         ? `<div class="md-post-media"><video controls playsinline preload="metadata"><source src="${url}"></video></div>`
-        : `<div class="md-post-media"><img src="${url}" alt="Dish shared by ${esc(authorRaw)}" loading="lazy"></div>`;
+        : `<div class="md-post-media"><img src="${esc(fastImageUrl(p.mediaUrl, 800))}" alt="Dish shared by ${esc(authorRaw)}" loading="lazy" decoding="async"></div>`;
       const views = Number(p.viewCount) || 0;
       const viewsText = views > 0 ? ` · ${formatCount(views)} views` : '';
       return `<article class="md-community-post" data-post-card="${id}">`
@@ -1440,6 +1474,7 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
             posts = data.posts;
             nextCursor = data.next || null;
             feedCache.set('all', {posts, next: nextCursor, at: Date.now()});
+            writeSessionCache();
           }
           sessionReady = true;
           return {signedIn: true, hasFeed: Array.isArray(data.posts)};
@@ -1476,7 +1511,9 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
       markNavActive();
       const target = hash.replace(/^#community\/?/, '');
       if (!sessionReady) {
-        if (posts.length) render({skipFetch: true});
+        const showCachedNow = posts.length > 0 && (!target || target === '');
+        if (showCachedNow) render({skipFetch: true});
+        else if (target === 'profile' || target.startsWith('profile/')) showProfile('me', target.split('/')[1] || 'posts', {useCache: true});
         else screen.innerHTML = `<section class="md-community"><header class="md-community-head"><h1>Community</h1></header><p class="md-community-loading">Loading posts…</p></section>`;
         try {
           const boot = await loadCommunityBootstrap();
@@ -1491,7 +1528,7 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
           if (target.startsWith('user/')) return showProfile(decodeURIComponent(target.slice(5)), 'posts');
           await render({skipFetch: boot.hasFeed});
         } catch (error) {
-          screen.textContent = error.message;
+          if (!showCachedNow) screen.textContent = error.message;
         }
         main?.focus({preventScroll: true});
         return;

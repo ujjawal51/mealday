@@ -75,7 +75,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
     return branch?.info.id?branchPlan(branch,ingredients):reviewed;
   }
   const cataloguePrices=createLuluCatalogue(luluPrices,comparison,{store});
-  const limits=new Map();let dummy,wireCache,browsing;
+  const limits=new Map();const authCache=new Map();let dummy,wireCache,browsing;
   // Only discovery shares short-lived public recipe data. Never cache user filters or quotes.
   function browseSnapshot(){
     if(!browsing||Date.now()>=browsing.until){
@@ -272,9 +272,26 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         if(path==='/api/lulu/status'&&req.method==='GET')return send(200,luluPrices?luluPrices.status():{configured:false});
         if(path==='/api/supermarkets/status'&&req.method==='GET')return send(200,comparison?.status()??{configured:false,retailers:[]});
         const rawCookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1);
-        let session=rawCookie&&/^[\w-]{43}$/.test(rawCookie)?await store.session(digest(rawCookie)):null;
-        let accountUser=session?await store.userByEmail(session.email):null;
-        if(session&&(!accountUser||String(accountUser._id)!==String(session.userId)||(session.authVersion||0)!==(accountUser.authVersion||0))){await store.deleteSession(digest(rawCookie));session=null;accountUser=null;}
+        const sessionKey=rawCookie&&/^[\w-]{43}$/.test(rawCookie)?digest(rawCookie):'';
+        const isCommunityFastRead=req.method==='GET'&&path.startsWith('/api/community/');
+        let session=null,accountUser=null;
+        if(sessionKey){
+          const cachedAuth=isCommunityFastRead?authCache.get(sessionKey):null;
+          if(cachedAuth&&cachedAuth.until>Date.now()&&(!cachedAuth.session.expiresAt||new Date(cachedAuth.session.expiresAt).getTime()>Date.now())){
+            session=cachedAuth.session;accountUser=cachedAuth.accountUser;
+          }else{
+            session=await store.session(sessionKey);
+            accountUser=session?await store.userByEmail(session.email):null;
+            if(session&&(!accountUser||String(accountUser._id)!==String(session.userId)||(session.authVersion||0)!==(accountUser.authVersion||0))){
+              await store.deleteSession(sessionKey);session=null;accountUser=null;authCache.delete(sessionKey);
+            }else if(session&&accountUser){
+              if(authCache.size>=2000)authCache.clear();
+              authCache.set(sessionKey,{session,accountUser,until:Date.now()+15000});
+            }
+          }
+        }
+        const clearAuthForSession=()=>{if(sessionKey)authCache.delete(sessionKey);};
+        const clearAuthForUser=uid=>{for(const [k,v] of authCache)if(String(v.session.userId)===String(uid))authCache.delete(k);};
         const communityCsrfValid=()=>!!session&&req.headers['x-csrf-token']===session.csrf;
         const communityLimited=(action,max,windowMs)=>{
           const key='community:'+action+':'+session.userId,stamp=Date.now();
@@ -611,9 +628,10 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           await body();
           careem?.forget(digest(rawCookie));
           if(!await store.deleteAccount(session.userId,accountUser.authVersion||0))return send(409,{error:'Your account changed. Sign in again before deleting it.'});
+          clearAuthForUser(session.userId);
           return send(200,{ok:true,deleted:true},{'Set-Cookie':cookie('',0)});
         }
-        if(path==='/api/auth/logout'&&req.method==='POST'){careem?.forget(digest(rawCookie));await store.deleteSession(digest(rawCookie));return send(200,{ok:true},{'Set-Cookie':cookie('',0)});}
+        if(path==='/api/auth/logout'&&req.method==='POST'){clearAuthForSession();careem?.forget(digest(rawCookie));await store.deleteSession(digest(rawCookie));return send(200,{ok:true},{'Set-Cookie':cookie('',0)});}
         if(path==='/api/kitchen'&&req.method==='GET'){
           const kitchen=await store.kitchen(session.userId);return send(200,kitchen?{revision:kitchen.revision,data:kitchen.data,updatedAt:kitchen.updatedAt}:{revision:0,data:null});
         }

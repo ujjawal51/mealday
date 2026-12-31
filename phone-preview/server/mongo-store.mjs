@@ -57,15 +57,26 @@ export async function connectStore(uri,dbName){
       userVote
     };
   };
+  const blockCache=new Map(),metaCache=new Map();
+  const clearBlockCache=(...ids)=>{for(const x of ids)if(x)blockCache.delete(String(x));};
+  const clearMetaCache=id=>{if(id)metaCache.delete(String(id));};
   const isBlocked=async(a,b)=>{
     const left=String(a||''),right=String(b||'');
     if(!left||!right||left===right)return false;
-    return !!(await communityBlocks.findOne({$or:[{blockerId:left,blockedId:right},{blockerId:right,blockedId:left}]}));
+    const cached=blockCache.get(left);
+    if(cached&&cached.until>Date.now())return cached.ids.includes(right);
+    const ids=await blockedUserIds(left);
+    return ids.includes(right);
   };
   const blockedUserIds=async(userId)=>{
     const id=String(userId);
+    const cached=blockCache.get(id);
+    if(cached&&cached.until>Date.now())return cached.ids;
     const rows=await communityBlocks.find({$or:[{blockerId:id},{blockedId:id}]},{projection:{blockerId:1,blockedId:1}}).toArray();
-    return rows.map(b=>b.blockerId===id?b.blockedId:b.blockerId);
+    const ids=rows.map(b=>b.blockerId===id?b.blockedId:b.blockerId);
+    if(blockCache.size>=5000)blockCache.clear();
+    blockCache.set(id,{ids,until:Date.now()+30000});
+    return ids;
   };
   const hydratePosts=async(page,viewerId)=>{
     const ids=page.map(p=>p._id);
@@ -116,6 +127,7 @@ export async function connectStore(uri,dbName){
   };
   const notify=async(userId,actor,type,postId=null)=>{
     if(String(userId)===String(actor.id))return;
+    clearMetaCache(userId);
     const profile=await communityProfiles.findOne({_id:String(actor.id)});
     const publicActor={...actor,...(profile?.displayName?{name:profile.displayName}:{}),...(profile?.avatarUrl?{avatar:profile.avatarUrl}:{})};
     await communityNotifications.insertOne({_id:randomUUID(),userId:String(userId),actor:publicActor,type,postId,readAt:null,createdAt:new Date()});
@@ -152,11 +164,16 @@ export async function connectStore(uri,dbName){
   return {
     async communityQuickMeta(userId){
       const id=String(userId);
+      const cached=metaCache.get(id);
+      if(cached&&cached.until>Date.now())return cached.value;
       const [profile,unreadCount]=await Promise.all([
         communityProfiles.findOne({_id:id},{projection:{displayName:1,avatarUrl:1,bio:1}}),
         communityNotifications.countDocuments({userId:id,readAt:null})
       ]);
-      return {unreadCount,me:{displayName:profile?.displayName||'Mealday cook',avatarUrl:profile?.avatarUrl||''}};
+      const value={unreadCount,me:{displayName:profile?.displayName||'Mealday cook',avatarUrl:profile?.avatarUrl||''}};
+      if(metaCache.size>=5000)metaCache.clear();
+      metaCache.set(id,{value,until:Date.now()+15000});
+      return value;
     },
     async communityGroupCounts(){
       const rows=await community.aggregate([
@@ -287,6 +304,7 @@ export async function connectStore(uri,dbName){
         communityCommentsData.updateMany({'user.id':id},{$set:{'user.name':fields.displayName,'user.avatar':fields.avatarUrl}}),
         communityNotifications.updateMany({'actor.id':id},{$set:{'actor.name':fields.displayName,'actor.avatar':fields.avatarUrl}})
       ]);
+      clearMetaCache(id);
       return profileFor(userId);
     },
     async toggleCommunityFollow(targetId,followerId,actor){
@@ -322,11 +340,12 @@ export async function connectStore(uri,dbName){
       ]);
       return {notifications,unreadCount};
     },
-    async markCommunityNotificationsRead(userId){await communityNotifications.updateMany({userId,readAt:null},{$set:{readAt:new Date()}});return {ok:true};},
+    async markCommunityNotificationsRead(userId){clearMetaCache(userId);await communityNotifications.updateMany({userId,readAt:null},{$set:{readAt:new Date()}});return {ok:true};},
     async toggleCommunityBlock(blockerId,blockedId){
       if(blockerId===blockedId)throw Object.assign(Error('You cannot block yourself.'),{status:400});
       const key={blockerId,blockedId},existing=await communityBlocks.findOne(key);
       if(existing)await communityBlocks.deleteOne({_id:existing._id});else{await communityBlocks.insertOne({...key,createdAt:new Date()});await communityFollows.deleteMany({$or:[{followerId:blockerId,followingId:blockedId},{followerId:blockedId,followingId:blockerId}]});}
+      clearBlockCache(blockerId,blockedId);
       return {blocked:!existing};
     },
     async reportCommunityPost(postId,reporterId,reason,details){
