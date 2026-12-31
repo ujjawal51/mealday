@@ -41,6 +41,7 @@ try{
   const body=route.request().postDataJSON?.()||{};
   const reply=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
   if(path==='/api/account'&&method==='GET')return reply({user:{id:'u1',email:'tester@example.com'},csrf:'test-csrf'});
+  if(path==='/api/community/bootstrap'&&method==='GET')return reply({signedIn:true,user:{id:'u1'},csrf:'test-csrf',admin:true,unreadCount:unread,groups,me:{displayName:'Test Cook',avatarUrl:''},posts,next:null});
   if(path==='/api/community/session'&&method==='GET')return reply({admin:true,unreadCount:unread,groups,me:{displayName:'Test Cook',avatarUrl:'',points:14,nextMilestone:200}});
   if(path==='/api/community/groups'&&method==='GET')return reply({groups});
   if(path==='/api/community/profile/me'&&method==='GET'){

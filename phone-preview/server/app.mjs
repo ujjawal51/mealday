@@ -359,13 +359,23 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           const result=await store.addCommunityComment(communityComments[1],{_id:randomUUID(),user:safeCommunityUser(accountUser),text:comment,createdAt:new Date()});
           return result?send(201,result):send(404,{error:'Post not found.'});
         }
+        if(path==='/api/community/bootstrap'&&req.method==='GET'){
+          if(!session)return send(200,{signedIn:false,user:null,csrf:''});
+          const sp=new URL(req.url,origin).searchParams;
+          const groupId=String(sp.get('group')||'').trim().slice(0,40);
+          const cursor=sp.get('cursor')||'';
+          const uid=String(session.userId);
+          const [meta,feed]=await Promise.all([
+            store.communityQuickMeta?store.communityQuickMeta(uid):Promise.resolve({unreadCount:0,me:null}),
+            store.communityFeed({userId:uid,cursor,limit:20,groupId})
+          ]);
+          return send(200,{signedIn:true,user:{id:uid},csrf:session.csrf,admin:communityAdmin,unreadCount:meta.unreadCount||0,groups:COMMUNITY_GROUPS,me:meta.me,posts:feed.posts,next:feed.next});
+        }
         if(path==='/api/community/session'&&req.method==='GET'){
           if(!session)return send(401,{error:'Sign in to open Community.'});
-          const [unreadCount,me]=await Promise.all([
-            store.communityUnreadCount(String(session.userId)),
-            store.communityProfile(String(session.userId),String(session.userId))
-          ]);
-          return send(200,{admin:communityAdmin,unreadCount,groups:COMMUNITY_GROUPS,me:me?{displayName:me.displayName,avatarUrl:me.avatarUrl,points:me.points,nextMilestone:me.nextMilestone}:null});
+          const uid=String(session.userId);
+          const meta=store.communityQuickMeta?await store.communityQuickMeta(uid):{unreadCount:await store.communityUnreadCount(uid),me:null};
+          return send(200,{admin:communityAdmin,unreadCount:meta.unreadCount||0,groups:COMMUNITY_GROUPS,me:meta.me});
         }
         const communityUserComments=path.match(/^\/api\/community\/users\/([\w-]+)\/comments$/);
         if(communityUserComments&&req.method==='GET'){

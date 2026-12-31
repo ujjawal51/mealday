@@ -71,30 +71,31 @@ export async function connectStore(uri,dbName){
     const ids=page.map(p=>p._id);
     if(!ids.length)return [];
     const pollIds=page.filter(p=>p.poll).map(p=>p._id);
-    const excludedSet=viewerId?new Set(await blockedUserIds(viewerId)):new Set();
-    const [saved,likes,comments,votes] = await Promise.all([
-      communitySaves.find({userId:viewerId,postId:{$in:ids}},{projection:{postId:1}}).toArray(),
-      communityLikes.find({postId:{$in:ids}},{projection:{postId:1,userId:1}}).toArray(),
-      communityCommentsData.find({postId:{$in:ids}}).sort({createdAt:-1}).toArray(),
+    const excluded=viewerId?await blockedUserIds(viewerId):[];
+    const commentMatch=excluded.length?{postId:{$in:ids},'user.id':{$nin:excluded}}:{postId:{$in:ids}};
+    const [saved,likeCountRows,myLikes,commentCountRows,topCommentRows,votes] = await Promise.all([
+      viewerId?communitySaves.find({userId:viewerId,postId:{$in:ids}},{projection:{postId:1}}).toArray():[],
+      communityLikes.aggregate([{$match:{postId:{$in:ids}}},{$group:{_id:'$postId',count:{$sum:1}}}]).toArray(),
+      viewerId?communityLikes.find({postId:{$in:ids},userId:viewerId},{projection:{postId:1}}).toArray():[],
+      communityCommentsData.aggregate([{$match:{postId:{$in:ids}}},{$group:{_id:'$postId',count:{$sum:1}}}]).toArray(),
+      communityCommentsData.aggregate([{$match:commentMatch},{$sort:{createdAt:-1}},{$group:{_id:'$postId',doc:{$first:'$$ROOT'}}}]).toArray(),
       pollIds.length?communityPollVotes.find({postId:{$in:pollIds}},{projection:{postId:1,userId:1,optionId:1}}).toArray():[]
     ]);
-    const savedSet=new Set(saved.map(x=>x.postId)),likedSet=new Set(likes.filter(x=>x.userId===viewerId).map(x=>x.postId));
-    const likeCounts=new Map(),commentCounts=new Map(),topComments=new Map(),votesByPost=new Map();
-    for(const x of likes)likeCounts.set(x.postId,(likeCounts.get(x.postId)||0)+1);
-    for(const x of comments){
-      commentCounts.set(x.postId,(commentCounts.get(x.postId)||0)+1);
-      if(!topComments.has(x.postId)&&!excludedSet.has(String(x.user?.id||'')))topComments.set(x.postId,x);
-    }
+    const savedSet=new Set(saved.map(x=>x.postId)),likedSet=new Set(myLikes.map(x=>x.postId));
+    const likeCounts=new Map(likeCountRows.map(x=>[x._id,x.count]));
+    const commentCounts=new Map(commentCountRows.map(x=>[x._id,x.count]));
+    const topComments=new Map(topCommentRows.map(x=>[x._id,x.doc]));
+    const votesByPost=new Map();
     for(const v of votes){
       const arr=votesByPost.get(v.postId)||[];arr.push(v);votesByPost.set(v.postId,arr);
     }
     const topIds=[...topComments.values()].map(c=>c._id);
-    const cLikes=topIds.length?await communityCommentLikes.find({commentId:{$in:topIds}},{projection:{commentId:1,userId:1}}).toArray():[];
-    const cLikeCounts=new Map(),cLikedSet=new Set();
-    for(const cl of cLikes){
-      cLikeCounts.set(cl.commentId,(cLikeCounts.get(cl.commentId)||0)+1);
-      if(cl.userId===viewerId)cLikedSet.add(cl.commentId);
-    }
+    const [tcCountRows,tcMyLikes]=topIds.length?await Promise.all([
+      communityCommentLikes.aggregate([{$match:{commentId:{$in:topIds}}},{$group:{_id:'$commentId',count:{$sum:1}}}]).toArray(),
+      viewerId?communityCommentLikes.find({commentId:{$in:topIds},userId:viewerId},{projection:{commentId:1}}).toArray():[]
+    ]):[[],[]];
+    const cLikeCounts=new Map(tcCountRows.map(x=>[x._id,x.count]));
+    const cLikedSet=new Set(tcMyLikes.map(x=>x.commentId));
     return page.map(p=>{
       const tc=topComments.get(p._id);
       const poll=p.poll?formatPoll(p.poll,votesByPost.get(p._id)||[],viewerId):undefined;
@@ -121,18 +122,19 @@ export async function connectStore(uri,dbName){
   };
   const profileFor=async(userId)=>{
     const id=String(userId);
-    const user=await users.findOne({_id:userId},{projection:{email:1}});
-    if(!user)return null;
-    const profile=await communityProfiles.findOne({_id:id});
-    const ownPostIds=(await community.find({userId:id,status:{$in:[null,'published']}},{projection:{_id:1}}).toArray()).map(p=>p._id);
-    const [followers,following,posts,comments,likesReceived,votes]=await Promise.all([
+    const [user,profile,ownPostDocs,followers,following,comments,votes]=await Promise.all([
+      users.findOne({_id:userId},{projection:{_id:1}}),
+      communityProfiles.findOne({_id:id}),
+      community.find({userId:id,status:{$in:[null,'published']}},{projection:{_id:1}}).toArray(),
       communityFollows.countDocuments({followingId:id}),
       communityFollows.countDocuments({followerId:id}),
-      Promise.resolve(ownPostIds.length),
       communityCommentsData.countDocuments({'user.id':id}),
-      ownPostIds.length?communityLikes.countDocuments({postId:{$in:ownPostIds},userId:{$ne:id}}):0,
       communityPollVotes.countDocuments({userId:id})
     ]);
+    if(!user)return null;
+    const ownPostIds=ownPostDocs.map(p=>p._id);
+    const likesReceived=ownPostIds.length?await communityLikes.countDocuments({postId:{$in:ownPostIds},userId:{$ne:id}}):0;
+    const posts=ownPostIds.length;
     const profilePts=(profile?.avatarUrl?4:0)+(profile?.bio?6:0);
     const points=posts*10+comments*4+likesReceived*2+votes*2+profilePts;
     const nextMilestone=Math.ceil(Math.max(1,points)/200)*200;
@@ -148,6 +150,14 @@ export async function connectStore(uri,dbName){
     };
   };
   return {
+    async communityQuickMeta(userId){
+      const id=String(userId);
+      const [profile,unreadCount]=await Promise.all([
+        communityProfiles.findOne({_id:id},{projection:{displayName:1,avatarUrl:1,bio:1}}),
+        communityNotifications.countDocuments({userId:id,readAt:null})
+      ]);
+      return {unreadCount,me:{displayName:profile?.displayName||'Mealday cook',avatarUrl:profile?.avatarUrl||''}};
+    },
     async communityGroupCounts(){
       const rows=await community.aggregate([
         {$match:{status:{$in:[null,'published']}}},

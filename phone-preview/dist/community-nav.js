@@ -241,15 +241,33 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
     button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6m3-3h-6"/></svg><span>Community</span>';
 
     let csrf = '', busy = false, feedLoading = false, posts = [], nextCursor = null;
-    let currentUser = null, isAdmin = false, unreadCount = 0;
+    let currentUser = null, isAdmin = false, unreadCount = 0, sessionReady = false;
     let meInfo = {displayName: 'Mealday cook', avatarUrl: '', points: 0, nextMilestone: 200};
     let groups = DEFAULT_GROUPS;
     let activeGroup = 'all';
     let currentView = {name: 'home', id: null, tab: 'posts'};
     let previewObjectUrl = null;
     const postCache = new Map();
+    const feedCache = new Map();
+    const profileCache = new Map();
     const expandedCaptions = new Set();
     const viewedPosts = new Set();
+
+    const setCommunityHash = (sub = '') => {
+      const target = sub ? '#community/' + sub : '#community';
+      if (location.hash !== target) {
+        try { history.replaceState(null, '', target); } catch {}
+      }
+    };
+    const markNavActive = () => {
+      document.body.dataset.view = 'community';
+      nav.querySelectorAll('button').forEach(b => {
+        const active = b === button;
+        b.classList.toggle('active', active);
+        if (active) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
+    };
 
     const groupById = id => groups.find(g => g.id === id) || groups[0] || DEFAULT_GROUPS[0];
     const revokePreview = () => { if (previewObjectUrl) { try { URL.revokeObjectURL(previewObjectUrl); } catch {} previewObjectUrl = null; } };
@@ -439,8 +457,13 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
             btn.disabled = true;
             try {
               const res = await api('/api/community/profile', {method:'PATCH', body:JSON.stringify(Object.fromEntries(f))});
-              if (res.profile) meInfo = {...meInfo, displayName: res.profile.displayName, avatarUrl: res.profile.avatarUrl, points: res.profile.points, nextMilestone: res.profile.nextMilestone};
-              close(); toast('Profile saved.'); showProfile('me', currentView.tab || 'posts');
+              if (res.profile) {
+                meInfo = {...meInfo, displayName: res.profile.displayName, avatarUrl: res.profile.avatarUrl, points: res.profile.points, nextMilestone: res.profile.nextMilestone};
+                const cachedMe = profileCache.get('me');
+                if (cachedMe) { cachedMe.data = {...cachedMe.data, profile: res.profile}; cachedMe.at = Date.now(); }
+                else profileCache.delete('me');
+              } else profileCache.delete('me');
+              close(); toast('Profile saved.'); showProfile('me', currentView.tab || 'posts', {useCache: !!res.profile});
             } catch (err) { btn.disabled = false; toast(err.message); }
           };
         }
@@ -482,6 +505,12 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
                 await api('/api/community/posts/' + encodeURIComponent(postId), {method:'DELETE'});
                 postCache.delete(postId);
                 posts = posts.filter(p => p._id !== postId);
+                for (const [k, v] of feedCache) feedCache.set(k, {...v, posts: v.posts.filter(p => p._id !== postId)});
+                const cachedMe = profileCache.get('me');
+                if (cachedMe) {
+                  cachedMe.data = {...cachedMe.data, profile: {...cachedMe.data.profile, posts: Math.max(0, (cachedMe.data.profile.posts || 0) - 1)}, posts: (cachedMe.data.posts || []).filter(p => p._id !== postId)};
+                  cachedMe.at = Date.now();
+                }
                 toast('Post deleted.');
                 await refreshCurrentView(true);
               }
@@ -730,11 +759,27 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
             mediaUrl = uploaded.secure_url;
             setProg(100, 'Publishing post…');
           }
-          await api('/api/community/posts', {method:'POST', body:JSON.stringify({caption, mediaUrl, mediaType, groupId:selectedGroup, ...(poll ? {poll} : {})})});
+          const created = await api('/api/community/posts', {method:'POST', body:JSON.stringify({caption, mediaUrl, mediaType, groupId:selectedGroup, ...(poll ? {poll} : {})})});
+          if (created.post) {
+            const newPost = created.post;
+            postCache.set(newPost._id, newPost);
+            if (activeGroup === 'all' || newPost.groupId === activeGroup) {
+              posts = [newPost, ...posts.filter(p => p._id !== newPost._id)];
+              feedCache.set(activeGroup, {posts, next: nextCursor, at: Date.now()});
+            }
+            feedCache.delete('all');
+            if (newPost.groupId && newPost.groupId !== activeGroup) feedCache.delete(newPost.groupId);
+            meInfo.points = (Number(meInfo.points) || 0) + 10;
+            const cachedMe = profileCache.get('me');
+            if (cachedMe) {
+              cachedMe.data = {...cachedMe.data, profile: {...cachedMe.data.profile, posts: (cachedMe.data.profile.posts || 0) + 1, points: (cachedMe.data.profile.points || 0) + 10}, posts: [newPost, ...(cachedMe.data.posts || [])]};
+              cachedMe.at = Date.now();
+            }
+          }
           closeComposer();
           toast('Your post is live!');
-          if (currentView.name === 'profile') await showProfile('me', 'posts');
-          else await render();
+          if (currentView.name === 'profile') await showProfile('me', 'posts', {useCache: true});
+          else await render({skipFetch: !!created.post});
         } catch (err) {
           progWrap.hidden = true;
           showCompError(err.message || 'Could not post right now. Please try again.');
@@ -879,26 +924,37 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
 
     const refreshCurrentView = async (afterDelete = false) => {
       if (currentView.name === 'profile' || currentView.name === 'user-profile') {
-        await showProfile(currentView.id || 'me', currentView.tab || 'posts');
+        await showProfile(currentView.id || 'me', currentView.tab || 'posts', {useCache: afterDelete});
       } else if (currentView.name === 'saved') await showSaved();
-      else if (currentView.name === 'post') { if (afterDelete) await render(); else await showPost(currentView.id); }
+      else if (currentView.name === 'post') { if (afterDelete) await render({skipFetch: true}); else await showPost(currentView.id); }
       else if (currentView.name === 'moderation') await showModeration();
       else if (currentView.name === 'hidden') await showHidden();
-      else await loadFeed(false);
+      else await render({skipFetch: afterDelete});
+    };
+
+    const renderFeedCards = (target, more) => {
+      if (!target) return;
+      target.innerHTML = posts.length
+        ? posts.map(p => postCard(p, {showTopComment: true})).join('')
+        : '<div class="md-empty-card"><strong>No posts here yet!</strong><p>Share a photo, question, or poll to start the conversation.</p></div>';
+      if (more) more.hidden = !nextCursor;
     };
 
     // --- Feed Screen (Screenshots 1 & 2) ---
-    const render = async () => {
+    const render = async ({skipFetch = false, silent = false} = {}) => {
       currentView = {name: 'home', id: null, tab: 'posts'};
+      setCommunityHash('');
       const activeG = activeGroup !== 'all' ? groupById(activeGroup) : null;
       const dot = unreadCount > 0 ? `<span class="md-float-dot" aria-label="${unreadCount} unread">${unreadCount > 9 ? '9+' : unreadCount}</span>` : '';
+      const cached = feedCache.get(activeGroup);
+      if (!skipFetch && cached && !posts.length) { posts = cached.posts; nextCursor = cached.next; }
       screen.innerHTML = `<section class="md-community">
         <header class="md-community-head"><h1>Community</h1></header>
         <div class="md-community-subbar">
           <button type="button" class="md-pill-btn${activeG ? ' is-active' : ''}" id="community-explore-groups">${ICONS.search} <span>${activeG ? esc(activeG.emoji + ' ' + activeG.name) : 'Explore Groups'}</span></button>
           ${activeG ? '<button type="button" class="md-pill-btn is-clear" id="community-clear-group" aria-label="Show all groups">×</button>' : ''}
         </div>
-        <div id="community-feed" class="md-community-feed"><p class="md-community-loading">Loading posts…</p></div>
+        <div id="community-feed" class="md-community-feed">${posts.length && (skipFetch || cached) ? posts.map(p => postCard(p, {showTopComment: true})).join('') : '<p class="md-community-loading">Loading posts…</p>'}</div>
         <button id="community-more" class="md-community-more" type="button" hidden>Load more posts</button>
         <div class="md-floating-row">
           <button type="button" class="md-float-avatar" data-open-profile="me" aria-label="Open my profile">${avatarContent(meInfo.displayName, meInfo.avatarUrl)}${dot}</button>
@@ -906,22 +962,27 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
         </div>
       </section>`;
       screen.querySelector('#community-explore-groups')?.addEventListener('click', async () => {
+        openGroupsSheet({mode:'filter', selected:activeGroup, onSelect:id => { activeGroup = id; const c = feedCache.get(id); posts = c ? c.posts : []; nextCursor = c ? c.next : null; render({silent: !!c}); }});
         try { const gData = await api('/api/community/groups'); if (gData.groups?.length) groups = gData.groups; } catch {}
-        openGroupsSheet({mode:'filter', selected:activeGroup, onSelect:id => { activeGroup = id; render(); }});
       });
-      screen.querySelector('#community-clear-group')?.addEventListener('click', () => { activeGroup = 'all'; render(); });
+      screen.querySelector('#community-clear-group')?.addEventListener('click', () => { activeGroup = 'all'; const c = feedCache.get('all'); posts = c ? c.posts : []; nextCursor = c ? c.next : null; render({silent: !!c}); });
       screen.querySelector('#community-compose-open')?.addEventListener('click', () => openComposer());
       screen.querySelector('#community-more')?.addEventListener('click', () => loadFeed(true));
-      await loadFeed(false);
+      if (skipFetch) {
+        const more = document.querySelector('#community-more');
+        if (more) more.hidden = !nextCursor;
+        return;
+      }
+      await loadFeed(false, {silent: silent || !!cached});
     };
 
-    async function loadFeed(append = false) {
+    async function loadFeed(append = false, {silent = false} = {}) {
       const target = document.querySelector('#community-feed');
       const more = document.querySelector('#community-more');
       if (!target || feedLoading) return;
       if (append && !nextCursor) return;
       feedLoading = true;
-      if (more) { more.disabled = true; more.textContent = 'Loading…'; }
+      if (more && append) { more.disabled = true; more.textContent = 'Loading…'; }
       try {
         const params = new URLSearchParams();
         if (append && nextCursor) params.set('cursor', nextCursor);
@@ -929,13 +990,11 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
         const data = await api('/api/community/posts' + (params.toString() ? '?' + params.toString() : ''));
         posts = append ? posts.concat(data.posts || []) : (data.posts || []);
         nextCursor = data.next || null;
-        target.innerHTML = posts.length
-          ? posts.map(p => postCard(p, {showTopComment: true})).join('')
-          : '<div class="md-empty-card"><strong>No posts here yet!</strong><p>Share a photo, question, or poll to start the conversation.</p></div>';
-        if (more) more.hidden = !nextCursor;
+        if (!append) feedCache.set(activeGroup, {posts, next: nextCursor, at: Date.now()});
+        renderFeedCards(target, more);
       } catch (error) {
-        if (!append) target.innerHTML = '<div class="md-empty-card"><p>' + esc(error.message) + '</p></div>';
-        else toast(error.message);
+        if (!append && !silent) target.innerHTML = '<div class="md-empty-card"><p>' + esc(error.message) + '</p></div>';
+        else if (!silent) toast(error.message);
         if (more) more.hidden = !nextCursor;
       } finally {
         feedLoading = false;
@@ -945,18 +1004,22 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
 
     async function showPost(postId) {
       currentView = {name: 'post', id: postId, tab: 'posts'};
+      setCommunityHash('post/' + encodeURIComponent(postId));
       try {
-        const data = await api('/api/community/posts/' + encodeURIComponent(postId));
+        const cached = postCache.get(postId);
+        if (cached) {
+          screen.innerHTML = `<section class="md-community"><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><b style="font-size:17px">Post</b><span style="width:40px"></span></header><div class="md-community-feed">${postCard(cached, {showTopComment: false})}</div></section>`;
+        }
+        const data = cached ? {post: cached} : await api('/api/community/posts/' + encodeURIComponent(postId));
+        if (!cached) {
+          screen.innerHTML = `<section class="md-community"><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><b style="font-size:17px">Post</b><span style="width:40px"></span></header><div class="md-community-feed">${postCard(data.post, {showTopComment: false})}</div></section>`;
+        }
         if (!viewedPosts.has(postId)) {
           viewedPosts.add(postId);
           api('/api/community/posts/' + encodeURIComponent(postId) + '/view', {method:'POST', body:'{}'}).then(v => {
             if (v?.viewCount) { data.post.viewCount = v.viewCount; setCommentCountOnCard(postId, data.post.commentCount || 0); }
           }).catch(() => {});
         }
-        screen.innerHTML = `<section class="md-community">
-          <header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><b style="font-size:17px">Post</b><span style="width:40px"></span></header>
-          <div class="md-community-feed">${postCard(data.post, {showTopComment: false})}</div>
-        </section>`;
         const box = document.querySelector('#comments-' + CSS.escape(postId));
         if (box) {
           box.hidden = false;
@@ -974,84 +1037,91 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
     }
 
     // --- Profile Page (Screenshot 4) ---
-    async function showProfile(id = 'me', tab = 'posts') {
+    async function showProfile(id = 'me', tab = 'posts', {useCache = false, existingData = null} = {}) {
       const own = id === 'me' || id === currentUser;
+      const cacheKey = own ? 'me' : id;
       currentView = {name: own ? 'profile' : 'user-profile', id, tab};
-      try {
-        const data = await api(id === 'me' ? '/api/community/profile/me' : '/api/community/users/' + encodeURIComponent(id));
+      setCommunityHash(own ? (tab === 'posts' ? 'profile' : 'profile/' + tab) : 'user/' + encodeURIComponent(id));
+
+      const paintProfile = (data, isTabSwitchOnly = false) => {
         const p = data.profile;
-        const isMe = id === 'me' || p._id === currentUser;
+        const isMe = own || p._id === currentUser;
         if (isMe) meInfo = {displayName: p.displayName, avatarUrl: p.avatarUrl, points: p.points || 0, nextMilestone: p.nextMilestone || 200};
         const points = Number(p.points) || 0;
         const milestone = Number(p.nextMilestone) || 200;
         const pct = Math.min(100, Math.round((points / milestone) * 100));
         const badge = isMe && unreadCount > 0 ? `<span class="md-tab-badge">${unreadCount > 99 ? '99+' : unreadCount}</span>` : '';
 
-        screen.innerHTML = `<section class="md-community">
-          <header class="md-profile-top">
-            <button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button>
-            <button type="button" class="md-icon-btn" id="md-profile-menu" aria-label="Menu">⋮</button>
-          </header>
-          <div class="md-profile-hero">
-            <div class="md-profile-row">
-              <div class="md-avatar-wrap">
-                <div class="md-post-avatar lg">${avatarContent(p.displayName, p.avatarUrl)}</div>
-                ${isMe ? '<button type="button" class="md-avatar-plus" id="md-avatar-edit" aria-label="Edit profile photo">+</button>' : ''}
+        if (!isTabSwitchOnly || !screen.querySelector('#md-profile-body')) {
+          screen.innerHTML = `<section class="md-community">
+            <header class="md-profile-top">
+              <button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button>
+              <button type="button" class="md-icon-btn" id="md-profile-menu" aria-label="Menu">⋮</button>
+            </header>
+            <div class="md-profile-hero">
+              <div class="md-profile-row">
+                <div class="md-avatar-wrap">
+                  <div class="md-post-avatar lg">${avatarContent(p.displayName, p.avatarUrl)}</div>
+                  ${isMe ? '<button type="button" class="md-avatar-plus" id="md-avatar-edit" aria-label="Edit profile photo">+</button>' : ''}
+                </div>
+                <div class="md-profile-info">
+                  <div class="md-profile-name-row">
+                    <h1>${esc(p.displayName || 'Mealday cook')}</h1>
+                    <button type="button" class="md-points-pill" id="md-points-info">${points} / ${milestone} points ${ICONS.info}</button>
+                  </div>
+                  <div class="md-points-bar"><div class="md-points-fill" style="width:${pct}%"></div></div>
+                  <div class="md-profile-stats">
+                    <span><b>${p.posts || 0}</b>Posts</span>
+                    <span><b>${p.followers || 0}</b>Followers</span>
+                    <span><b>${p.following || 0}</b>Following</span>
+                  </div>
+                </div>
               </div>
-              <div class="md-profile-info">
-                <div class="md-profile-name-row">
-                  <h1>${esc(p.displayName || 'Mealday cook')}</h1>
-                  <button type="button" class="md-points-pill" id="md-points-info">${points} / ${milestone} points ${ICONS.info}</button>
-                </div>
-                <div class="md-points-bar"><div class="md-points-fill" style="width:${pct}%"></div></div>
-                <div class="md-profile-stats">
-                  <span><b>${p.posts || 0}</b>Posts</span>
-                  <span><b>${p.followers || 0}</b>Followers</span>
-                  <span><b>${p.following || 0}</b>Following</span>
-                </div>
+              ${p.bio ? `<p class="md-profile-bio">${esc(p.bio)}</p>` : ''}
+              <div class="md-profile-btns">
+                ${isMe
+                  ? `${!p.bio ? '<button type="button" class="md-pill-btn" id="md-add-bio">+ Add a bio</button>' : ''}<button type="button" class="md-pill-btn" id="md-edit-profile">Edit profile</button>`
+                  : `<button type="button" class="md-pill-btn${p.isFollowing ? ' is-active' : ''}" id="profile-follow">${p.isFollowing ? 'Following' : 'Follow'}</button><button type="button" class="md-pill-btn" id="profile-block">${p.blocked ? 'Unblock' : 'Block'}</button>`}
               </div>
             </div>
-            ${p.bio ? `<p class="md-profile-bio">${esc(p.bio)}</p>` : ''}
-            <div class="md-profile-btns">
-              ${isMe
-                ? `${!p.bio ? '<button type="button" class="md-pill-btn" id="md-add-bio">+ Add a bio</button>' : ''}<button type="button" class="md-pill-btn" id="md-edit-profile">Edit profile</button>`
-                : `<button type="button" class="md-pill-btn${p.isFollowing ? ' is-active' : ''}" id="profile-follow">${p.isFollowing ? 'Following' : 'Follow'}</button><button type="button" class="md-pill-btn" id="profile-block">${p.blocked ? 'Unblock' : 'Block'}</button>`}
+            <div class="md-profile-tabs" role="tablist">
+              <button type="button" class="md-profile-tab${tab === 'posts' ? ' is-active' : ''}" data-ptab="posts">Posts</button>
+              <button type="button" class="md-profile-tab${tab === 'comments' ? ' is-active' : ''}" data-ptab="comments">Comments</button>
+              ${isMe ? `<button type="button" class="md-profile-tab${tab === 'notifications' ? ' is-active' : ''}" data-ptab="notifications">Notifications${badge}</button>` : ''}
             </div>
-          </div>
-          <div class="md-profile-tabs" role="tablist">
-            <button type="button" class="md-profile-tab${tab === 'posts' ? ' is-active' : ''}" data-ptab="posts">Posts</button>
-            <button type="button" class="md-profile-tab${tab === 'comments' ? ' is-active' : ''}" data-ptab="comments">Comments</button>
-            ${isMe ? `<button type="button" class="md-profile-tab${tab === 'notifications' ? ' is-active' : ''}" data-ptab="notifications">Notifications${badge}</button>` : ''}
-          </div>
-          <div id="md-profile-body"></div>
-        </section>`;
-
-        screen.querySelector('#md-profile-menu').onclick = openProfileMenuSheet;
-        screen.querySelector('#md-points-info').onclick = () => openPointsSheet(p);
-        screen.querySelector('#md-avatar-edit')?.addEventListener('click', () => openEditProfileSheet(p));
-        screen.querySelector('#md-add-bio')?.addEventListener('click', () => openEditProfileSheet(p));
-        screen.querySelector('#md-edit-profile')?.addEventListener('click', () => openEditProfileSheet(p));
-        screen.querySelector('#profile-follow')?.addEventListener('click', async () => {
-          try { const r = await api('/api/community/users/' + encodeURIComponent(id) + '/follow', {method:'POST', body:'{}'}); toast(r.following ? 'Following' : 'Unfollowed'); showProfile(id, tab); }
-          catch (err) { toast(err.message); }
-        });
-        screen.querySelector('#profile-block')?.addEventListener('click', () => {
-          openConfirm({
-            title: p.blocked ? 'Unblock this cook?' : 'Block this cook?',
-            message: p.blocked ? 'You will be able to see each other’s posts again.' : 'You will no longer see each other’s posts or interact.',
-            confirmLabel: p.blocked ? 'Unblock' : 'Block',
-            danger: !p.blocked,
-            onConfirm: async () => { const r = await api('/api/community/users/' + encodeURIComponent(id) + '/block', {method:'POST', body:'{}'}); toast(r.blocked ? 'User blocked' : 'User unblocked'); showProfile(id, tab); }
+            <div id="md-profile-body"></div>
+          </section>`;
+          screen.querySelector('#md-profile-menu').onclick = openProfileMenuSheet;
+          screen.querySelector('#md-points-info').onclick = () => openPointsSheet(p);
+          screen.querySelector('#md-avatar-edit')?.addEventListener('click', () => openEditProfileSheet(p));
+          screen.querySelector('#md-add-bio')?.addEventListener('click', () => openEditProfileSheet(p));
+          screen.querySelector('#md-edit-profile')?.addEventListener('click', () => openEditProfileSheet(p));
+          screen.querySelector('#profile-follow')?.addEventListener('click', async () => {
+            try { const r = await api('/api/community/users/' + encodeURIComponent(id) + '/follow', {method:'POST', body:'{}'}); toast(r.following ? 'Following' : 'Unfollowed'); profileCache.delete(cacheKey); showProfile(id, tab); }
+            catch (err) { toast(err.message); }
           });
-        });
-        screen.querySelectorAll('[data-ptab]').forEach(btn => {
-          btn.onclick = () => showProfile(id, btn.dataset.ptab);
-        });
+          screen.querySelector('#profile-block')?.addEventListener('click', () => {
+            openConfirm({
+              title: p.blocked ? 'Unblock this cook?' : 'Block this cook?',
+              message: p.blocked ? 'You will be able to see each other’s posts again.' : 'You will no longer see each other’s posts or interact.',
+              confirmLabel: p.blocked ? 'Unblock' : 'Block',
+              danger: !p.blocked,
+              onConfirm: async () => { const r = await api('/api/community/users/' + encodeURIComponent(id) + '/block', {method:'POST', body:'{}'}); toast(r.blocked ? 'User blocked' : 'User unblocked'); profileCache.delete(cacheKey); showProfile(id, tab); }
+            });
+          });
+          screen.querySelectorAll('[data-ptab]').forEach(btn => {
+            btn.onclick = () => showProfile(id, btn.dataset.ptab, {useCache: true, existingData: data});
+          });
+        } else {
+          screen.querySelectorAll('[data-ptab]').forEach(btn => btn.classList.toggle('is-active', btn.dataset.ptab === tab));
+        }
 
         const body = screen.querySelector('#md-profile-body');
         if (tab === 'posts') {
           if (data.posts?.length) {
             body.innerHTML = `<div class="md-community-feed">${data.posts.map(post => postCard(post, {showTopComment: false})).join('')}</div>`;
+          } else if (data.loading) {
+            body.innerHTML = '<p class="md-community-loading">Loading posts…</p>';
           } else if (isMe) {
             body.innerHTML = `<div class="md-profile-empty">${ICONS.bubbles}<p>Share your first ideas with the community!</p><button type="button" class="md-pill-btn" id="empty-create-post">Create a post</button><button type="button" class="md-pill-btn" id="empty-create-poll">Create a poll</button></div>`;
             body.querySelector('#empty-create-post').onclick = () => openComposer({withPoll: false});
@@ -1061,17 +1131,17 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
           }
         } else if (tab === 'comments') {
           body.innerHTML = '<p class="md-community-loading">Loading comments…</p>';
-          try {
-            const cData = await api('/api/community/users/' + encodeURIComponent(isMe ? 'me' : id) + '/comments');
+          api('/api/community/users/' + encodeURIComponent(isMe ? 'me' : id) + '/comments').then(cData => {
+            if (currentView.tab !== 'comments') return;
             const rows = cData.comments || [];
             body.innerHTML = rows.length
               ? rows.map(c => `<button type="button" class="md-comment-history-item" data-notif-post="${esc(c.postId)}"><small>On ${esc(c.postAuthor || 'a post')}${c.postCaption ? ' · "' + esc(c.postCaption) + '"' : ''}</small><p>${esc(c.text)}</p><span>${esc(relativeTime(c.createdAt))}</span></button>`).join('')
               : `<div class="md-profile-empty">${ICONS.bubbles}<p>No comments yet.</p></div>`;
-          } catch (err) { body.innerHTML = `<div class="md-empty-card"><p>${esc(err.message)}</p></div>`; }
+          }).catch(err => { body.innerHTML = `<div class="md-empty-card"><p>${esc(err.message)}</p></div>`; });
         } else if (tab === 'notifications' && isMe) {
           body.innerHTML = '<p class="md-community-loading">Loading notifications…</p>';
-          try {
-            const nData = await api('/api/community/notifications');
+          api('/api/community/notifications').then(nData => {
+            if (currentView.tab !== 'notifications') return;
             const rows = nData.notifications || [];
             unreadCount = typeof nData.unreadCount === 'number' ? nData.unreadCount : rows.filter(n => !n.readAt).length;
             const listHtml = rows.length
@@ -1095,13 +1165,30 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
                 toast('Activity marked as read.');
               } catch (err) { btn.disabled = false; toast(err.message); }
             });
-          } catch (err) { body.innerHTML = `<div class="md-empty-card"><p>${esc(err.message)}</p></div>`; }
+          }).catch(err => { body.innerHTML = `<div class="md-empty-card"><p>${esc(err.message)}</p></div>`; });
         }
-      } catch (error) { toast(error.message); }
+      };
+
+      if (existingData) { paintProfile(existingData, true); return; }
+      const cached = profileCache.get(cacheKey);
+      if (cached) {
+        paintProfile(cached.data, false);
+        if (useCache && Date.now() - cached.at < 30000) return;
+      } else if (own) {
+        paintProfile({loading: true, profile: {_id: currentUser, displayName: meInfo.displayName, avatarUrl: meInfo.avatarUrl, bio: '', posts: 0, followers: 0, following: 0, points: meInfo.points || 0, nextMilestone: meInfo.nextMilestone || 200}, posts: []}, false);
+      } else {
+        screen.innerHTML = `<section class="md-community"><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><span></span></header><p class="md-community-loading">Loading profile…</p></section>`;
+      }
+      try {
+        const data = await api(own ? '/api/community/profile/me' : '/api/community/users/' + encodeURIComponent(id));
+        profileCache.set(cacheKey, {data, at: Date.now()});
+        if (currentView.name === (own ? 'profile' : 'user-profile') && currentView.id === id) paintProfile(data, false);
+      } catch (error) { if (!cached) toast(error.message); }
     }
 
     async function showSaved() {
       currentView = {name: 'saved', id: null, tab: 'posts'};
+      setCommunityHash('saved');
       try {
         const data = await api('/api/community/saved');
         screen.innerHTML = `<section class="md-community">
@@ -1113,6 +1200,7 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
 
     async function showModeration() {
       currentView = {name: 'moderation', id: null, tab: 'posts'};
+      setCommunityHash('moderation');
       try {
         const data = await api('/api/community/admin/reports');
         const cards = (data.reports || []).map(r => {
@@ -1135,6 +1223,7 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
 
     async function showHidden() {
       currentView = {name: 'hidden', id: null, tab: 'posts'};
+      setCommunityHash('hidden');
       try {
         const data = await api('/api/community/admin/hidden');
         screen.innerHTML = `<section class="md-community">
@@ -1335,34 +1424,111 @@ body[data-view="community"] #screen{background:#fff8e9!important;width:100%!impo
       }
     });
 
-    button.addEventListener('click', async () => {
-      document.body.dataset.view = 'community';
-      nav.querySelectorAll('button').forEach(b => {
-        const active = b === button;
-        b.classList.toggle('active', active);
-        if (active) b.setAttribute('aria-current', 'page');
-        else b.removeAttribute('aria-current');
-      });
+    const loadCommunityBootstrap = async () => {
       try {
-        const account = await fetch('/api/account', {credentials:'same-origin'}).then(r => r.json());
-        csrf = account.csrf || '';
-        currentUser = account.user?.id || null;
-        if (!account.user) {
-          screen.innerHTML = '<section style="padding:35px 16px"><h1>Join the Mealday Community</h1><p style="color:#62685f;line-height:1.6;margin:12px 0 20px">Sign in to share your dishes, vote in polls, and join the conversation.</p><button class="button" id="community-login">Go to sign in</button></section>';
-          document.querySelector('#community-login').onclick = () => location.hash = '#login';
-          return;
+        const res = await fetch('/api/community/bootstrap', {credentials:'same-origin'});
+        if (res.ok) {
+          const data = await res.json();
+          if (!data.signedIn || !data.user) return {signedIn: false};
+          csrf = data.csrf || '';
+          currentUser = data.user.id || null;
+          isAdmin = !!data.admin;
+          unreadCount = typeof data.unreadCount === 'number' ? data.unreadCount : 0;
+          if (Array.isArray(data.groups) && data.groups.length) groups = data.groups;
+          if (data.me) meInfo = {...meInfo, ...data.me};
+          if (Array.isArray(data.posts)) {
+            posts = data.posts;
+            nextCursor = data.next || null;
+            feedCache.set('all', {posts, next: nextCursor, at: Date.now()});
+          }
+          sessionReady = true;
+          return {signedIn: true, hasFeed: Array.isArray(data.posts)};
         }
-        const status = await api('/api/community/session');
-        isAdmin = !!status.admin;
-        unreadCount = typeof status.unreadCount === 'number' ? status.unreadCount : 0;
-        if (Array.isArray(status.groups) && status.groups.length) groups = status.groups;
-        if (status.me) meInfo = {...meInfo, ...status.me};
-        await render();
-      } catch (error) {
-        screen.textContent = error.message;
+      } catch {}
+      // Legacy fallback if /api/community/bootstrap is unavailable.
+      const account = await fetch('/api/account', {credentials:'same-origin'}).then(r => r.json());
+      csrf = account.csrf || '';
+      currentUser = account.user?.id || null;
+      if (!account.user) return {signedIn: false};
+      const [status, feed] = await Promise.all([
+        api('/api/community/session'),
+        api('/api/community/posts').catch(() => null)
+      ]);
+      isAdmin = !!status.admin;
+      unreadCount = typeof status.unreadCount === 'number' ? status.unreadCount : 0;
+      if (Array.isArray(status.groups) && status.groups.length) groups = status.groups;
+      if (status.me) meInfo = {...meInfo, ...status.me};
+      if (feed && Array.isArray(feed.posts)) {
+        posts = feed.posts;
+        nextCursor = feed.next || null;
+        feedCache.set('all', {posts, next: nextCursor, at: Date.now()});
+      }
+      sessionReady = true;
+      return {signedIn: true, hasFeed: !!(feed && Array.isArray(feed.posts))};
+    };
+
+    const showSignInGate = () => {
+      screen.innerHTML = '<section style="padding:35px 16px"><h1>Join the Mealday Community</h1><p style="color:#62685f;line-height:1.6;margin:12px 0 20px">Sign in to share your dishes, vote in polls, and join the conversation.</p><button class="button" id="community-login">Go to sign in</button></section>';
+      document.querySelector('#community-login').onclick = () => location.hash = '#login';
+    };
+
+    const openCommunityRoute = async (hash = location.hash) => {
+      markNavActive();
+      const target = hash.replace(/^#community\/?/, '');
+      if (!sessionReady) {
+        if (posts.length) render({skipFetch: true});
+        else screen.innerHTML = `<section class="md-community"><header class="md-community-head"><h1>Community</h1></header><p class="md-community-loading">Loading posts…</p></section>`;
+        try {
+          const boot = await loadCommunityBootstrap();
+          if (!boot.signedIn) return showSignInGate();
+          if (target === 'profile') return showProfile('me', 'posts');
+          if (target === 'profile/comments') return showProfile('me', 'comments');
+          if (target === 'profile/notifications') return showProfile('me', 'notifications');
+          if (target === 'saved') return showSaved();
+          if (target === 'moderation') return showModeration();
+          if (target === 'hidden') return showHidden();
+          if (target.startsWith('post/')) return showPost(decodeURIComponent(target.slice(5)));
+          if (target.startsWith('user/')) return showProfile(decodeURIComponent(target.slice(5)), 'posts');
+          await render({skipFetch: boot.hasFeed});
+        } catch (error) {
+          screen.textContent = error.message;
+        }
+        main?.focus({preventScroll: true});
+        return;
+      }
+      if (target === 'profile') await showProfile('me', 'posts');
+      else if (target === 'profile/comments') await showProfile('me', 'comments');
+      else if (target === 'profile/notifications') await showProfile('me', 'notifications');
+      else if (target === 'saved') await showSaved();
+      else if (target === 'moderation') await showModeration();
+      else if (target === 'hidden') await showHidden();
+      else if (target.startsWith('post/')) await showPost(decodeURIComponent(target.slice(5)));
+      else if (target.startsWith('user/')) await showProfile(decodeURIComponent(target.slice(5)), 'posts');
+      else {
+        const cached = feedCache.get(activeGroup);
+        if (cached) { posts = cached.posts; nextCursor = cached.next; render({skipFetch: true}); loadFeed(false, {silent: true}); }
+        else await render();
       }
       main?.focus({preventScroll: true});
+    };
+
+    button.addEventListener('click', () => {
+      setCommunityHash('');
+      openCommunityRoute('#community');
     });
+
+    // Restore Community route immediately after a page refresh when URL hash is #community...
+    if (location.hash === '#community' || location.hash.startsWith('#community/')) {
+      const savedHash = location.hash;
+      const restoreWhenReady = (tries = 0) => {
+        if (window.mealdayStarted || tries >= 60) {
+          openCommunityRoute(savedHash);
+        } else {
+          setTimeout(() => restoreWhenReady(tries + 1), 25);
+        }
+      };
+      restoreWhenReady();
+    }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 0), {once: true});
   else setTimeout(start, 0);
