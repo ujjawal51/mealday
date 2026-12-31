@@ -4,6 +4,7 @@ import {chromium} from 'playwright';
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+ page.on('dialog',dialog=>dialog.accept('inappropriate'));
  let posts=[{_id:'post-1',userId:'u2',author:{id:'u2',name:'Home Cook'},caption:'My homemade biryani',mediaUrl:'https://res.cloudinary.com/demo/image/upload/v1/mealday/community/u2/biryani.jpg',mediaType:'image',createdAt:new Date().toISOString(),liked:false,saved:false,likeCount:2,commentCount:0}];
  let comments=[],feedPages=0,following=false,reported=false,uploaded=false,profileSaved=false,moderated=false,restored=false;
  await page.route('**/*',async route=>{
@@ -20,6 +21,7 @@ try{
   if(path==='/api/account'&&method==='GET')return reply({user:{id:'u1',email:'tester@example.com'},csrf:'test-csrf'});
   if(path==='/api/community/profile/me'&&method==='GET')return reply({admin:true,profile:{_id:'u1',username:'tester',displayName:'Test Cook',bio:'I love cooking',avatarUrl:'',followers:2,following:1,posts:1},posts:[]});
   if(path==='/api/community/profile'&&method==='PATCH'){profileSaved=true;return reply({profile:{username:body.username,displayName:body.displayName,bio:body.bio,avatarUrl:''}});}
+  if(path==='/api/community/upload-signature'&&method==='POST')return reply({cloudName:'demo',apiKey:'test-key',timestamp:123,folder:'mealday/community/u1',signature:'test-signature',resourceType:'image'});
   if(path==='/api/community/posts'&&method==='GET'){
    feedPages++;
    if(url.searchParams.has('cursor'))return reply({posts:[],next:null});
@@ -82,6 +84,6 @@ try{
  await page.locator('[data-restore="hidden-1"]').click();
  assert.equal(restored,true);
  assert.equal(reported,true);
- assert.equal(following,false);
+ assert.equal(following,true);
  console.log('Community mobile browser regression passed: feed pagination, text/media posting, likes, saves, comments, reports, profiles, notifications and moderation.');
 }finally{await browser.close();}
