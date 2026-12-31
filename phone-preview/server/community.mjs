@@ -19,9 +19,9 @@ export function validateCommunityPost(input,user){
   if(mediaUrl){
     const expectedType=mediaType==='video'?'video':'image';
     const owner=String(user._id).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
-    const ownedPrefix='https://res.cloudinary.com/'+cloudName+'/'+expectedType+'/upload/';
-    const publicIdPath='/mealday/community/'+owner+'/';
-    if(!mediaUrl.startsWith(ownedPrefix)||!mediaUrl.includes(publicIdPath))
+    let parsed,publicId='';
+    try{parsed=new URL(mediaUrl);const prefix='/'+cloudName+'/'+expectedType+'/upload/';if(parsed.origin==='https://res.cloudinary.com'&&parsed.pathname.startsWith(prefix)){publicId=parsed.pathname.slice(prefix.length).replace(/^v\\d+\\//,'');}}catch{}
+    if(!parsed||parsed.origin!=='https://res.cloudinary.com'||parsed.search||parsed.hash||!publicId.startsWith('mealday/community/'+owner+'/'))
       throw Object.assign(Error('Upload your media to your own Mealday folder first.'),{status:400});
   }
   return {_id:randomUUID(),userId:String(user._id),author:safeUser(user),caption,mediaUrl,mediaType,recipeId:clean(input.recipeId,100),createdAt:new Date(),likes:[],comments:[]};
