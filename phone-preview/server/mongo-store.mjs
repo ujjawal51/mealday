@@ -23,8 +23,11 @@ export async function connectStore(uri,dbName){
   const communityProfiles=db.collection('community_profiles'),communityFollows=db.collection('community_follows');
   const communitySaves=db.collection('community_saves'),communityNotifications=db.collection('community_notifications');
   const communityReports=db.collection('community_reports'),communityBlocks=db.collection('community_blocks');
+  const communityLikes=db.collection('community_likes'),communityCommentsData=db.collection('community_comments');
   await Promise.all([
-    community.createIndex({createdAt:-1,_id:-1}),community.createIndex({userId:1,createdAt:-1}),
+    community.createIndex({status:1,createdAt:-1,_id:-1}),community.createIndex({userId:1,createdAt:-1}),
+    communityLikes.createIndex({postId:1,userId:1},{unique:true}),communityLikes.createIndex({postId:1}),
+    communityCommentsData.createIndex({postId:1,createdAt:-1}),
     communityFollows.createIndex({followerId:1,followingId:1},{unique:true}),
     communityProfiles.createIndex({username:1},{unique:true,sparse:true}),
     communitySaves.createIndex({userId:1,postId:1},{unique:true}),
@@ -56,30 +59,38 @@ export async function connectStore(uri,dbName){
       const rows=await community.find(filter).sort({createdAt:-1,_id:-1}).limit(Math.min(30,limit)+1).toArray();
       const page=rows.slice(0,Math.min(30,limit));
       const ids=page.map(p=>p._id);
-      const saved=await communitySaves.find({userId,postId:{$in:ids}},{projection:{postId:1}}).toArray();
-      const savedSet=new Set(saved.map(x=>x.postId));
-      return {posts:page.map(p=>({...p,liked:p.likes?.includes(userId)||false,saved:savedSet.has(p._id),likeCount:p.likes?.length||0,commentCount:p.comments?.length||0,likes:undefined,comments:undefined})),next:rows.length>page.length?Buffer.from(String(page.at(-1).createdAt.getTime())+'|'+page.at(-1)._id).toString('base64url'):null};
+      const [saved,likes,comments]=await Promise.all([
+        communitySaves.find({userId,postId:{$in:ids}},{projection:{postId:1}}).toArray(),
+        communityLikes.find({postId:{$in:ids}},{projection:{postId:1,userId:1}}).toArray(),
+        communityCommentsData.find({postId:{$in:ids}},{projection:{postId:1}}).toArray()
+      ]);
+      const savedSet=new Set(saved.map(x=>x.postId)),likedSet=new Set(likes.filter(x=>x.userId===userId).map(x=>x.postId));
+      const likeCounts=new Map(),commentCounts=new Map();
+      for(const x of likes)likeCounts.set(x.postId,(likeCounts.get(x.postId)||0)+1);
+      for(const x of comments)commentCounts.set(x.postId,(commentCounts.get(x.postId)||0)+1);
+      return {posts:page.map(p=>({...p,liked:likedSet.has(p._id),saved:savedSet.has(p._id),likeCount:likeCounts.get(p._id)||0,commentCount:commentCounts.get(p._id)||0,likes:undefined,comments:undefined})),next:rows.length>page.length?Buffer.from(String(page.at(-1).createdAt.getTime())+'|'+page.at(-1)._id).toString('base64url'):null};
     },
     async createCommunityPost(post){await community.insertOne({...post,status:'published',likes:[],comments:[]});},
     async toggleCommunityLike(postId,userId,actor){
-      const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});
-      if(!post)return null;
-      const liked=(post.likes||[]).includes(userId);
-      await community.updateOne({_id:postId},liked?{$pull:{likes:userId}}:{$addToSet:{likes:userId}});
-      if(!liked)await notify(post.userId,actor,'like',postId);
-      const fresh=await community.findOne({_id:postId},{projection:{likes:1,comments:1}});
-      return {liked:!liked,likeCount:fresh?.likes?.length||0,commentCount:fresh?.comments?.length||0};
+      const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});if(!post)return null;
+      const existing=await communityLikes.deleteOne({postId,userId});
+      let liked=false;
+      if(!existing.deletedCount){try{await communityLikes.insertOne({postId,userId,createdAt:new Date()});liked=true;}catch(error){if(error.code!==11000)throw error;liked=true;}}
+      if(liked)await notify(post.userId,actor,'like',postId);
+      return {liked,likeCount:await communityLikes.countDocuments({postId}),commentCount:await communityCommentsData.countDocuments({postId})};
     },
     async communityComments(postId){
-      const post=await community.findOne({_id:postId,status:{$in:[null,'published']}},{projection:{comments:1}});
-      return {comments:post?.comments||[]};
+      const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});
+      if(!post)return {comments:[]};
+      const comments=await communityCommentsData.find({postId}).sort({createdAt:-1}).limit(100).toArray();
+      return {comments:comments.reverse()};
     },
     async addCommunityComment(postId,comment){
-      const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});
-      if(!post)return null;
-      await community.updateOne({_id:postId},{$push:{comments:{$each:[comment],$slice:-100}}});
+      const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});if(!post)return null;
+      const record={_id:comment._id,postId,user:comment.user,text:comment.text,createdAt:comment.createdAt};
+      await communityCommentsData.insertOne(record);
       await notify(post.userId,comment.user,'comment',postId);
-      return {comment};
+      return {comment:record};
     },
     async communityProfile(userId,viewerId){const profile=await profileFor(userId);if(!profile)return null;return {...profile,isFollowing:viewerId!==userId?!!(await communityFollows.findOne({followerId:viewerId,followingId:userId})):false,blocked:!!(await communityBlocks.findOne({blockerId:viewerId,blockedId:userId}))};},
     async updateCommunityProfile(userId,patch){
@@ -109,7 +120,10 @@ export async function connectStore(uri,dbName){
       const ids=saves.map(s=>s.postId);
       const posts=await community.find({_id:{$in:ids},status:{$in:[null,'published']}}).toArray();
       const map=new Map(posts.map(p=>[p._id,p]));
-      return {posts:ids.map(id=>map.get(id)).filter(Boolean).map(p=>({...p,saved:true,liked:p.likes?.includes(userId)||false,likeCount:p.likes?.length||0,commentCount:p.comments?.length||0,likes:undefined,comments:undefined})),next:null};
+      const [likes,comments]=await Promise.all([communityLikes.find({postId:{$in:ids}},{projection:{postId:1,userId:1}}).toArray(),communityCommentsData.find({postId:{$in:ids}},{projection:{postId:1}}).toArray()]);
+      const likedSet=new Set(likes.filter(x=>x.userId===userId).map(x=>x.postId)),lc=new Map(),cc=new Map();
+      for(const x of likes)lc.set(x.postId,(lc.get(x.postId)||0)+1);for(const x of comments)cc.set(x.postId,(cc.get(x.postId)||0)+1);
+      return {posts:ids.map(id=>map.get(id)).filter(Boolean).map(p=>({...p,saved:true,liked:likedSet.has(p._id),likeCount:lc.get(p._id)||0,commentCount:cc.get(p._id)||0,likes:undefined,comments:undefined})),next:null};
     },
     async communityNotifications(userId){return {notifications:await communityNotifications.find({userId}).sort({createdAt:-1}).limit(50).toArray()};},
     async markCommunityNotificationsRead(userId){await communityNotifications.updateMany({userId,readAt:null},{$set:{readAt:new Date()}});return {ok:true};},
