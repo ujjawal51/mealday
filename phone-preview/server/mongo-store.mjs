@@ -70,7 +70,7 @@ export async function connectStore(uri,dbName){
       for(const x of comments)commentCounts.set(x.postId,(commentCounts.get(x.postId)||0)+1);
       return {posts:page.map(p=>({...p,liked:likedSet.has(p._id),saved:savedSet.has(p._id),likeCount:likeCounts.get(p._id)||0,commentCount:commentCounts.get(p._id)||0,likes:undefined,comments:undefined})),next:rows.length>page.length?Buffer.from(String(page.at(-1).createdAt.getTime())+'|'+page.at(-1)._id).toString('base64url'):null};
     },
-    async createCommunityPost(post){await community.insertOne({...post,status:'published',likes:[],comments:[]});},
+    async createCommunityPost(post){const profile=await communityProfiles.findOne({_id:post.userId});const author={...post.author,...(profile?.displayName?{name:profile.displayName}:{}),...(profile?.avatarUrl?{avatar:profile.avatarUrl}:{})};await community.insertOne({...post,author,status:'published',likes:[],comments:[]});},
     async toggleCommunityLike(postId,userId,actor){
       const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});if(!post)return null;
       const existing=await communityLikes.deleteOne({postId,userId});
@@ -113,6 +113,7 @@ export async function connectStore(uri,dbName){
       if(username)fields.username=username;
       try{await communityProfiles.updateOne({_id:String(userId)},{$set:fields,$setOnInsert:{createdAt:new Date()}},{upsert:true});}
       catch(error){if(error.code===11000)throw Object.assign(Error('That username is already taken.'),{status:409});throw error;}
+      await community.updateMany({userId:String(userId)},{$set:{'author.name':fields.displayName,'author.avatar':fields.avatarUrl}});
       return profileFor(userId);
     },
     async toggleCommunityFollow(targetId,followerId,actor){
@@ -170,7 +171,12 @@ export async function connectStore(uri,dbName){
     },
     async removeCommunityPost(postId,userId,isAdmin=false){
       const filter=isAdmin?{_id:postId}:{_id:postId,userId};
-      const result=await community.deleteOne(filter);if(result.deletedCount)await communityReports.updateMany({postId},{$set:{status:'dismissed',reviewedAt:new Date()}});return result.deletedCount>0;
+      const result=await community.deleteOne(filter);
+      if(result.deletedCount)await Promise.all([
+        communityLikes.deleteMany({postId}),communityCommentsData.deleteMany({postId}),communitySaves.deleteMany({postId}),
+        communityNotifications.deleteMany({postId}),communityReports.updateMany({postId},{$set:{status:'dismissed',reviewedAt:new Date()}})
+      ]);
+      return result.deletedCount>0;
     },
 
     close:()=>client.close(),
