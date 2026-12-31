@@ -32,7 +32,7 @@ export async function connectStore(uri,dbName){
     communityProfiles.createIndex({username:1},{unique:true,sparse:true}),
     communitySaves.createIndex({userId:1,postId:1},{unique:true}),
     communityNotifications.createIndex({userId:1,createdAt:-1}),
-    communityReports.createIndex({status:1,createdAt:1}),
+    communityReports.createIndex({status:1,createdAt:1}),communityReports.createIndex({postId:1,reporterId:1},{unique:true,partialFilterExpression:{status:'open'}}),
     communityBlocks.createIndex({blockerId:1,blockedId:1},{unique:true})
   ]);
   const notify=async(userId,actor,type,postId=null)=>{
@@ -151,7 +151,8 @@ export async function connectStore(uri,dbName){
       if(!await community.findOne({_id:postId}))return null;
       const existing=await communityReports.findOne({postId,reporterId,status:'open'});
       if(existing)return {reported:true,duplicate:true};
-      await communityReports.insertOne({_id:randomUUID(),postId,reporterId,reason,details,status:'open',createdAt:new Date()});
+      try{await communityReports.insertOne({_id:randomUUID(),postId,reporterId,reason,details,status:'open',createdAt:new Date()});}
+      catch(error){if(error.code===11000)return {reported:true,duplicate:true};throw error;}
       return {reported:true};
     },
     async communityModerationQueue(){return {reports:await communityReports.find({status:'open'}).sort({createdAt:1}).limit(100).toArray()};},
