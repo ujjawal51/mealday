@@ -93,6 +93,19 @@ export async function connectStore(uri,dbName){
       return {comment:record};
     },
     async communityProfile(userId,viewerId){const profile=await profileFor(userId);if(!profile)return null;return {...profile,isFollowing:viewerId!==userId?!!(await communityFollows.findOne({followerId:viewerId,followingId:userId})):false,blocked:!!(await communityBlocks.findOne({blockerId:viewerId,blockedId:userId}))};},
+    async communityUserPosts(userId,viewerId){
+      if(await communityBlocks.findOne({$or:[{blockerId:viewerId,blockedId:userId},{blockerId:userId,blockedId:viewerId}]}))return {posts:[]};
+      const page=await community.find({userId,status:{$in:[null,'published']}}).sort({createdAt:-1,_id:-1}).limit(30).toArray();
+      const ids=page.map(p=>p._id);
+      const [likes,comments,saved]=await Promise.all([
+        communityLikes.find({postId:{$in:ids}},{projection:{postId:1,userId:1}}).toArray(),
+        communityCommentsData.find({postId:{$in:ids}},{projection:{postId:1}}).toArray(),
+        communitySaves.find({userId:viewerId,postId:{$in:ids}},{projection:{postId:1}}).toArray()
+      ]);
+      const likedSet=new Set(likes.filter(x=>x.userId===viewerId).map(x=>x.postId)),savedSet=new Set(saved.map(x=>x.postId)),lc=new Map(),cc=new Map();
+      for(const x of likes)lc.set(x.postId,(lc.get(x.postId)||0)+1);for(const x of comments)cc.set(x.postId,(cc.get(x.postId)||0)+1);
+      return {posts:page.map(p=>({...p,liked:likedSet.has(p._id),saved:savedSet.has(p._id),likeCount:lc.get(p._id)||0,commentCount:cc.get(p._id)||0,likes:undefined,comments:undefined}))};
+    },
     async updateCommunityProfile(userId,patch){
       const username=String(patch.username||'').trim().toLowerCase();
       if(username&&!/^[a-z0-9_]{3,24}$/.test(username))throw Object.assign(Error('Username must be 3–24 characters: letters, numbers or underscore.'),{status:400});
