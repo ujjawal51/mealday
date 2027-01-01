@@ -668,7 +668,6 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
 
     const openShareSheet = post => {
       const shareUrl = location.origin + '/#community/post/' + encodeURIComponent(post._id);
-      const text = (post.caption ? post.caption.slice(0, 120) + '\n' : '') + 'Check this out on Mealday Community: ' + shareUrl;
       if (navigator.share) {
         navigator.share({title: 'Mealday Community', text: post.caption?.slice(0, 120) || 'Check this dish on Mealday', url: shareUrl}).catch(() => {});
         return;
@@ -677,7 +676,6 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         minimal: true,
         bodyHtml: `<div class="md-action-list">
           ${actionRowHtml({icon: ICONS.link, label: 'Copy link', attrs: 'id="md-share-copy"'})}
-          ${actionRowHtml({tag: 'a', icon: ICONS.msg, label: 'Share on WhatsApp', href: `https://wa.me/?text=${encodeURIComponent(text)}`, attrs: 'target="_blank" rel="noopener"'})}
         </div>`,
         onMount: (sheet, close) => {
           sheet.querySelector('#md-share-copy').onclick = async () => {
