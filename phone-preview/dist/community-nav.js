@@ -394,7 +394,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
     let currentUser = null, isAdmin = false, unreadCount = 0, sessionReady = false;
     let meInfo = {displayName: 'Mealday cook', avatarUrl: '', points: 0, nextMilestone: 200};
     let groups = DEFAULT_GROUPS;
-    let activeGroup = 'all', feedMode = 'all', activeQuery = '';
+    let activeGroup = 'all', activeQuery = '';
     let currentView = {name: 'home', id: null, tab: 'posts'};
     let previewObjectUrls = [];
     const postCache = new Map();
@@ -427,10 +427,10 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       if (Array.isArray(hydrated.groups) && hydrated.groups.length) groups = hydrated.groups;
       posts = hydrated.posts;
       nextCursor = hydrated.nextCursor || null;
-      feedCache.set('all:all:', {posts, next: nextCursor, at: hydrated.at});
+      feedCache.set('all:', {posts, next: nextCursor, at: hydrated.at});
     }
 
-    const feedKey = () => `${feedMode}:${activeGroup}:${activeQuery}`;
+    const feedKey = () => `${activeGroup}:${activeQuery}`;
     const setCommunityHash = (sub = '') => {
       const target = sub ? '#community/' + sub : '#community';
       if (location.hash !== target) { try { history.replaceState(null, '', target); } catch {} }
@@ -685,26 +685,6 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           sheet.querySelector('#md-search-clear-btn')?.addEventListener('click', () => { activeQuery = ''; close(); render(); });
           if (activeQuery) searchUsers(activeQuery);
           input.focus();
-        }
-      });
-    };
-
-    const openFollowListSheet = async (userId, kind) => {
-      openSheet({
-        title: kind === 'following' ? 'Following' : 'Followers',
-        bodyHtml: `<div id="md-follow-list">${loadingHtml('Loading…')}</div>`,
-        onMount: async (sheet, close) => {
-          const box = sheet.querySelector('#md-follow-list');
-          try {
-            const data = await api('/api/community/users/' + encodeURIComponent(userId) + '/' + kind);
-            const rows = data.users || [];
-            box.innerHTML = rows.length
-              ? rows.map(u => `<div class="md-user-row"><span class="md-post-avatar sm">${avatarContent(u.displayName, u.avatarUrl)}</span><div class="md-user-row-info" data-open-conn="${esc(u._id)}"><b>${esc(u.displayName)}</b><small>@${esc(u.username)}</small></div></div>`).join('')
-              : `<p style="font-size:13px;color:#7f746c">No ${kind} yet.</p>`;
-            box.querySelectorAll('[data-open-conn]').forEach(el => {
-              el.onclick = () => { close(); showProfile(el.dataset.openConn, 'posts'); };
-            });
-          } catch (err) { box.innerHTML = `<p style="color:#9f2718">${esc(err.message)}</p>`; }
         }
       });
     };
@@ -1320,11 +1300,11 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           const created = await api('/api/community/posts', {method:'POST', body:JSON.stringify({caption, mediaUrl, mediaType, ...(mediaItems.length ? {mediaItems} : {}), groupId:selectedGroup, ...(selectedRecipe ? {recipeId:selectedRecipe.id} : {}), ...(poll ? {poll} : {})})});
           if (created.post) {
             const newPost = created.post; postCache.set(newPost._id, newPost);
-            if ((activeGroup === 'all' || newPost.groupId === activeGroup) && feedMode === 'all' && !activeQuery) {
+            if ((activeGroup === 'all' || newPost.groupId === activeGroup) && !activeQuery) {
               posts = [newPost, ...posts.filter(p => p._id !== newPost._id)];
               feedCache.set(feedKey(), {posts, next: nextCursor, at: Date.now()});
             }
-            feedCache.delete('all:all:');
+            feedCache.delete('all:');
             meInfo.points = (Number(meInfo.points) || 0) + 10;
             const cachedMe = profileCache.get('me');
             if (cachedMe) {
@@ -1456,7 +1436,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       if (!target) return;
       target.innerHTML = posts.length
         ? posts.map(p => postCard(p, {showTopComment: true})).join('')
-        : `<div class="md-empty-card"><strong>${feedMode === 'following' ? 'Follow cooks to fill this feed' : 'No posts found'}</strong><p>${feedMode === 'following' ? 'Switch to All to discover dishes and follow cooks.' : 'Try another group or search term, or share the first post!'}</p></div>`;
+        : `<div class="md-empty-card"><strong>No posts found</strong><p>Try another group or search term, or share the first post!</p></div>`;
       if (more) more.hidden = !nextCursor;
     };
 
@@ -1472,8 +1452,6 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         <div id="md-top-loader" class="md-top-loader"${silent ? '' : ' hidden'}></div>
         <header class="md-community-head"><h1>Community</h1><button type="button" class="md-icon-btn" id="community-search-btn" aria-label="Search">${ICONS.search}</button></header>
         <div class="md-community-subbar">
-          <button type="button" class="md-pill-btn${feedMode === 'all' ? ' is-active' : ''}" id="community-mode-all">All</button>
-          <button type="button" class="md-pill-btn${feedMode === 'following' ? ' is-active' : ''}" id="community-mode-following">Following</button>
           <button type="button" class="md-pill-btn${activeG ? ' is-active' : ''}" id="community-explore-groups">${ICONS.groups} <span>${activeG ? esc(activeG.emoji + ' ' + activeG.name) : 'Explore Groups'}</span></button>
           ${activeG ? '<button type="button" class="md-pill-btn is-clear" id="community-clear-group" aria-label="Show all groups">×</button>' : ''}
           ${activeQuery ? `<button type="button" class="md-pill-btn is-active" id="community-clear-q">“${esc(activeQuery)}” ×</button>` : ''}
@@ -1486,8 +1464,6 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         </div>
       </section>`;
       screen.querySelector('#community-search-btn')?.addEventListener('click', openSearchSheet);
-      screen.querySelector('#community-mode-all')?.addEventListener('click', () => { feedMode = 'all'; const c = feedCache.get(feedKey()); posts = c ? c.posts : []; nextCursor = c ? c.next : null; render({silent: !!c}); });
-      screen.querySelector('#community-mode-following')?.addEventListener('click', () => { feedMode = 'following'; const c = feedCache.get(feedKey()); posts = c ? c.posts : []; nextCursor = c ? c.next : null; render({silent: !!c}); });
       screen.querySelector('#community-explore-groups')?.addEventListener('click', async () => {
         openGroupsSheet({mode:'filter', selected:activeGroup, onSelect:id => { activeGroup = id; const c = feedCache.get(feedKey()); posts = c ? c.posts : []; nextCursor = c ? c.next : null; render({silent: !!c}); }});
         try { const gData = await api('/api/community/groups'); if (gData.groups?.length) groups = gData.groups; } catch {}
@@ -1511,12 +1487,11 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         const params = new URLSearchParams();
         if (append && nextCursor) params.set('cursor', nextCursor);
         if (activeGroup && activeGroup !== 'all') params.set('group', activeGroup);
-        if (feedMode === 'following') params.set('mode', 'following');
         if (activeQuery) params.set('q', activeQuery);
         const data = await api('/api/community/posts' + (params.toString() ? '?' + params.toString() : ''));
         posts = append ? posts.concat(data.posts || []) : (data.posts || []);
         nextCursor = data.next || null;
-        if (!append) { feedCache.set(feedKey(), {posts, next: nextCursor, at: Date.now()}); if (feedKey() === 'all:all:') writeSessionCache(); }
+        if (!append) { feedCache.set(feedKey(), {posts, next: nextCursor, at: Date.now()}); if (feedKey() === 'all:') writeSessionCache(); }
         renderFeedCards(target, more);
       } catch (error) {
         if (!append && !silent) target.innerHTML = '<div class="md-empty-card"><p>' + esc(error.message) + '</p></div>';
@@ -1553,7 +1528,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       }
     }
 
-    // --- Profile Page with pagination & follower/following lists ---
+    // --- Profile Page with pagination ---
     async function showProfile(id = 'me', tab = 'posts', {useCache = false, existingData = null} = {}) {
       const own = id === 'me' || id === currentUser;
       const cacheKey = own ? 'me' : id;
@@ -1578,14 +1553,12 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
                   <div class="md-points-bar"><div class="md-points-fill" style="width:${pct}%"></div></div>
                   <div class="md-profile-stats">
                     <span><b>${p.posts || 0}</b>Posts</span>
-                    <button type="button" id="md-open-followers"><b>${p.followers || 0}</b>Followers</button>
-                    <button type="button" id="md-open-following"><b>${p.following || 0}</b>Following</button>
                   </div>
                 </div>
               </div>
               ${p.bio ? `<p class="md-profile-bio">${esc(p.bio)}</p>` : ''}
               <div class="md-profile-btns">
-                ${isMe ? `${!p.bio ? '<button type="button" class="md-pill-btn" id="md-add-bio">+ Add a bio</button>' : ''}<button type="button" class="md-pill-btn" id="md-edit-profile">Edit profile</button>` : `<button type="button" class="md-pill-btn${p.isFollowing ? ' is-active' : ''}" id="profile-follow">${p.isFollowing ? 'Following' : 'Follow'}</button><button type="button" class="md-pill-btn" id="profile-block">${p.blocked ? 'Unblock' : 'Block'}</button>`}
+                ${isMe ? `${!p.bio ? '<button type="button" class="md-pill-btn" id="md-add-bio">+ Add a bio</button>' : ''}<button type="button" class="md-pill-btn" id="md-edit-profile">Edit profile</button>` : `<button type="button" class="md-pill-btn" id="profile-block">${p.blocked ? 'Unblock' : 'Block'}</button>`}
               </div>
             </div>
             <div class="md-profile-tabs" role="tablist">
@@ -1597,16 +1570,9 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           </section>`;
           screen.querySelector('#md-profile-menu').onclick = openProfileMenuSheet;
           screen.querySelector('#md-points-info').onclick = () => openPointsSheet(p);
-          screen.querySelector('#md-open-followers').onclick = () => openFollowListSheet(isMe ? 'me' : id, 'followers');
-          screen.querySelector('#md-open-following').onclick = () => openFollowListSheet(isMe ? 'me' : id, 'following');
           screen.querySelector('#md-avatar-edit')?.addEventListener('click', () => openEditProfileSheet(p));
           screen.querySelector('#md-add-bio')?.addEventListener('click', () => openEditProfileSheet(p));
           screen.querySelector('#md-edit-profile')?.addEventListener('click', () => openEditProfileSheet(p));
-          screen.querySelector('#profile-follow')?.addEventListener('click', async ev => {
-            const btn = ev.currentTarget; setBtnBusy(btn, true, 'Updating…', false);
-            try { const r = await api('/api/community/users/' + encodeURIComponent(id) + '/follow', {method:'POST', body:'{}'}); toast(r.following ? 'Following' : 'Unfollowed'); profileCache.delete(cacheKey); feedCache.delete('following:all:'); showProfile(id, tab); }
-            catch (err) { setBtnBusy(btn, false); toast(err.message); }
-          });
           screen.querySelector('#profile-block')?.addEventListener('click', () => {
             openConfirm({
               title: p.blocked ? 'Unblock this cook?' : 'Block this cook?',
@@ -1656,8 +1622,8 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
             const listHtml = notifRows.length
               ? `<div class="md-notif-list">${notifRows.map(n => {
                   const unread = !n.readAt, actorName = n.actor?.name || 'A cook';
-                  const actionText = n.type === 'follow' ? 'started following you.' : n.type === 'like' ? 'liked your post.' : 'commented on your post.';
-                  const attr = n.type === 'follow' ? `data-notif-profile="${esc(n.actor?.id || '')}"` : `data-notif-post="${esc(n.postId || '')}" data-notif-profile="${esc(n.actor?.id || '')}"`;
+                  const actionText = n.type === 'like' ? 'liked your post.' : 'commented on your post.';
+                  const attr = `data-notif-post="${esc(n.postId || '')}" data-notif-profile="${esc(n.actor?.id || '')}"`;
                   return `<button type="button" class="md-notif-item${unread ? ' is-unread' : ''}" ${attr}><span class="md-post-avatar sm">${avatarContent(actorName, n.actor?.avatar)}</span><span class="md-notif-body"><b>${esc(actorName)}</b> ${actionText}<small>${esc(relativeTime(n.createdAt))}</small></span>${unread ? '<span class="md-notif-dot" aria-label="Unread"></span>' : ''}</button>`;
                 }).join('')}</div>${notifNext ? '<button type="button" class="md-community-more" id="md-notif-more">Load more notifications</button>' : ''}<div style="padding:14px 16px"><button type="button" class="md-pill-btn" id="notifications-read"${unreadCount === 0 ? ' disabled' : ''}>${unreadCount === 0 ? 'All caught up' : 'Mark all as read'}</button></div>`
               : `<div class="md-profile-empty">${ICONS.bubbles}<p>No notifications yet.</p></div>`;
@@ -1689,7 +1655,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       if (existingData) { paintProfile(existingData, true); return; }
       const cached = profileCache.get(cacheKey);
       if (cached) { paintProfile(cached.data, false); if (useCache && Date.now() - cached.at < 30000) return; setTopLoader(true); }
-      else if (own) paintProfile({loading: true, profile: {_id: currentUser, displayName: meInfo.displayName, avatarUrl: meInfo.avatarUrl, bio: '', posts: 0, followers: 0, following: 0, points: meInfo.points || 0, nextMilestone: meInfo.nextMilestone || 200}, posts: [], next: null}, false);
+      else if (own) paintProfile({loading: true, profile: {_id: currentUser, displayName: meInfo.displayName, avatarUrl: meInfo.avatarUrl, bio: '', posts: 0, points: meInfo.points || 0, nextMilestone: meInfo.nextMilestone || 200}, posts: [], next: null}, false);
       else screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader"></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><span></span></header>${skeletonProfileHtml()}</section>`;
       try {
         const data = await api(own ? '/api/community/profile/me' : '/api/community/users/' + encodeURIComponent(id));
@@ -1981,7 +1947,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           unreadCount = typeof data.unreadCount === 'number' ? data.unreadCount : 0;
           if (Array.isArray(data.groups) && data.groups.length) groups = data.groups;
           if (data.me) meInfo = {...meInfo, ...data.me};
-          if (Array.isArray(data.posts)) { posts = data.posts; nextCursor = data.next || null; feedCache.set('all:all:', {posts, next: nextCursor, at: Date.now()}); writeSessionCache(); }
+          if (Array.isArray(data.posts)) { posts = data.posts; nextCursor = data.next || null; feedCache.set('all:', {posts, next: nextCursor, at: Date.now()}); writeSessionCache(); }
           sessionReady = true; return {signedIn: true, hasFeed: Array.isArray(data.posts)};
         }
       } catch {}
@@ -1992,7 +1958,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       isAdmin = !!status.admin; unreadCount = typeof status.unreadCount === 'number' ? status.unreadCount : 0;
       if (Array.isArray(status.groups) && status.groups.length) groups = status.groups;
       if (status.me) meInfo = {...meInfo, ...status.me};
-      if (feed && Array.isArray(feed.posts)) { posts = feed.posts; nextCursor = feed.next || null; feedCache.set('all:all:', {posts, next: nextCursor, at: Date.now()}); }
+      if (feed && Array.isArray(feed.posts)) { posts = feed.posts; nextCursor = feed.next || null; feedCache.set('all:', {posts, next: nextCursor, at: Date.now()}); }
       sessionReady = true; return {signedIn: true, hasFeed: !!(feed && Array.isArray(feed.posts))};
     };
 

@@ -120,8 +120,6 @@ try{
   assert.equal(await store.createUser({_id:'community-b',email:'community-b@example.com'}),true);
   const profile=await store.updateCommunityProfile('community-a',{username:'community_cook',displayName:'One Cook',bio:'Home cook'});
   assert.equal(profile.username,'community_cook');assert.equal(profile.displayName,'One Cook');
-  const follow=await store.toggleCommunityFollow('community-b','community-a',{id:'community-a',name:'One Cook'});
-  assert.equal(follow.following,true);assert.equal(follow.followers,1);
   const post={_id:'community-post-1',userId:'community-b',author:{id:'community-b',name:'Two Cook'},caption:'Fresh dinner',mediaUrl:'',mediaType:'image',createdAt:new Date(),likes:[],comments:[]};
   await store.createCommunityPost(post);
   const liked=await store.toggleCommunityLike(post._id,'community-a',{id:'community-a',name:'One Cook'});
@@ -134,8 +132,6 @@ try{
   assert.equal((await store.reportCommunityComment(post._id,'comment-1','community-b','spam','test comment report')).reported,true);
   assert.equal((await store.communityModerationQueue()).reports.some(r=>r.type==='comment'&&r.comment.text==='Looks amazing!'),true);
   assert.equal((await store.searchCommunityUsers('One','community-b')).users.length,1);
-  assert.equal((await store.communityFollowList('community-b','followers','community-a')).users.length,1);
-  assert.equal((await store.communityFeed({userId:'community-a',mode:'following'})).posts.length,1);
   assert.equal((await store.toggleCommunityCommentLike(post._id,'comment-1','community-b')).liked,true);
   assert.equal((await store.communityUserComments('community-a','community-b')).comments.length,1);
   assert.equal((await store.incrementCommunityPostView(post._id,'community-a')).viewCount,1);
@@ -150,12 +146,12 @@ try{
   assert.equal((await store.communityComments(post._id)).comments[0].user.name,'Renamed Cook');
   const noticesAfterRename=(await store.communityNotifications('community-b')).notifications;
   assert.ok(noticesAfterRename.every(n=>n.actor.id!=='community-a'||n.actor.name==='Renamed Cook'));
-  assert.equal(await store.communityUnreadCount('community-b'),3);
+  assert.equal(await store.communityUnreadCount('community-b'),2);
   assert.equal((await store.toggleCommunitySave(post._id,'community-a')).saved,true);
   const communityFeed=await store.communityFeed({userId:'community-a',limit:20});
   assert.equal(communityFeed.posts[0].liked,true);assert.equal(communityFeed.posts[0].saved,true);assert.equal(communityFeed.posts[0].commentCount,1);
   const notices=(await store.communityNotifications('community-b')).notifications;
-  assert.deepEqual(new Set(notices.map(n=>n.type)),new Set(['follow','like','comment']));
+  assert.deepEqual(new Set(notices.map(n=>n.type)),new Set(['like','comment']));
   assert.equal(await store.removeCommunityComment(post._id,'comment-1','other-user',false),null);
   assert.equal((await store.removeCommunityComment(post._id,'comment-1','community-a',false)).commentCount,0);
   assert.equal((await store.reportCommunityPost(post._id,'community-a','inappropriate','test report')).reported,true);

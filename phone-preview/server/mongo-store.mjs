@@ -136,12 +136,10 @@ export async function connectStore(uri,dbName){
   };
   const profileFor=async(userId)=>{
     const id=String(userId);
-    const [user,profile,ownPostDocs,followers,following,comments,votes]=await Promise.all([
+    const [user,profile,ownPostDocs,comments,votes]=await Promise.all([
       users.findOne({_id:userId},{projection:{_id:1}}),
       communityProfiles.findOne({_id:id}),
       community.find({userId:id,status:{$in:[null,'published']}},{projection:{_id:1}}).toArray(),
-      communityFollows.countDocuments({followingId:id}),
-      communityFollows.countDocuments({followerId:id}),
       communityCommentsData.countDocuments({'user.id':id}),
       communityPollVotes.countDocuments({userId:id})
     ]);
@@ -158,7 +156,7 @@ export async function connectStore(uri,dbName){
       displayName:profile?.displayName||'Mealday cook',
       bio:profile?.bio||'',
       avatarUrl:profile?.avatarUrl||'',
-      followers,following,posts,commentsCount:comments,
+      posts,commentsCount:comments,
       points,nextMilestone,
       pointsBreakdown:{posts:posts*10,comments:comments*4,likesReceived:likesReceived*2,votes:votes*2,profile:profilePts}
     };
@@ -170,7 +168,7 @@ export async function connectStore(uri,dbName){
       if(cached&&cached.until>Date.now())return cached.value;
       const [profile,unreadCount]=await Promise.all([
         communityProfiles.findOne({_id:id},{projection:{displayName:1,avatarUrl:1,bio:1}}),
-        communityNotifications.countDocuments({userId:id,readAt:null})
+        communityNotifications.countDocuments({userId:id,readAt:null,type:{$ne:'follow'}})
       ]);
       const value={unreadCount,me:{displayName:profile?.displayName||'Mealday cook',avatarUrl:profile?.avatarUrl||''}};
       if(metaCache.size>=5000)metaCache.clear();
@@ -184,17 +182,9 @@ export async function connectStore(uri,dbName){
       ]).toArray();
       const map={};for(const r of rows)map[r._id]=r.count;return map;
     },
-    async communityFeed({userId,cursor='',limit=20,groupId='',mode='',q=''}){
+    async communityFeed({userId,cursor='',limit=20,groupId='',q=''}){
       const excluded=await blockedUserIds(userId);
-      const filter={status:{$in:[null,'published']}};
-      if(mode==='following'){
-        const follows=await communityFollows.find({followerId:String(userId)},{projection:{followingId:1}}).toArray();
-        const followIds=follows.map(f=>f.followingId).filter(id=>!excluded.includes(id));
-        if(!followIds.length)return {posts:[],next:null};
-        filter.userId={$in:followIds};
-      }else{
-        filter.userId={$nin:excluded};
-      }
+      const filter={status:{$in:[null,'published']},userId:{$nin:excluded}};
       if(groupId&&groupId!=='all'){
         filter.groupId=groupId==='general'?{$in:[null,'','general']}:groupId;
       }
@@ -217,26 +207,7 @@ export async function connectStore(uri,dbName){
       const rx=new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
       const excluded=await blockedUserIds(viewerId);
       const rows=await communityProfiles.find({$or:[{displayName:rx},{username:rx}],_id:{$nin:excluded}}).limit(20).toArray();
-      const targetIds=rows.map(r=>r._id);
-      const follows=targetIds.length?await communityFollows.find({followerId:String(viewerId),followingId:{$in:targetIds}},{projection:{followingId:1}}).toArray():[];
-      const fSet=new Set(follows.map(f=>f.followingId));
-      return {users:rows.map(r=>({_id:r._id,displayName:r.displayName||'Mealday cook',username:r.username||'cook_'+String(r._id).slice(0,7),avatarUrl:r.avatarUrl||'',isFollowing:fSet.has(r._id)}))};
-    },
-    async communityFollowList(userId,kind,viewerId){
-      const id=String(userId),viewer=String(viewerId);
-      const excluded=new Set(await blockedUserIds(viewer));
-      const rows=kind==='following'
-        ?await communityFollows.find({followerId:id}).sort({createdAt:-1}).limit(100).toArray()
-        :await communityFollows.find({followingId:id}).sort({createdAt:-1}).limit(100).toArray();
-      const ids=rows.map(r=>kind==='following'?r.followingId:r.followerId).filter(x=>!excluded.has(x));
-      if(!ids.length)return {users:[]};
-      const [profiles,myFollows]=await Promise.all([
-        communityProfiles.find({_id:{$in:ids}}).toArray(),
-        communityFollows.find({followerId:viewer,followingId:{$in:ids}},{projection:{followingId:1}}).toArray()
-      ]);
-      const pMap=new Map(profiles.map(p=>[p._id,p]));
-      const fSet=new Set(myFollows.map(f=>f.followingId));
-      return {users:ids.map(uid=>{const p=pMap.get(uid);return {_id:uid,displayName:p?.displayName||'Mealday cook',username:p?.username||'cook_'+uid.slice(0,7),avatarUrl:p?.avatarUrl||'',isFollowing:fSet.has(uid)};})};
+      return {users:rows.map(r=>({_id:r._id,displayName:r.displayName||'Mealday cook',username:r.username||'cook_'+String(r._id).slice(0,7),avatarUrl:r.avatarUrl||''}))};
     },
     async communityBlockedUsers(userId){
       const id=String(userId);
@@ -367,7 +338,7 @@ export async function connectStore(uri,dbName){
       catch(err){if(err.code===11000)return {reported:true,duplicate:true};throw err;}
       return {reported:true};
     },
-    async communityProfile(userId,viewerId){const profile=await profileFor(userId);if(!profile)return null;return {...profile,isFollowing:viewerId!==userId?!!(await communityFollows.findOne({followerId:viewerId,followingId:userId})):false,blocked:!!(await communityBlocks.findOne({blockerId:viewerId,blockedId:userId}))};},
+    async communityProfile(userId,viewerId){const profile=await profileFor(userId);if(!profile)return null;return {...profile,blocked:!!(await communityBlocks.findOne({blockerId:viewerId,blockedId:userId}))};},
     async communityUserPosts(userId,viewerId,{cursor='',limit=20}={}){
       if(await communityBlocks.findOne({$or:[{blockerId:viewerId,blockedId:userId},{blockerId:userId,blockedId:viewerId}]}))return {posts:[],next:null};
       const filter={userId,status:{$in:[null,'published']}};
@@ -395,13 +366,6 @@ export async function connectStore(uri,dbName){
       clearMetaCache(id);
       return profileFor(userId);
     },
-    async toggleCommunityFollow(targetId,followerId,actor){
-      if(targetId===followerId)throw Object.assign(Error('You cannot follow yourself.'),{status:400});
-      if(await communityBlocks.findOne({$or:[{blockerId:followerId,blockedId:targetId},{blockerId:targetId,blockedId:followerId}]}))throw Object.assign(Error('Follow unavailable for this account.'),{status:403});
-      const key={followerId,followingId:targetId},existing=await communityFollows.findOne(key);
-      if(existing)await communityFollows.deleteOne({_id:existing._id});else{await communityFollows.insertOne({...key,createdAt:new Date()});await notify(targetId,actor,'follow');}
-      return {following:!existing,followers:await communityFollows.countDocuments({followingId:targetId})};
-    },
     async toggleCommunitySave(postId,userId){
       const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});if(!post)return null;
       const key={userId,postId},existing=await communitySaves.findOne(key);
@@ -423,15 +387,15 @@ export async function connectStore(uri,dbName){
       const ordered=ids.map(id=>map.get(id)).filter(Boolean);
       return {posts:await hydratePosts(ordered,userId),next:rows.length>saves.length?Buffer.from(String(saves.at(-1).createdAt.getTime())+'|'+saves.at(-1)._id).toString('base64url'):null};
     },
-    async communityUnreadCount(userId){return communityNotifications.countDocuments({userId:String(userId),readAt:null});},
+    async communityUnreadCount(userId){return communityNotifications.countDocuments({userId:String(userId),readAt:null,type:{$ne:'follow'}});},
     async communityNotifications(userId,{cursor='',limit=30}={}){
       const id=String(userId);
-      const filter={userId:id};
+      const filter={userId:id,type:{$ne:'follow'}};
       if(cursor){try{const [stamp,nid]=Buffer.from(cursor,'base64url').toString().split('|');const ts=Number(stamp);const date=new Date(ts);if(nid&&Number.isFinite(ts)&&!Number.isNaN(date.getTime()))filter.$or=[{createdAt:{$lt:date}},{createdAt:date,_id:{$lt:nid}}];}catch{}}
       const take=Math.min(50,limit);
       const [rows,unreadCount]=await Promise.all([
         communityNotifications.find(filter).sort({createdAt:-1,_id:-1}).limit(take+1).toArray(),
-        communityNotifications.countDocuments({userId:id,readAt:null})
+        communityNotifications.countDocuments({userId:id,readAt:null,type:{$ne:'follow'}})
       ]);
       const page=rows.slice(0,take);
       return {notifications:page,unreadCount,next:rows.length>page.length?Buffer.from(String(page.at(-1).createdAt.getTime())+'|'+page.at(-1)._id).toString('base64url'):null};

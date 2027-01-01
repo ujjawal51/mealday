@@ -322,9 +322,8 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           const sp=new URL(req.url,origin).searchParams;
           const cursor=sp.get('cursor')||'';
           const groupId=String(sp.get('group')||'').trim().slice(0,40);
-          const mode=sp.get('mode')==='following'?'following':'';
           const q=String(sp.get('q')||'').trim().slice(0,80);
-          return send(200,await store.communityFeed({userId:String(session.userId),cursor,limit:20,groupId,mode,q}));
+          return send(200,await store.communityFeed({userId:String(session.userId),cursor,limit:20,groupId,q}));
         }
         if(path==='/api/community/search/users'&&req.method==='GET'){
           if(!session)return send(401,{error:'Sign in to search cooks.'});
@@ -442,26 +441,12 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           const avatarUrl=value?.avatarUrl!==undefined?validateAvatarUrl(value.avatarUrl,accountUser,{previousUrl:currentProfile?.avatarUrl||''}):(currentProfile?.avatarUrl||'');
           return send(200,{profile:await store.updateCommunityProfile(String(session.userId),{...value,avatarUrl})});
         }
-        const communityFollowListMatch=path.match(/^\/api\/community\/users\/([\w-]+)\/(followers|following)$/);
-        if(communityFollowListMatch&&req.method==='GET'){
-          if(!session)return send(401,{error:'Sign in to view connections.'});
-          const target=communityFollowListMatch[1]==='me'?String(session.userId):communityFollowListMatch[1];
-          return send(200,await store.communityFollowList(target,communityFollowListMatch[2],String(session.userId)));
-        }
         const communityUser=path.match(/^\/api\/community\/users\/([\w-]+)$/);
         if(communityUser&&req.method==='GET'){
           if(!session)return send(401,{error:'Sign in to view profiles.'});
           const cursor=new URL(req.url,origin).searchParams.get('cursor')||'';
           const profile=await store.communityProfile(communityUser[1],String(session.userId));
           return profile?send(200,{profile,...(await store.communityUserPosts(communityUser[1],String(session.userId),{cursor}))}):send(404,{error:'Profile not found.'});
-        }
-        const communityFollow=path.match(/^\/api\/community\/users\/([\w-]+)\/follow$/);
-        if(communityFollow&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
-          if(!session)return send(401,{error:'Sign in to follow cooks.'});
-          const limited=communityLimited('follow',30,5*60000);if(limited)return limited;
-          const result=await store.toggleCommunityFollow(communityFollow[1],String(session.userId),safeCommunityUser(accountUser));
-          return send(200,result);
         }
         const communityBlock=path.match(/^\/api\/community\/users\/([\w-]+)\/block$/);
         if(communityBlock&&req.method==='POST'){

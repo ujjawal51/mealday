@@ -23,7 +23,7 @@ try{
   liked:false,saved:false,likeCount:2,commentCount:1
  }];
  let comments=[{_id:'tc-1',postId:'post-1',user:{id:'u2',name:'Skillet Season',avatar:''},text:'Brush garlic butter on top!',createdAt:new Date().toISOString(),likeCount:1,liked:false}];
- let following=false,reported=false,uploaded=false,profileSaved=false,moderated=false,restored=false,edited=false,commentDeleted=false,unread=1,pollVoted=false,commentLiked=false;
+ let reported=false,uploaded=false,profileSaved=false,moderated=false,restored=false,edited=false,commentDeleted=false,unread=1,pollVoted=false,commentLiked=false;
  let reportPayload=null,deletedFromProfile=false;
 
  await page.route('**/*',async route=>{
@@ -47,7 +47,7 @@ try{
   if(path==='/api/recipes'&&method==='GET')return reply({recipes:[{id:'desi-khichdi',name:'Moong Dal Khichdi',cuisine:'South Asian',diet:'Vegan',minutes:25,imageUrl:'/recipes/desi-khichdi.webp'}]});
   if(path==='/api/recipe/desi-khichdi'&&method==='GET')return reply({id:'desi-khichdi',name:'Moong Dal Khichdi',cuisine:'South Asian',diet:'Vegan',minutes:25,imageUrl:'/recipes/desi-khichdi.webp'});
   if(path==='/api/community/profile/me'&&method==='GET'){
-   return reply({admin:true,profile:{_id:'u1',username:'tester',displayName:'Test Cook',bio:'',avatarUrl:'',followers:2,following:1,posts:posts.filter(p=>p.userId==='u1').length,points:14,nextMilestone:200,pointsBreakdown:{posts:10,comments:4,likesReceived:0,votes:0,profile:0}},posts:posts.filter(p=>p.userId==='u1')});
+   return reply({admin:true,profile:{_id:'u1',username:'tester',displayName:'Test Cook',bio:'',avatarUrl:'',posts:posts.filter(p=>p.userId==='u1').length,points:14,nextMilestone:200,pointsBreakdown:{posts:10,comments:4,likesReceived:0,votes:0,profile:0}},posts:posts.filter(p=>p.userId==='u1')});
   }
   if(path==='/api/community/users/me/comments'&&method==='GET'){
    return reply({comments:[{_id:'c-own',postId:'post-1',postAuthor:'Home Cook',postCaption:'My homemade biryani',text:'Looks tasty!',createdAt:new Date().toISOString()}]});
