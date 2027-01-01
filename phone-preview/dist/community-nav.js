@@ -57,7 +57,19 @@
     recipe: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/><path d="M6 12a6 6 0 0 1 12 0"/><path d="M5 15h14l-1.5 4h-11z"/></svg>',
     back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
     bubbles: '<svg viewBox="0 0 88 70" width="76" height="62" fill="#f0e4cd"><path d="M10 10h36a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H24l-11 9v-9h-3a8 8 0 0 1-8-8V18a8 8 0 0 1 8-8z"/><path d="M40 24h36a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8h-3v9l-11-9H40a8 8 0 0 1-8-8V32a8 8 0 0 1 8-8z" fill="#e8d8ba"/></svg>',
-    info: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="7.5" r=".7" fill="currentColor"/></svg>'
+    info: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="7.5" r=".7" fill="currentColor"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4a1 1 0 0 1 1-1h10l1 2h4l-2 5 2 5h-7l-1-2H4"/></svg>',
+    link: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    ban: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    eyeOff: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+    check: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    msg: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>'
   };
 
   const STYLES = `
@@ -286,26 +298,49 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
 #toast{z-index:1200!important}
 .md-comp-error{background:#fdecea;border:1px solid #f2c0ba;color:#9f2718;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
 .md-sr-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
-.md-sheet-backdrop{position:fixed;inset:0;z-index:1000;background:#1c1f1b66;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px)}
-.md-sheet{width:100%;max-width:520px;background:#fff;border-radius:20px 20px 0 0;padding:12px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -10px 35px #1c1f1b28;color:#261e19;max-height:86vh;overflow:auto;box-sizing:border-box}
-.md-sheet-handle{width:38px;height:4px;border-radius:999px;background:#e2d6bc;margin:0 auto 12px}
-.md-sheet h3{margin:0 0 8px;font-size:18px;font-weight:800}
-.md-sheet p{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:#6f645c}
-.md-sheet input,.md-sheet textarea{width:100%;border:1px solid #e2d6bc;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;box-sizing:border-box;background:#fffdfa}
-.md-sheet textarea{min-height:92px}
-.md-sheet-counter{font-size:11px;color:#7f746c;text-align:right;margin:4px 0 10px}
+@keyframes md-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes md-sheet-in{from{transform:translateY(26px);opacity:.7}to{transform:translateY(0);opacity:1}}
+.md-sheet-backdrop{position:fixed;inset:0;z-index:1000;background:#1c171366;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px);animation:md-fade-in .18s ease-out}
+.md-sheet{width:100%;max-width:500px;background:#fffaf1;border-radius:26px 26px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -12px 42px #1c171326;color:#261e19;max-height:86vh;overflow:auto;box-sizing:border-box;animation:md-sheet-in .24s cubic-bezier(.22,1,.36,1)}
+.md-sheet-handle{width:38px;height:4px;border-radius:999px;background:#dfd3bf;margin:0 auto 12px}
+.md-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:0 2px}
+.md-sheet h3{margin:0;font-size:16.5px;font-weight:750;letter-spacing:-.2px;color:#261e19}
+.md-sheet-close{width:30px;height:30px;border:0;border-radius:50%;background:#f2e9da;color:#5f534a;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto;transition:background .12s ease}
+.md-sheet-close:active{background:#e7dac4;transform:scale(.94)}
+.md-sheet p{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:#6f645c;padding:0 2px}
+.md-sheet input,.md-sheet textarea{width:100%;border:1px solid #e3d7c3;border-radius:14px;padding:11px 14px;font:inherit;font-size:14.5px;box-sizing:border-box;background:#fff;color:#261e19;outline:0;transition:border-color .15s ease,box-shadow .15s ease}
+.md-sheet input:focus,.md-sheet textarea:focus{border-color:#fa5c20;box-shadow:0 0 0 3px #fa5c201a}
+.md-sheet textarea{min-height:96px;resize:vertical}
+.md-sheet-counter{font-size:11px;color:#86796e;text-align:right;margin:5px 2px 10px}
 .md-sheet-reasons{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
-.md-sheet-reason{border:1px solid #e2d6bc;background:#fff;color:#4a3f38;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:650;cursor:pointer}
-.md-sheet-reason.is-selected{background:#fa5c20;border-color:#fa5c20;color:#fff}
-.md-sheet-menu{display:grid;gap:8px}
-.md-sheet-menu .md-menu-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:1px solid #efe4cc;background:#fff;color:#261e19;border-radius:12px;padding:11px 13px;font-size:14px;font-weight:650;cursor:pointer;text-align:left}
-.md-sheet-menu .md-menu-opt.is-active{border-color:#fa5c20;background:#fff1e7;color:#c7420c}
-.md-sheet-menu .md-menu-opt.is-danger{border-color:#e9c3bc;color:#b43a24}
-.md-sheet-menu .md-menu-opt small{color:#7f746c;font-size:12px;font-weight:500;display:block;margin-top:2px}
-.md-sheet-actions{display:flex;gap:8px;margin-top:14px}
-.md-sheet-actions button{flex:1;min-height:44px;border-radius:999px;border:1px solid #e2d6bc;background:#fff;color:#261e19;font-size:14px;font-weight:700;cursor:pointer}
-.md-sheet-actions button.is-primary{background:#fa5c20;border-color:#fa5c20;color:#fff}
-.md-sheet-actions button.is-danger{background:#b43a24;border-color:#b43a24;color:#fff}
+.md-sheet-reason{border:1px solid #e3d7c3;background:#fff;color:#4a3f38;border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:650;cursor:pointer;transition:all .14s ease}
+.md-sheet-reason.is-selected{background:#fa5c20;border-color:#fa5c20;color:#fff;box-shadow:0 3px 10px #fa5c2033}
+.md-sheet-sec-label{font-size:11px;font-weight:750;letter-spacing:.6px;text-transform:uppercase;color:#938477;margin:14px 4px 7px}
+.md-sheet-menu{display:grid;gap:10px}
+.md-sheet-group{background:#fff;border:1px solid #efe6d6;border-radius:18px;overflow:hidden;box-shadow:0 1px 3px #261e1908}
+.md-sheet-menu .md-menu-opt{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid #f4ece0;background:#fff;color:#261e19;border-radius:0;padding:13px 14px;font-size:14.5px;font-weight:600;cursor:pointer;text-align:left;text-decoration:none;box-sizing:border-box;transition:background .12s ease}
+.md-sheet-group .md-menu-opt:last-child,.md-sheet-menu>.md-menu-opt:last-child{border-bottom:0}
+.md-sheet-menu .md-menu-opt:active{background:#faf3e7}
+.md-sheet-menu .md-menu-opt.is-active{background:#fff5ee;color:#c7420c}
+.md-sheet-menu .md-menu-opt.is-danger{color:#c03925}
+.md-sheet-menu .md-menu-opt.is-danger:active{background:#fdf1ef}
+.md-menu-ico{width:36px;height:36px;border-radius:11px;background:#f7f0e4;color:#3d322b;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;font-size:17px}
+.md-menu-opt.is-active .md-menu-ico{background:#ffe5d6;color:#c7420c}
+.md-menu-opt.is-danger .md-menu-ico{background:#fdeee9;color:#c03925}
+.md-menu-ico.is-wa{background:#e7f6ec;color:#1d8a4b}
+.md-menu-main{flex:1;min-width:0;display:grid;gap:1px}
+.md-menu-main b{font-size:14.5px;font-weight:620;line-height:1.25}
+.md-menu-main small{color:#86796e;font-size:12px;font-weight:500;line-height:1.3;margin:0}
+.md-menu-trail{color:#b7a898;display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;font-size:12.5px;font-weight:650}
+.md-menu-opt.is-active .md-menu-trail{color:#fa5c20}
+.md-menu-pts{background:#fff1e7;color:#c7420c;padding:4px 9px;border-radius:999px;font-size:12.5px;font-weight:750;font-variant-numeric:tabular-nums}
+.md-sheet-actions{display:flex;gap:10px;margin-top:16px}
+.md-sheet-actions button{flex:1;min-height:46px;border-radius:14px;border:0;background:#f2e9da;color:#3d322b;font-size:14.5px;font-weight:700;cursor:pointer;transition:transform .1s ease,background .12s ease}
+.md-sheet-actions button:active{transform:scale(.98)}
+.md-sheet-actions button.is-primary{background:#fa5c20;color:#fff;box-shadow:0 4px 14px #fa5c2038}
+.md-sheet-actions button.is-danger{background:#c03925;color:#fff;box-shadow:0 4px 14px #c039252e}
+.md-sheet-cancel-row{width:100%;min-height:44px;margin-top:10px;border:0;border-radius:14px;background:#f2e9da;color:#4a3f38;font-size:14.5px;font-weight:700;cursor:pointer;transition:background .12s ease}
+.md-sheet-cancel-row:active{background:#e7dac4}
 .md-user-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f4ebd4}
 .md-user-row:last-child{border-bottom:0}
 .md-user-row-info{flex:1;min-width:0;cursor:pointer}
@@ -492,15 +527,24 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       activeSheet.el.remove();
       activeSheet = null;
     };
+    const menuRowHtml = ({icon = '', iconClass = '', label, sub = '', trail = '', attrs = '', danger = false, active = false, tag = 'button', href = ''}) => {
+      const cls = `md-menu-opt${danger ? ' is-danger' : ''}${active ? ' is-active' : ''}`;
+      const inner = `${icon ? `<span class="md-menu-ico${iconClass ? ' ' + iconClass : ''}" aria-hidden="true">${icon}</span>` : ''}<span class="md-menu-main"><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span>${trail ? `<span class="md-menu-trail">${trail}</span>` : ''}`;
+      if (tag === 'a') return `<a class="${cls}" href="${href}" ${attrs}>${inner}</a>`;
+      if (tag === 'div') return `<div class="${cls}" ${attrs}>${inner}</div>`;
+      return `<button type="button" class="${cls}" ${attrs}>${inner}</button>`;
+    };
+
     const openSheet = ({title, bodyHtml, onMount}) => {
       closeSheet();
       const backdrop = document.createElement('div');
       backdrop.className = 'md-sheet-backdrop';
       backdrop.setAttribute('role', 'dialog');
       backdrop.setAttribute('aria-modal', 'true');
-      backdrop.innerHTML = `<div class="md-sheet"><div class="md-sheet-handle"></div><h3>${esc(title)}</h3>${bodyHtml}</div>`;
+      backdrop.innerHTML = `<div class="md-sheet"><div class="md-sheet-handle"></div><div class="md-sheet-head"><h3>${esc(title)}</h3><button type="button" class="md-sheet-close" data-sheet-x aria-label="Close">${ICONS.close}</button></div>${bodyHtml}</div>`;
       const onKey = e => { if (e.key === 'Escape') closeSheet(); };
       backdrop.addEventListener('click', e => { if (e.target === backdrop) closeSheet(); });
+      backdrop.querySelector('[data-sheet-x]')?.addEventListener('click', closeSheet);
       document.addEventListener('keydown', onKey);
       document.body.appendChild(backdrop);
       activeSheet = {el: backdrop, onKey};
@@ -575,10 +619,10 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       }
       openSheet({
         title: 'Share post',
-        bodyHtml: `<div class="md-sheet-menu">
-          <button type="button" class="md-menu-opt" id="md-share-copy">Copy link</button>
-          <a class="md-menu-opt" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">Share on WhatsApp</a>
-        </div>`,
+        bodyHtml: `<div class="md-sheet-menu"><div class="md-sheet-group">
+          ${menuRowHtml({icon: ICONS.link, label: 'Copy link', sub: 'Share anywhere you like', trail: ICONS.chevron, attrs: 'id="md-share-copy"'})}
+          ${menuRowHtml({tag: 'a', icon: ICONS.msg, iconClass: 'is-wa', label: 'WhatsApp', sub: 'Send to friends or family', trail: ICONS.chevron, href: `https://wa.me/?text=${encodeURIComponent(text)}`, attrs: 'target="_blank" rel="noopener"'})}
+        </div></div>`,
         onMount: (sheet, close) => {
           sheet.querySelector('#md-share-copy').onclick = async () => {
             try { await navigator.clipboard.writeText(shareUrl); toast('Link copied!'); }
@@ -675,24 +719,32 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
     const openGroupsSheet = ({mode = 'filter', selected = activeGroup, onSelect}) => {
       const list = mode === 'post' ? groups.filter(g => !g.adminOnly || isAdmin) : [{id:'all',name:'All groups',emoji:'✨',description:'See posts from every cooking group.'}, ...groups];
       openSheet({
-        title: mode === 'post' ? 'Choose a group' : 'Explore Groups',
-        bodyHtml: `<div class="md-sheet-menu">${list.map(g => `<button type="button" class="md-menu-opt${g.id === selected ? ' is-active' : ''}" data-pick-group="${esc(g.id)}"><div><span>${esc(g.emoji || '💬')} ${esc(g.name)}</span>${g.description ? `<small>${esc(g.description)}</small>` : ''}</div>${typeof g.count === 'number' ? `<small>${g.count}</small>` : ''}</button>`).join('')}</div>`,
+        title: mode === 'post' ? 'Choose a group' : 'Explore groups',
+        bodyHtml: `<div class="md-sheet-menu"><div class="md-sheet-group">${list.map(g => menuRowHtml({
+          icon: esc(g.emoji || '💬'),
+          label: esc(g.name),
+          sub: g.description ? esc(g.description) : '',
+          trail: `${typeof g.count === 'number' ? `<span>${g.count}</span>` : ''}${g.id === selected ? ICONS.check : ''}`,
+          active: g.id === selected,
+          attrs: `data-pick-group="${esc(g.id)}"`
+        })).join('')}</div></div>`,
         onMount: (sheet, close) => { sheet.querySelectorAll('[data-pick-group]').forEach(btn => { btn.onclick = () => { close(); onSelect(btn.dataset.pickGroup); }; }); }
       });
     };
 
     const openPointsSheet = p => {
       const b = p.pointsBreakdown || {posts:0,comments:0,likesReceived:0,votes:0,profile:0};
+      const total = Number(p.points) || 0;
       openSheet({
         title: 'Community points',
-        bodyHtml: `<p>Earn points by sharing dishes, voting in polls, commenting, and completing your profile.</p>
-          <div class="md-sheet-menu">
-            <div class="md-menu-opt"><span>Posts (+10 each)</span><b>${b.posts} pts</b></div>
-            <div class="md-menu-opt"><span>Comments (+4 each)</span><b>${b.comments} pts</b></div>
-            <div class="md-menu-opt"><span>Likes received (+2 each)</span><b>${b.likesReceived} pts</b></div>
-            <div class="md-menu-opt"><span>Poll votes (+2 each)</span><b>${b.votes} pts</b></div>
-            <div class="md-menu-opt"><span>Profile photo &amp; bio</span><b>${b.profile} pts</b></div>
-          </div>
+        bodyHtml: `<p>You have <b style="color:#c7420c">${total} points</b>. Keep sharing dishes, voting in polls, and helping other cooks.</p>
+          <div class="md-sheet-menu"><div class="md-sheet-group">
+            ${menuRowHtml({tag: 'div', label: 'Posts', sub: '+10 pts per post', trail: `<span class="md-menu-pts">${b.posts} pts</span>`})}
+            ${menuRowHtml({tag: 'div', label: 'Comments', sub: '+4 pts per comment', trail: `<span class="md-menu-pts">${b.comments} pts</span>`})}
+            ${menuRowHtml({tag: 'div', label: 'Likes received', sub: '+2 pts per like', trail: `<span class="md-menu-pts">${b.likesReceived} pts</span>`})}
+            ${menuRowHtml({tag: 'div', label: 'Poll votes', sub: '+2 pts per vote', trail: `<span class="md-menu-pts">${b.votes} pts</span>`})}
+            ${menuRowHtml({tag: 'div', label: 'Profile photo & bio', sub: 'One-time bonus', trail: `<span class="md-menu-pts">${b.profile} pts</span>`})}
+          </div></div>
           <div class="md-sheet-actions"><button type="button" class="is-primary" data-sheet-cancel>Got it</button></div>`,
         onMount: (sheet, close) => { sheet.querySelector('[data-sheet-cancel]').onclick = close; }
       });
@@ -875,16 +927,24 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
     const openPostMenuSheet = postId => {
       const post = postCache.get(postId) || posts.find(p => p._id === postId);
       const isOwner = post?.userId === currentUser;
-      const items = [];
-      if (isOwner) items.push('<button type="button" class="md-menu-opt" data-menu-edit>Edit caption</button>');
-      items.push(`<button type="button" class="md-menu-opt" data-menu-save>${post?.saved ? 'Remove from saved' : 'Save post'}</button>`);
-      items.push('<button type="button" class="md-menu-opt" data-menu-share>Share post</button>');
-      if (!isOwner) items.push('<button type="button" class="md-menu-opt" data-menu-report>Report post</button>');
-      if (isOwner || isAdmin) items.push('<button type="button" class="md-menu-opt is-danger" data-menu-delete>Delete post</button>');
+      const primary = [];
+      const secondary = [];
+      if (isOwner) primary.push(menuRowHtml({icon: ICONS.edit, label: 'Edit caption', sub: 'Update your post text', trail: ICONS.chevron, attrs: 'data-menu-edit'}));
+      primary.push(menuRowHtml({
+        icon: post?.saved ? ICONS.saveFill : ICONS.save,
+        label: post?.saved ? 'Remove from saved' : 'Save post',
+        sub: post?.saved ? 'Remove bookmark from your list' : 'Bookmark to view later',
+        trail: ICONS.chevron,
+        attrs: 'data-menu-save'
+      }));
+      primary.push(menuRowHtml({icon: ICONS.share, label: 'Share post', sub: 'Copy link or send on WhatsApp', trail: ICONS.chevron, attrs: 'data-menu-share'}));
+      if (!isOwner) secondary.push(menuRowHtml({icon: ICONS.flag, label: 'Report post', sub: 'Let moderators review this', trail: ICONS.chevron, danger: true, attrs: 'data-menu-report'}));
+      if (isOwner || isAdmin) secondary.push(menuRowHtml({icon: ICONS.trash, label: 'Delete post', sub: 'Permanently remove this post', trail: ICONS.chevron, danger: true, attrs: 'data-menu-delete'}));
       openSheet({
-        title: 'Post options',
-        bodyHtml: `<div class="md-sheet-menu">${items.join('')}</div>`,
+        title: 'Post actions',
+        bodyHtml: `<div class="md-sheet-menu"><div class="md-sheet-group">${primary.join('')}</div>${secondary.length ? `<div class="md-sheet-group">${secondary.join('')}</div>` : ''}</div><button type="button" class="md-sheet-cancel-row" data-sheet-cancel>Cancel</button>`,
         onMount: (sheet, close) => {
+          sheet.querySelector('[data-sheet-cancel]')?.addEventListener('click', close);
           sheet.querySelector('[data-menu-edit]')?.addEventListener('click', () => { close(); openEditPostSheet(postId); });
           sheet.querySelector('[data-menu-share]')?.addEventListener('click', () => { close(); if (post) openShareSheet(post); });
           sheet.querySelector('[data-menu-report]')?.addEventListener('click', () => { close(); openReportSheet(postId); });
@@ -925,17 +985,17 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
 
     const openProfileMenuSheet = () => {
       const items = [
-        '<button type="button" class="md-menu-opt" data-pmenu="saved">Saved posts</button>',
-        '<button type="button" class="md-menu-opt" data-pmenu="notifications">Notifications' + (unreadCount > 0 ? ` <span class="md-tab-badge">${unreadCount}</span>` : '') + '</button>',
-        '<button type="button" class="md-menu-opt" data-pmenu="blocks">Blocked cooks</button>'
+        menuRowHtml({icon: ICONS.save, label: 'Saved posts', sub: 'Bookmarked dishes and tips', trail: ICONS.chevron, attrs: 'data-pmenu="saved"'}),
+        menuRowHtml({icon: ICONS.bell, label: 'Notifications', sub: unreadCount > 0 ? `${unreadCount} unread` : 'Likes, comments and follows', trail: `${unreadCount > 0 ? `<span class="md-tab-badge">${unreadCount > 99 ? '99+' : unreadCount}</span>` : ''}${ICONS.chevron}`, attrs: 'data-pmenu="notifications"'}),
+        menuRowHtml({icon: ICONS.ban, label: 'Blocked cooks', sub: 'Manage who you have blocked', trail: ICONS.chevron, attrs: 'data-pmenu="blocks"'})
       ];
-      if (isAdmin) {
-        items.push('<button type="button" class="md-menu-opt" data-pmenu="moderation">Moderation queue</button>');
-        items.push('<button type="button" class="md-menu-opt" data-pmenu="hidden">Hidden posts</button>');
-      }
+      const adminItems = isAdmin ? [
+        menuRowHtml({icon: ICONS.shield, label: 'Moderation queue', sub: 'Review reported posts and comments', trail: ICONS.chevron, attrs: 'data-pmenu="moderation"'}),
+        menuRowHtml({icon: ICONS.eyeOff, label: 'Hidden posts', sub: 'Restore previously hidden posts', trail: ICONS.chevron, attrs: 'data-pmenu="hidden"'})
+      ] : [];
       openSheet({
-        title: 'Community menu',
-        bodyHtml: `<div class="md-sheet-menu">${items.join('')}</div>`,
+        title: 'Menu',
+        bodyHtml: `<div class="md-sheet-menu"><div class="md-sheet-group">${items.join('')}</div>${adminItems.length ? `<div class="md-sheet-sec-label">Admin</div><div class="md-sheet-group">${adminItems.join('')}</div>` : ''}</div>`,
         onMount: (sheet, close) => {
           sheet.querySelectorAll('[data-pmenu]').forEach(btn => {
             btn.onclick = () => {
