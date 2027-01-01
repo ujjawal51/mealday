@@ -69,6 +69,7 @@
     chevron: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
     check: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
     close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    users: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
     msg: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>'
   };
 
@@ -300,7 +301,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
 .md-sr-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
 @keyframes md-fade-in{from{opacity:0}to{opacity:1}}
 @keyframes md-sheet-in{from{transform:translateY(26px);opacity:.7}to{transform:translateY(0);opacity:1}}
-.md-sheet-backdrop{position:fixed;inset:0;z-index:1000;background:#1c171366;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px);animation:md-fade-in .18s ease-out}
+.md-sheet-backdrop{position:fixed;inset:0;z-index:1000;background:#1c17135c;display:flex;align-items:flex-end;justify-content:center;animation:md-fade-in .18s ease-out}
 .md-sheet{width:100%;max-width:500px;background:#fffaf1;border-radius:26px 26px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -12px 42px #1c171326;color:#261e19;max-height:86vh;overflow:auto;box-sizing:border-box;animation:md-sheet-in .24s cubic-bezier(.22,1,.36,1)}
 .md-sheet-handle{width:38px;height:4px;border-radius:999px;background:#dfd3bf;margin:0 auto 12px}
 .md-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:0 2px}
@@ -341,6 +342,17 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
 .md-sheet-actions button.is-danger{background:#c03925;color:#fff;box-shadow:0 4px 14px #c039252e}
 .md-sheet-cancel-row{width:100%;min-height:44px;margin-top:10px;border:0;border-radius:14px;background:#f2e9da;color:#4a3f38;font-size:14.5px;font-weight:700;cursor:pointer;transition:background .12s ease}
 .md-sheet-cancel-row:active{background:#e7dac4}
+.md-sheet.is-minimal{padding:10px 20px calc(22px + env(safe-area-inset-bottom))}
+.md-sheet.is-minimal .md-sheet-handle{margin-bottom:10px}
+.md-action-list{display:flex;flex-direction:column}
+.md-action-row{display:flex;align-items:center;gap:15px;width:100%;border:0;background:transparent;color:#261e19;padding:14px 2px;font:inherit;font-size:15.5px;font-weight:580;letter-spacing:-.1px;text-align:left;text-decoration:none;cursor:pointer;border-radius:10px;transition:background .12s ease}
+.md-action-row svg{width:21px;height:21px;flex:0 0 auto;color:#2c241e}
+.md-action-row:active{background:#f3ebdc}
+.md-action-row.is-danger{color:#d12c49}
+.md-action-row.is-danger svg{color:#d12c49}
+.md-action-row.is-danger:active{background:#fceef1}
+.md-action-row .md-action-trail{margin-left:auto;display:inline-flex;align-items:center}
+.md-action-sep{height:1px;background:#efe6d6;margin:4px 2px}
 .md-user-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f4ebd4}
 .md-user-row:last-child{border-bottom:0}
 .md-user-row-info{flex:1;min-width:0;cursor:pointer}
@@ -535,13 +547,21 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       return `<button type="button" class="${cls}" ${attrs}>${inner}</button>`;
     };
 
-    const openSheet = ({title, bodyHtml, onMount}) => {
+    const actionRowHtml = ({icon = '', label, trail = '', attrs = '', danger = false, tag = 'button', href = ''}) => {
+      const cls = `md-action-row${danger ? ' is-danger' : ''}`;
+      const inner = `${icon}<span>${label}</span>${trail ? `<span class="md-action-trail">${trail}</span>` : ''}`;
+      if (tag === 'a') return `<a class="${cls}" href="${href}" ${attrs}>${inner}</a>`;
+      return `<button type="button" class="${cls}" ${attrs}>${inner}</button>`;
+    };
+
+    const openSheet = ({title = '', bodyHtml, minimal = false, onMount}) => {
       closeSheet();
       const backdrop = document.createElement('div');
       backdrop.className = 'md-sheet-backdrop';
       backdrop.setAttribute('role', 'dialog');
       backdrop.setAttribute('aria-modal', 'true');
-      backdrop.innerHTML = `<div class="md-sheet"><div class="md-sheet-handle"></div><div class="md-sheet-head"><h3>${esc(title)}</h3><button type="button" class="md-sheet-close" data-sheet-x aria-label="Close">${ICONS.close}</button></div>${bodyHtml}</div>`;
+      const head = minimal || !title ? '' : `<div class="md-sheet-head"><h3>${esc(title)}</h3><button type="button" class="md-sheet-close" data-sheet-x aria-label="Close">${ICONS.close}</button></div>`;
+      backdrop.innerHTML = `<div class="md-sheet${minimal ? ' is-minimal' : ''}"><div class="md-sheet-handle"></div>${head}${bodyHtml}</div>`;
       const onKey = e => { if (e.key === 'Escape') closeSheet(); };
       backdrop.addEventListener('click', e => { if (e.target === backdrop) closeSheet(); });
       backdrop.querySelector('[data-sheet-x]')?.addEventListener('click', closeSheet);
@@ -618,11 +638,11 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         return;
       }
       openSheet({
-        title: 'Share post',
-        bodyHtml: `<div class="md-sheet-menu"><div class="md-sheet-group">
-          ${menuRowHtml({icon: ICONS.link, label: 'Copy link', sub: 'Share anywhere you like', trail: ICONS.chevron, attrs: 'id="md-share-copy"'})}
-          ${menuRowHtml({tag: 'a', icon: ICONS.msg, iconClass: 'is-wa', label: 'WhatsApp', sub: 'Send to friends or family', trail: ICONS.chevron, href: `https://wa.me/?text=${encodeURIComponent(text)}`, attrs: 'target="_blank" rel="noopener"'})}
-        </div></div>`,
+        minimal: true,
+        bodyHtml: `<div class="md-action-list">
+          ${actionRowHtml({icon: ICONS.link, label: 'Copy link', attrs: 'id="md-share-copy"'})}
+          ${actionRowHtml({tag: 'a', icon: ICONS.msg, label: 'Share on WhatsApp', href: `https://wa.me/?text=${encodeURIComponent(text)}`, attrs: 'target="_blank" rel="noopener"'})}
+        </div>`,
         onMount: (sheet, close) => {
           sheet.querySelector('#md-share-copy').onclick = async () => {
             try { await navigator.clipboard.writeText(shareUrl); toast('Link copied!'); }
@@ -927,27 +947,42 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
     const openPostMenuSheet = postId => {
       const post = postCache.get(postId) || posts.find(p => p._id === postId);
       const isOwner = post?.userId === currentUser;
-      const primary = [];
-      const secondary = [];
-      if (isOwner) primary.push(menuRowHtml({icon: ICONS.edit, label: 'Edit caption', sub: 'Update your post text', trail: ICONS.chevron, attrs: 'data-menu-edit'}));
-      primary.push(menuRowHtml({
-        icon: post?.saved ? ICONS.saveFill : ICONS.save,
-        label: post?.saved ? 'Remove from saved' : 'Save post',
-        sub: post?.saved ? 'Remove bookmark from your list' : 'Bookmark to view later',
-        trail: ICONS.chevron,
-        attrs: 'data-menu-save'
-      }));
-      primary.push(menuRowHtml({icon: ICONS.share, label: 'Share post', sub: 'Copy link or send on WhatsApp', trail: ICONS.chevron, attrs: 'data-menu-share'}));
-      if (!isOwner) secondary.push(menuRowHtml({icon: ICONS.flag, label: 'Report post', sub: 'Let moderators review this', trail: ICONS.chevron, danger: true, attrs: 'data-menu-report'}));
-      if (isOwner || isAdmin) secondary.push(menuRowHtml({icon: ICONS.trash, label: 'Delete post', sub: 'Permanently remove this post', trail: ICONS.chevron, danger: true, attrs: 'data-menu-delete'}));
+      const rows = [];
+      if (post?.groupId) rows.push(actionRowHtml({icon: ICONS.users, label: 'View group', attrs: 'data-menu-group'}));
+      if (isOwner) rows.push(actionRowHtml({icon: ICONS.edit, label: 'Edit caption', attrs: 'data-menu-edit'}));
+      rows.push(actionRowHtml({icon: post?.saved ? ICONS.saveFill : ICONS.save, label: post?.saved ? 'Remove from saved' : 'Save post', attrs: 'data-menu-save'}));
+      rows.push(actionRowHtml({icon: ICONS.share, label: 'Share', attrs: 'data-menu-share'}));
+      if (!isOwner) rows.push(actionRowHtml({icon: ICONS.flag, label: 'Report this content', danger: true, attrs: 'data-menu-report'}));
+      if (!isOwner && post?.userId) rows.push(actionRowHtml({icon: ICONS.ban, label: 'Block', danger: true, attrs: 'data-menu-block'}));
+      if (isOwner || isAdmin) rows.push(actionRowHtml({icon: ICONS.trash, label: 'Delete post', danger: true, attrs: 'data-menu-delete'}));
       openSheet({
-        title: 'Post actions',
-        bodyHtml: `<div class="md-sheet-menu"><div class="md-sheet-group">${primary.join('')}</div>${secondary.length ? `<div class="md-sheet-group">${secondary.join('')}</div>` : ''}</div><button type="button" class="md-sheet-cancel-row" data-sheet-cancel>Cancel</button>`,
+        minimal: true,
+        bodyHtml: `<div class="md-action-list">${rows.join('')}</div>`,
         onMount: (sheet, close) => {
-          sheet.querySelector('[data-sheet-cancel]')?.addEventListener('click', close);
+          sheet.querySelector('[data-menu-group]')?.addEventListener('click', () => {
+            close();
+            if (post?.groupId) { activeGroup = post.groupId; const c = feedCache.get(feedKey()); posts = c ? c.posts : []; nextCursor = c ? c.next : null; render({silent: !!c}); }
+          });
           sheet.querySelector('[data-menu-edit]')?.addEventListener('click', () => { close(); openEditPostSheet(postId); });
           sheet.querySelector('[data-menu-share]')?.addEventListener('click', () => { close(); if (post) openShareSheet(post); });
           sheet.querySelector('[data-menu-report]')?.addEventListener('click', () => { close(); openReportSheet(postId); });
+          sheet.querySelector('[data-menu-block]')?.addEventListener('click', () => {
+            close();
+            if (!post?.userId) return;
+            openConfirm({
+              title: 'Block this cook?',
+              message: 'You will no longer see each other’s posts or interact.',
+              confirmLabel: 'Block',
+              danger: true,
+              onConfirm: async () => {
+                await api('/api/community/users/' + encodeURIComponent(post.userId) + '/block', {method:'POST', body:'{}'});
+                posts = posts.filter(p => p.userId !== post.userId);
+                feedCache.clear(); profileCache.delete(post.userId);
+                toast('User blocked.');
+                await refreshCurrentView(true);
+              }
+            });
+          });
           sheet.querySelector('[data-menu-save]')?.addEventListener('click', async () => {
             close();
             try {
@@ -984,18 +1019,19 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
     };
 
     const openProfileMenuSheet = () => {
-      const items = [
-        menuRowHtml({icon: ICONS.save, label: 'Saved posts', sub: 'Bookmarked dishes and tips', trail: ICONS.chevron, attrs: 'data-pmenu="saved"'}),
-        menuRowHtml({icon: ICONS.bell, label: 'Notifications', sub: unreadCount > 0 ? `${unreadCount} unread` : 'Likes, comments and follows', trail: `${unreadCount > 0 ? `<span class="md-tab-badge">${unreadCount > 99 ? '99+' : unreadCount}</span>` : ''}${ICONS.chevron}`, attrs: 'data-pmenu="notifications"'}),
-        menuRowHtml({icon: ICONS.ban, label: 'Blocked cooks', sub: 'Manage who you have blocked', trail: ICONS.chevron, attrs: 'data-pmenu="blocks"'})
+      const rows = [
+        actionRowHtml({icon: ICONS.save, label: 'Saved posts', attrs: 'data-pmenu="saved"'}),
+        actionRowHtml({icon: ICONS.bell, label: 'Notifications', trail: unreadCount > 0 ? `<span class="md-tab-badge">${unreadCount > 99 ? '99+' : unreadCount}</span>` : '', attrs: 'data-pmenu="notifications"'}),
+        actionRowHtml({icon: ICONS.ban, label: 'Blocked cooks', attrs: 'data-pmenu="blocks"'})
       ];
-      const adminItems = isAdmin ? [
-        menuRowHtml({icon: ICONS.shield, label: 'Moderation queue', sub: 'Review reported posts and comments', trail: ICONS.chevron, attrs: 'data-pmenu="moderation"'}),
-        menuRowHtml({icon: ICONS.eyeOff, label: 'Hidden posts', sub: 'Restore previously hidden posts', trail: ICONS.chevron, attrs: 'data-pmenu="hidden"'})
-      ] : [];
+      if (isAdmin) {
+        rows.push('<div class="md-action-sep"></div>');
+        rows.push(actionRowHtml({icon: ICONS.shield, label: 'Moderation queue', attrs: 'data-pmenu="moderation"'}));
+        rows.push(actionRowHtml({icon: ICONS.eyeOff, label: 'Hidden posts', attrs: 'data-pmenu="hidden"'}));
+      }
       openSheet({
-        title: 'Menu',
-        bodyHtml: `<div class="md-sheet-menu"><div class="md-sheet-group">${items.join('')}</div>${adminItems.length ? `<div class="md-sheet-sec-label">Admin</div><div class="md-sheet-group">${adminItems.join('')}</div>` : ''}</div>`,
+        minimal: true,
+        bodyHtml: `<div class="md-action-list">${rows.join('')}</div>`,
         onMount: (sheet, close) => {
           sheet.querySelectorAll('[data-pmenu]').forEach(btn => {
             btn.onclick = () => {
