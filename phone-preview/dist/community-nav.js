@@ -152,7 +152,45 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
 .md-community-fab:hover,.md-community-fab:active{background:#c7420c}
 .md-community-fab:active{transform:scale(.97)}
 .md-community-more{display:block;width:calc(100% - 32px);margin:14px auto;border-radius:999px!important;border:1px solid #e2d6bc!important;background:#fff!important;color:#261e19!important;padding:10px 16px;font-weight:650;cursor:pointer}
-.md-community-loading{padding:30px 16px;text-align:center;color:#7f746c;font-size:14px;background:#fff8e9}
+.md-community-loading{display:flex;align-items:center;justify-content:center;gap:10px;padding:34px 16px;text-align:center;color:#6f645c;font-size:14px;font-weight:550;background:#fff8e9}
+@keyframes md-spin{to{transform:rotate(360deg)}}
+@keyframes md-shimmer{0%{background-position:-240px 0}100%{background-position:calc(240px + 100%) 0}}
+@keyframes md-indeterminate{0%{transform:translateX(-110%)}100%{transform:translateX(360%)}}
+.md-spinner{display:inline-block;width:16px;height:16px;border:2.2px solid #f3c4b0;border-top-color:#fa5c20;border-radius:50%;animation:md-spin .65s linear infinite;flex:0 0 auto;box-sizing:border-box}
+.md-spinner.is-light{border-color:#ffffff55;border-top-color:#fff}
+.md-spinner.is-sm{width:13px;height:13px;border-width:2px}
+.md-spinner.is-lg{width:30px;height:30px;border-width:3px}
+.md-btn-loading{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;opacity:.92}
+.md-top-loader{position:sticky;top:0;left:0;right:0;height:3px;background:#f4ebd4;overflow:hidden;z-index:45}
+.md-top-loader[hidden]{display:none}
+.md-top-loader::after{content:'';position:absolute;inset:0 auto 0 0;width:34%;border-radius:999px;background:#fa5c20;animation:md-indeterminate 1.05s ease-in-out infinite}
+.md-skeleton-card{background:#fff8e9;padding:14px 16px 16px;border-bottom:6px solid #f4ebd4;display:grid;gap:12px}
+.md-skel-head{display:flex;align-items:center;gap:10px}
+.md-skel-bg{background:linear-gradient(90deg,#f4ebd4 25%,#fff2da 50%,#f4ebd4 75%);background-size:240px 100%;animation:md-shimmer 1.25s linear infinite}
+.md-skel-circle{width:40px;height:40px;border-radius:50%;flex:0 0 auto}
+.md-skel-circle.lg{width:74px;height:74px}
+.md-skel-lines{flex:1;display:grid;gap:7px}
+.md-skel-line{height:12px;border-radius:999px}
+.md-skel-line.w40{width:40%}
+.md-skel-line.w65{width:65%}
+.md-skel-line.w85{width:85%}
+.md-skel-line.w100{width:100%}
+.md-skel-media{height:190px;border-radius:12px;width:100%}
+.md-skel-profile{padding:14px 16px 18px;border-bottom:1px solid #efe4cc;display:grid;gap:14px;background:#fff8e9}
+@keyframes md-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
+.md-composer-publishing{position:absolute;inset:59px 0 0 0;z-index:8;background:#fff8e9eb;backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+.md-composer-publishing[hidden]{display:none}
+.md-publishing-card{width:100%;max-width:300px;background:#fff;border:1px solid #efe4cc;border-radius:18px;padding:24px 20px;box-shadow:0 12px 34px #261e191a;display:grid;justify-items:center;gap:10px;text-align:center}
+.md-publishing-card strong{font-size:16px;color:#261e19}
+.md-publishing-card small{font-size:12.5px;color:#7f746c;line-height:1.4}
+.md-publishing-card .md-pub-progress{width:100%;margin-top:4px}
+.md-upload-progress-track.is-indeterminate{position:relative}
+.md-upload-progress-track.is-indeterminate .md-upload-progress-fill{width:38%!important;position:absolute;left:0;top:0;bottom:0;border-radius:999px;animation:md-indeterminate 1.05s ease-in-out infinite}
+.md-avatar-busy-overlay{position:absolute;inset:0;border-radius:50%;background:#1c1f1b78;display:flex;align-items:center;justify-content:center}
+.md-avatar-busy-overlay[hidden]{display:none}
+.md-composer-submit.is-loading{background:#fa5c20;color:#fff;cursor:wait}
+.md-composer-x:disabled,.md-group-picker:disabled,.md-composer-toolbar button:disabled,.md-composer-toolbar label.is-disabled{opacity:.5;pointer-events:none}
 
 /* Full-screen New Post Composer */
 .md-composer-screen{position:fixed;inset:0;z-index:950;background:#fff8e9;display:flex;flex-direction:column;color:#261e19;width:100%;max-width:none;margin:0;box-shadow:none}
@@ -385,6 +423,43 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       }
     };
 
+    const loadingHtml = (label = 'Loading…') =>
+      `<div class="md-community-loading" role="status" aria-live="polite"><span class="md-spinner" aria-hidden="true"></span><span>${esc(label)}</span></div>`;
+
+    const skeletonFeedHtml = (count = 2) => Array.from({length: count}, (_, i) =>
+      `<div class="md-skeleton-card" aria-hidden="true">`
+      + `<div class="md-skel-head"><div class="md-skel-circle md-skel-bg"></div><div class="md-skel-lines"><div class="md-skel-line w40 md-skel-bg"></div><div class="md-skel-line w65 md-skel-bg" style="height:9px"></div></div></div>`
+      + `<div class="md-skel-line w100 md-skel-bg"></div><div class="md-skel-line w85 md-skel-bg"></div>`
+      + (i === 0 ? `<div class="md-skel-media md-skel-bg"></div>` : '')
+      + `</div>`
+    ).join('');
+
+    const skeletonProfileHtml = () =>
+      `<div class="md-skel-profile" aria-hidden="true">`
+      + `<div class="md-skel-head" style="gap:14px"><div class="md-skel-circle lg md-skel-bg"></div><div class="md-skel-lines"><div class="md-skel-line w65 md-skel-bg" style="height:18px"></div><div class="md-skel-line w100 md-skel-bg" style="height:8px"></div><div class="md-skel-line w85 md-skel-bg"></div></div></div>`
+      + `<div class="md-skel-line w40 md-skel-bg" style="height:30px;border-radius:999px"></div>`
+      + `</div>` + skeletonFeedHtml(1);
+
+    const setBtnBusy = (btn, isBusy, label = '', light = true) => {
+      if (!btn) return;
+      if (isBusy) {
+        if (btn._mdOrigHtml === undefined) btn._mdOrigHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.classList.add('md-btn-loading');
+        const text = label || btn.textContent.trim() || 'Working…';
+        btn.innerHTML = `<span class="md-spinner is-sm${light ? ' is-light' : ''}" aria-hidden="true"></span><span>${esc(text)}</span>`;
+      } else {
+        if (btn._mdOrigHtml !== undefined) { btn.innerHTML = btn._mdOrigHtml; delete btn._mdOrigHtml; }
+        btn.disabled = false;
+        btn.classList.remove('md-btn-loading');
+      }
+    };
+
+    const setTopLoader = active => {
+      const bar = screen.querySelector('#md-top-loader');
+      if (bar) bar.hidden = !active;
+    };
+
     const avatarContent = (name, avatarUrl) => {
       const initial = esc((name || 'M').slice(0, 1).toUpperCase());
       const src = fastImageUrl(avatarUrl, 160);
@@ -439,9 +514,9 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           sheet.querySelector('[data-sheet-cancel]').onclick = close;
           sheet.querySelector('[data-sheet-ok]').onclick = async () => {
             const btn = sheet.querySelector('[data-sheet-ok]');
-            btn.disabled = true;
+            setBtnBusy(btn, true, danger ? 'Deleting…' : 'Working…', true);
             try { await onConfirm(); close(); }
-            catch (err) { btn.disabled = false; toast(err.message); }
+            catch (err) { setBtnBusy(btn, false); toast(err.message); }
           };
         }
       });
@@ -528,6 +603,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           const searchUsers = async q => {
             const id = ++seq;
             if (!q) { usersEl.innerHTML = '<p style="font-size:13px;color:#7f746c">Type a name to find cooks.</p>'; return; }
+            usersEl.innerHTML = loadingHtml('Searching…');
             try {
               const data = await api('/api/community/search/users?q=' + encodeURIComponent(q));
               if (id !== seq) return;
@@ -552,7 +628,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
     const openFollowListSheet = async (userId, kind) => {
       openSheet({
         title: kind === 'following' ? 'Following' : 'Followers',
-        bodyHtml: '<div id="md-follow-list"><p class="md-community-loading">Loading…</p></div>',
+        bodyHtml: `<div id="md-follow-list">${loadingHtml('Loading…')}</div>`,
         onMount: async (sheet, close) => {
           const box = sheet.querySelector('#md-follow-list');
           try {
@@ -572,7 +648,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
     const openBlockedUsersSheet = () => {
       openSheet({
         title: 'Blocked cooks',
-        bodyHtml: '<div id="md-blocked-list"><p class="md-community-loading">Loading…</p></div>',
+        bodyHtml: `<div id="md-blocked-list">${loadingHtml('Loading…')}</div>`,
         onMount: async sheet => {
           const box = sheet.querySelector('#md-blocked-list');
           const load = async () => {
@@ -584,9 +660,9 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
                 : '<p style="font-size:13px;color:#7f746c">You have not blocked anyone.</p>';
               box.querySelectorAll('[data-unblock]').forEach(btn => {
                 btn.onclick = async () => {
-                  btn.disabled = true;
+                  setBtnBusy(btn, true, 'Unblocking…', false);
                   try { await api('/api/community/users/' + encodeURIComponent(btn.dataset.unblock) + '/block', {method:'POST', body:'{}'}); toast('User unblocked.'); feedCache.clear(); load(); }
-                  catch (err) { btn.disabled = false; toast(err.message); }
+                  catch (err) { setBtnBusy(btn, false); toast(err.message); }
                 };
               });
             } catch (err) { box.innerHTML = `<p style="color:#9f2718">${esc(err.message)}</p>`; }
@@ -641,14 +717,14 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           });
           sheet.querySelector('[data-sheet-cancel]').onclick = close;
           sheet.querySelector('[data-sheet-ok]').onclick = async () => {
-            const btn = sheet.querySelector('[data-sheet-ok]'); btn.disabled = true;
+            const btn = sheet.querySelector('[data-sheet-ok]'); setBtnBusy(btn, true, 'Sending…', true);
             try {
               const endpoint = commentId
                 ? `/api/community/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}/report`
                 : `/api/community/posts/${encodeURIComponent(postId)}/report`;
               await api(endpoint, {method:'POST', body:JSON.stringify({reason:chosen, details:details.value.trim()})});
               close(); toast('Report sent to moderators.');
-            } catch (err) { btn.disabled = false; toast(err.message); }
+            } catch (err) { setBtnBusy(btn, false); toast(err.message); }
           };
         }
       });
@@ -670,7 +746,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           sheet.querySelector('[data-sheet-ok]').onclick = async () => {
             const nextCaption = area.value.trim();
             if (!nextCaption && !existing?.mediaUrl && !existing?.poll && !existing?.recipe) return toast('Add a caption or keep your media.');
-            const btn = sheet.querySelector('[data-sheet-ok]'); btn.disabled = true;
+            const btn = sheet.querySelector('[data-sheet-ok]'); setBtnBusy(btn, true, 'Saving…', true);
             try {
               const data = await api('/api/community/posts/' + encodeURIComponent(postId), {method:'PATCH', body:JSON.stringify({caption:nextCaption})});
               if (data.post) {
@@ -678,7 +754,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
                 const idx = posts.findIndex(p => p._id === postId); if (idx >= 0) posts[idx] = data.post;
               }
               close(); toast('Post updated.'); refreshCurrentView(true);
-            } catch (err) { btn.disabled = false; toast(err.message); }
+            } catch (err) { setBtnBusy(btn, false); toast(err.message); }
           };
         }
       });
@@ -698,7 +774,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           sheet.querySelector('[data-sheet-ok]').onclick = async () => {
             const nextText = area.value.trim();
             if (!nextText) return toast('Write a comment.');
-            const btn = sheet.querySelector('[data-sheet-ok]'); btn.disabled = true;
+            const btn = sheet.querySelector('[data-sheet-ok]'); setBtnBusy(btn, true, 'Saving…', true);
             try {
               await api(`/api/community/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`, {method:'PATCH', body:JSON.stringify({text:nextText})});
               const box = document.querySelector('#comments-' + CSS.escape(postId));
@@ -709,7 +785,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
                 renderCommentsInto(box, postId, rows.comments || []);
               }
               close(); toast('Comment updated.');
-            } catch (err) { btn.disabled = false; toast(err.message); }
+            } catch (err) { setBtnBusy(btn, false); toast(err.message); }
           };
         }
       });
@@ -722,12 +798,19 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
         title: 'Edit profile',
         bodyHtml: `<form id="profile-edit" style="display:grid;gap:10px">
           <div class="md-avatar-upload-row">
-            <div class="md-post-avatar lg" id="md-ep-avatar-preview">${avatarContent(profile.displayName, avatarUrl)}</div>
+            <div style="position:relative;flex:0 0 auto">
+              <div class="md-post-avatar lg" id="md-ep-avatar-preview">${avatarContent(profile.displayName, avatarUrl)}</div>
+              <div class="md-avatar-busy-overlay" id="md-ep-avatar-busy" hidden><span class="md-spinner is-light"></span></div>
+            </div>
             <div style="display:grid;gap:6px">
-              <label for="md-ep-avatar-file" class="md-pill-btn">${ICONS.photo} Upload photo</label>
+              <label for="md-ep-avatar-file" class="md-pill-btn" id="md-ep-upload-label">${ICONS.photo} Upload photo</label>
               <input id="md-ep-avatar-file" class="md-sr-file" type="file" accept="image/*">
               ${avatarUrl ? '<button type="button" class="md-media-remove" id="md-ep-rm-avatar" style="width:fit-content">Remove photo</button>' : ''}
             </div>
+          </div>
+          <div id="md-ep-avatar-prog" hidden>
+            <div class="md-upload-progress-track"><div class="md-upload-progress-fill" id="md-ep-avatar-fill"></div></div>
+            <p class="md-upload-progress-text" id="md-ep-avatar-ptext">Uploading photo… 0%</p>
           </div>
           <div id="md-ep-error" class="md-comp-error" hidden></div>
           <input name="displayName" maxlength="60" placeholder="Display name" value="${esc(profile.displayName)}" required>
@@ -737,6 +820,10 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
         </form>`,
         onMount: (sheet, close) => {
           const preview = sheet.querySelector('#md-ep-avatar-preview');
+          const busyDot = sheet.querySelector('#md-ep-avatar-busy');
+          const progWrap = sheet.querySelector('#md-ep-avatar-prog');
+          const progFill = sheet.querySelector('#md-ep-avatar-fill');
+          const progText = sheet.querySelector('#md-ep-avatar-ptext');
           const fileEl = sheet.querySelector('#md-ep-avatar-file');
           const errEl = sheet.querySelector('#md-ep-error');
           const saveBtn = sheet.querySelector('button[type=submit]');
@@ -748,23 +835,28 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           });
           fileEl.addEventListener('change', async () => {
             const raw = fileEl.files?.[0]; if (!raw) return;
-            showErr(''); uploadingAvatar = true; saveBtn.disabled = true; saveBtn.textContent = 'Uploading…';
+            showErr(''); uploadingAvatar = true; busyDot.hidden = false; progWrap.hidden = false;
+            progFill.style.width = '5%'; progText.textContent = 'Preparing photo…';
+            setBtnBusy(saveBtn, true, 'Uploading…', true);
             try {
               const file = await compressImageIfNeeded(raw);
               if (file.size > 10000000) throw Error('Image too large (max 10 MB).');
               const signed = await api('/api/community/upload-signature', {method:'POST', body:JSON.stringify({mediaType:'image'})});
-              const uploaded = await uploadToCloudinary(signed, file);
+              const uploaded = await uploadToCloudinary(signed, file, pct => {
+                progFill.style.width = pct + '%';
+                progText.textContent = `Uploading photo… ${pct}%`;
+              });
               avatarUrl = uploaded.secure_url;
               preview.innerHTML = avatarContent(profile.displayName, avatarUrl);
             } catch (err) { showErr(err.message); }
-            finally { uploadingAvatar = false; saveBtn.disabled = false; saveBtn.textContent = 'Save profile'; }
+            finally { uploadingAvatar = false; busyDot.hidden = true; progWrap.hidden = true; setBtnBusy(saveBtn, false); fileEl.value = ''; }
           });
           sheet.querySelector('[data-sheet-cancel]').onclick = close;
           sheet.querySelector('#profile-edit').onsubmit = async e => {
             e.preventDefault(); if (uploadingAvatar) return;
             const f = Object.fromEntries(new FormData(e.target));
             f.avatarUrl = avatarUrl;
-            saveBtn.disabled = true;
+            setBtnBusy(saveBtn, true, 'Saving…', true);
             try {
               const res = await api('/api/community/profile', {method:'PATCH', body:JSON.stringify(f)});
               if (res.profile) {
@@ -774,7 +866,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
                 else profileCache.delete('me');
               } else profileCache.delete('me');
               close(); toast('Profile saved.'); showProfile('me', currentView.tab || 'posts', {useCache: !!res.profile});
-            } catch (err) { saveBtn.disabled = false; showErr(err.message); }
+            } catch (err) { setBtnBusy(saveBtn, false); showErr(err.message); }
           };
         }
       });
@@ -864,12 +956,13 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       openSheet({
         title: 'Tag a Mealday recipe',
         bodyHtml: `<input id="md-recipe-search" type="search" placeholder="Search recipes (e.g. biryani, dal, pasta)…" autocomplete="off">
-          <div id="md-recipe-results" class="md-recipe-picker-list"><p class="md-community-loading">Loading recipes…</p></div>`,
+          <div id="md-recipe-results" class="md-recipe-picker-list">${loadingHtml('Loading recipes…')}</div>`,
         onMount: (sheet, close) => {
           const input = sheet.querySelector('#md-recipe-search');
           const list = sheet.querySelector('#md-recipe-results');
           const load = async (q = '') => {
             const id = ++seq;
+            list.innerHTML = loadingHtml(q ? 'Searching recipes…' : 'Loading recipes…');
             try {
               const data = await fetch('/api/recipes?q=' + encodeURIComponent(q), {credentials:'same-origin'}).then(r => r.json());
               if (id !== seq) return;
@@ -934,11 +1027,18 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           <div id="md-comp-recipe-wrap" hidden></div>
           <div id="md-comp-poll-wrap" hidden></div>
           <div id="md-comp-preview" hidden></div>
-          <div id="md-comp-progress" hidden>
-            <div class="md-upload-progress-track"><div class="md-upload-progress-fill" id="md-comp-fill"></div></div>
-            <p class="md-upload-progress-text" id="md-comp-ptext">Uploading… 0%</p>
-          </div>
           <input id="md-comp-file" class="md-sr-file" type="file" accept="image/*,video/mp4,video/webm" multiple>
+        </div>
+        <div class="md-composer-publishing" id="md-comp-progress" hidden role="status" aria-live="polite">
+          <div class="md-publishing-card">
+            <span class="md-spinner is-lg" aria-hidden="true"></span>
+            <strong id="md-pub-title">Publishing your post…</strong>
+            <small id="md-pub-sub">Just a moment — making it live on Community</small>
+            <div class="md-pub-progress">
+              <div class="md-upload-progress-track is-indeterminate" id="md-comp-track"><div class="md-upload-progress-fill" id="md-comp-fill"></div></div>
+              <p class="md-upload-progress-text" id="md-comp-ptext" style="text-align:center">Please wait…</p>
+            </div>
+          </div>
         </div>
         <div class="md-composer-toolbar">
           <label for="md-comp-file" class="md-pill-btn" id="md-comp-photo">${ICONS.photo} Photo (up to 4)</label>
@@ -946,23 +1046,47 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           <button type="button" class="md-pill-btn" id="md-comp-poll">${ICONS.poll} Poll</button>
         </div>`;
 
-      const onKey = e => { if (e.key === 'Escape' && !activeSheet) closeComposer(); };
+      const onKey = e => { if (e.key === 'Escape' && !activeSheet && !busy) closeComposer(); };
       document.addEventListener('keydown', onKey);
       document.body.appendChild(overlay);
       activeComposer = {el: overlay, onKey};
 
       const textEl = overlay.querySelector('#md-comp-text');
       const groupBtn = overlay.querySelector('#md-comp-group');
+      const closeBtn = overlay.querySelector('.md-composer-x');
+      const photoLbl = overlay.querySelector('#md-comp-photo');
+      const recipeBtn = overlay.querySelector('#md-comp-recipe');
+      const pollBtn = overlay.querySelector('#md-comp-poll');
       const postBtn = overlay.querySelector('#md-comp-post');
       const fileEl = overlay.querySelector('#md-comp-file');
       const previewEl = overlay.querySelector('#md-comp-preview');
       const pollWrap = overlay.querySelector('#md-comp-poll-wrap');
       const recipeWrap = overlay.querySelector('#md-comp-recipe-wrap');
       const progWrap = overlay.querySelector('#md-comp-progress');
+      const progTrack = overlay.querySelector('#md-comp-track');
       const progFill = overlay.querySelector('#md-comp-fill');
       const progText = overlay.querySelector('#md-comp-ptext');
+      const pubTitle = overlay.querySelector('#md-pub-title');
+      const pubSub = overlay.querySelector('#md-pub-sub');
       const errBox = overlay.querySelector('#md-comp-error');
       const showCompError = msg => { if (errBox) { errBox.textContent = msg || ''; errBox.hidden = !msg; } if (msg) toast(msg); };
+      const setComposerLocked = locked => {
+        closeBtn.disabled = locked; groupBtn.disabled = locked; recipeBtn.disabled = locked; pollBtn.disabled = locked;
+        textEl.disabled = locked; fileEl.disabled = locked; photoLbl.classList.toggle('is-disabled', locked);
+      };
+      const showPublishing = ({title = 'Publishing your post…', sub = 'Just a moment — making it live on Community', pct = null, text = 'Please wait…'} = {}) => {
+        progWrap.hidden = false;
+        pubTitle.textContent = title;
+        pubSub.textContent = sub;
+        if (pct === null) {
+          progTrack.classList.add('is-indeterminate');
+          progFill.style.width = '38%';
+        } else {
+          progTrack.classList.remove('is-indeterminate');
+          progFill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+        }
+        progText.textContent = text;
+      };
       const updateGroupLabel = () => { const g = groupById(selectedGroup); groupBtn.textContent = `${g.emoji} ${g.name} ▾`; };
       const pollReady = () => pollOpen && !!(pollWrap.querySelector('#md-poll-q')?.value.trim()) && pollOptions.filter(x => x.trim()).length >= 2;
       const syncReady = () => {
@@ -1032,10 +1156,18 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           const existingHasVid = selectedFiles.some(f => (f.type || '').startsWith('video/') || /\.(mp4|webm|mov)$/i.test(f.name || ''));
           if (existingHasVid) selectedFiles = [];
           const room = Math.max(0, 4 - selectedFiles.length);
-          for (const raw of picked.slice(0, room)) {
-            const processed = await compressImageIfNeeded(raw);
-            if (processed.size > 10000000) { showCompError('One image is too large (max 10 MB).'); continue; }
-            selectedFiles.push(processed);
+          const origLbl = photoLbl.innerHTML;
+          photoLbl.classList.add('is-disabled');
+          photoLbl.innerHTML = `<span class="md-spinner is-sm" aria-hidden="true"></span><span>Preparing…</span>`;
+          try {
+            for (const raw of picked.slice(0, room)) {
+              const processed = await compressImageIfNeeded(raw);
+              if (processed.size > 10000000) { showCompError('One image is too large (max 10 MB).'); continue; }
+              selectedFiles.push(processed);
+            }
+          } finally {
+            photoLbl.innerHTML = origLbl;
+            photoLbl.classList.remove('is-disabled');
           }
           if (picked.length > room) showCompError('You can attach up to 4 photos per post.');
         }
@@ -1054,23 +1186,39 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           poll = {question, options};
         }
         if (!caption && !selectedFiles.length && !selectedRecipe && !poll) return showCompError('Add a photo, a caption, a poll, or tag a recipe.');
-        busy = true; syncReady(); postBtn.textContent = selectedFiles.length ? 'Uploading…' : 'Posting…';
+        busy = true; setComposerLocked(true); syncReady();
+        postBtn.classList.add('is-loading');
+        postBtn.innerHTML = `<span class="md-spinner is-sm is-light" aria-hidden="true"></span><span>${selectedFiles.length ? 'Uploading…' : 'Posting…'}</span>`;
+        showPublishing(selectedFiles.length
+          ? {title: selectedFiles.length > 1 ? `Uploading ${selectedFiles.length} photos…` : 'Uploading your media…', sub: 'Getting your post ready for Community', pct: 4, text: 'Preparing upload…'}
+          : {title: 'Publishing your post…', sub: 'Just a moment — making it live on Community', pct: null, text: 'Posting to Community…'});
         try {
           const mediaItems = [];
           if (selectedFiles.length) {
-            const setProg = (pct, label) => { progWrap.hidden = false; progFill.style.width = pct + '%'; progText.textContent = label || `Uploading… ${pct}%`; };
             for (let i = 0; i < selectedFiles.length; i++) {
               const f = selectedFiles[i];
               const mType = ((f.type || '').startsWith('video/') || /\.(mp4|webm|mov)$/i.test(f.name || '')) ? 'video' : 'image';
-              setProg(Math.round((i / selectedFiles.length) * 100), `Preparing ${i + 1}/${selectedFiles.length}…`);
+              const basePct = Math.round((i / selectedFiles.length) * 100);
+              showPublishing({
+                title: selectedFiles.length > 1 ? `Uploading ${i + 1} of ${selectedFiles.length}…` : (mType === 'video' ? 'Uploading video…' : 'Uploading photo…'),
+                sub: 'Please keep this screen open',
+                pct: Math.max(5, basePct),
+                text: `Preparing ${i + 1}/${selectedFiles.length}…`
+              });
               const signed = await api('/api/community/upload-signature', {method:'POST', body:JSON.stringify({mediaType:mType})});
               const uploaded = await uploadToCloudinary(signed, f, pct => {
                 const overall = Math.round(((i + pct / 100) / selectedFiles.length) * 100);
-                setProg(overall, selectedFiles.length > 1 ? `Uploading ${i + 1}/${selectedFiles.length}… ${overall}%` : `Uploading… ${pct}%`);
+                showPublishing({
+                  title: selectedFiles.length > 1 ? `Uploading ${i + 1} of ${selectedFiles.length}…` : (mType === 'video' ? 'Uploading video…' : 'Uploading photo…'),
+                  sub: 'Please keep this screen open',
+                  pct: overall,
+                  text: selectedFiles.length > 1 ? `Uploading ${i + 1}/${selectedFiles.length}… ${overall}%` : `Uploading… ${pct}%`
+                });
               });
               mediaItems.push({url: uploaded.secure_url, type: mType});
             }
-            setProg(100, 'Publishing post…');
+            postBtn.innerHTML = `<span class="md-spinner is-sm is-light" aria-hidden="true"></span><span>Posting…</span>`;
+            showPublishing({title: 'Publishing your post…', sub: 'Upload complete — making your post live!', pct: null, text: 'Almost live…'});
           }
           const mediaUrl = mediaItems[0]?.url || '', mediaType = mediaItems[0]?.type || 'image';
           const created = await api('/api/community/posts', {method:'POST', body:JSON.stringify({caption, mediaUrl, mediaType, ...(mediaItems.length ? {mediaItems} : {}), groupId:selectedGroup, ...(selectedRecipe ? {recipeId:selectedRecipe.id} : {}), ...(poll ? {poll} : {})})});
@@ -1091,8 +1239,8 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           closeComposer(); toast('Your post is live!');
           if (currentView.name === 'profile') await showProfile('me', 'posts', {useCache: true});
           else await render({skipFetch: !!created.post});
-        } catch (err) { progWrap.hidden = true; showCompError(err.message || 'Could not post right now. Please try again.'); }
-        finally { busy = false; if (activeComposer) { postBtn.textContent = 'Post'; syncReady(); } }
+        } catch (err) { progWrap.hidden = true; setComposerLocked(false); showCompError(err.message || 'Could not post right now. Please try again.'); }
+        finally { busy = false; if (activeComposer) { setComposerLocked(false); postBtn.classList.remove('is-loading'); postBtn.textContent = 'Post'; syncReady(); } }
       };
 
       if (initialGroup || selectedRecipe) updateGroupLabel();
@@ -1225,6 +1373,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       const cached = feedCache.get(feedKey());
       if (!skipFetch && cached && !posts.length) { posts = cached.posts; nextCursor = cached.next; }
       screen.innerHTML = `<section class="md-community">
+        <div id="md-top-loader" class="md-top-loader"${silent ? '' : ' hidden'}></div>
         <header class="md-community-head"><h1>Community</h1><button type="button" class="md-icon-btn" id="community-search-btn" aria-label="Search">${ICONS.search}</button></header>
         <div class="md-community-subbar">
           <button type="button" class="md-pill-btn${feedMode === 'all' ? ' is-active' : ''}" id="community-mode-all">All</button>
@@ -1233,7 +1382,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           ${activeG ? '<button type="button" class="md-pill-btn is-clear" id="community-clear-group" aria-label="Show all groups">×</button>' : ''}
           ${activeQuery ? `<button type="button" class="md-pill-btn is-active" id="community-clear-q">“${esc(activeQuery)}” ×</button>` : ''}
         </div>
-        <div id="community-feed" class="md-community-feed">${posts.length && (skipFetch || cached) ? posts.map(p => postCard(p, {showTopComment: true})).join('') : '<p class="md-community-loading">Loading posts…</p>'}</div>
+        <div id="community-feed" class="md-community-feed">${posts.length && (skipFetch || cached) ? posts.map(p => postCard(p, {showTopComment: true})).join('') : skeletonFeedHtml(2)}</div>
         <button id="community-more" class="md-community-more" type="button" hidden>Load more posts</button>
         <div class="md-floating-row">
           <button type="button" class="md-float-avatar" data-open-profile="me" aria-label="Open my profile">${avatarContent(meInfo.displayName, meInfo.avatarUrl)}${dot}</button>
@@ -1251,7 +1400,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       screen.querySelector('#community-clear-q')?.addEventListener('click', () => { activeQuery = ''; const c = feedCache.get(feedKey()); posts = c ? c.posts : []; nextCursor = c ? c.next : null; render({silent: !!c}); });
       screen.querySelector('#community-compose-open')?.addEventListener('click', () => openComposer());
       screen.querySelector('#community-more')?.addEventListener('click', () => loadFeed(true));
-      if (skipFetch) { const more = document.querySelector('#community-more'); if (more) more.hidden = !nextCursor; return; }
+      if (skipFetch) { setTopLoader(false); const more = document.querySelector('#community-more'); if (more) more.hidden = !nextCursor; return; }
       await loadFeed(false, {silent: silent || !!cached});
     };
 
@@ -1259,7 +1408,9 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       const target = document.querySelector('#community-feed'), more = document.querySelector('#community-more');
       if (!target || feedLoading) return;
       if (append && !nextCursor) return;
-      feedLoading = true; if (more && append) { more.disabled = true; more.textContent = 'Loading…'; }
+      feedLoading = true;
+      if (more && append) setBtnBusy(more, true, 'Loading…', false);
+      else setTopLoader(true);
       try {
         const params = new URLSearchParams();
         if (append && nextCursor) params.set('cursor', nextCursor);
@@ -1275,16 +1426,17 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
         if (!append && !silent) target.innerHTML = '<div class="md-empty-card"><p>' + esc(error.message) + '</p></div>';
         else if (!silent) toast(error.message);
         if (more) more.hidden = !nextCursor;
-      } finally { feedLoading = false; if (more) { more.disabled = false; more.textContent = 'Load more posts'; } }
+      } finally { feedLoading = false; setTopLoader(false); if (more) setBtnBusy(more, false); }
     }
 
     async function showPost(postId) {
       currentView = {name: 'post', id: postId, tab: 'posts'}; setCommunityHash('post/' + encodeURIComponent(postId));
       try {
         const cached = postCache.get(postId);
-        if (cached) screen.innerHTML = `<section class="md-community"><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><b style="font-size:17px">Post</b><span style="width:40px"></span></header><div class="md-community-feed">${postCard(cached, {showTopComment: false})}</div></section>`;
+        if (cached) screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader"></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><b style="font-size:17px">Post</b><span style="width:40px"></span></header><div class="md-community-feed">${postCard(cached, {showTopComment: false})}</div></section>`;
+        else screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader"></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><b style="font-size:17px">Post</b><span style="width:40px"></span></header><div class="md-community-feed">${skeletonFeedHtml(1)}</div></section>`;
         const data = cached ? {post: cached} : await api('/api/community/posts/' + encodeURIComponent(postId));
-        if (!cached) screen.innerHTML = `<section class="md-community"><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><b style="font-size:17px">Post</b><span style="width:40px"></span></header><div class="md-community-feed">${postCard(data.post, {showTopComment: false})}</div></section>`;
+        if (!cached) screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader"></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><b style="font-size:17px">Post</b><span style="width:40px"></span></header><div class="md-community-feed">${postCard(data.post, {showTopComment: false})}</div></section>`;
         if (!viewedPosts.has(postId)) {
           viewedPosts.add(postId);
           api('/api/community/posts/' + encodeURIComponent(postId) + '/view', {method:'POST', body:'{}'}).then(v => { if (v?.viewCount) { data.post.viewCount = v.viewCount; setCommentCountOnCard(postId, data.post.commentCount || 0); } }).catch(() => {});
@@ -1292,12 +1444,14 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
         const box = document.querySelector('#comments-' + CSS.escape(postId));
         if (box) {
           box.hidden = false;
+          box.innerHTML = loadingHtml('Loading comments…');
           try {
             const cdata = await api('/api/community/posts/' + encodeURIComponent(postId) + '/comments');
             commentCache.set(postId, cdata.comments || []); commentCursors.set(postId, cdata.next || null);
             renderCommentsInto(box, postId, cdata.comments || []);
           } catch (err) { box.textContent = err.message; }
         }
+        setTopLoader(false);
       } catch (error) {
         screen.innerHTML = `<section class="md-community"><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><b>Post</b><span style="width:40px"></span></header><div class="md-empty-card"><strong>Post unavailable</strong><p>${esc(error.message)}</p></div></section>`;
       }
@@ -1318,6 +1472,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
 
         if (!isTabSwitchOnly || !screen.querySelector('#md-profile-body')) {
           screen.innerHTML = `<section class="md-community">
+            <div id="md-top-loader" class="md-top-loader"${data.loading ? '' : ' hidden'}></div>
             <header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><button type="button" class="md-icon-btn" id="md-profile-menu" aria-label="Menu">⋮</button></header>
             <div class="md-profile-hero">
               <div class="md-profile-row">
@@ -1351,9 +1506,10 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           screen.querySelector('#md-avatar-edit')?.addEventListener('click', () => openEditProfileSheet(p));
           screen.querySelector('#md-add-bio')?.addEventListener('click', () => openEditProfileSheet(p));
           screen.querySelector('#md-edit-profile')?.addEventListener('click', () => openEditProfileSheet(p));
-          screen.querySelector('#profile-follow')?.addEventListener('click', async () => {
+          screen.querySelector('#profile-follow')?.addEventListener('click', async ev => {
+            const btn = ev.currentTarget; setBtnBusy(btn, true, 'Updating…', false);
             try { const r = await api('/api/community/users/' + encodeURIComponent(id) + '/follow', {method:'POST', body:'{}'}); toast(r.following ? 'Following' : 'Unfollowed'); profileCache.delete(cacheKey); feedCache.delete('following:all:'); showProfile(id, tab); }
-            catch (err) { toast(err.message); }
+            catch (err) { setBtnBusy(btn, false); toast(err.message); }
           });
           screen.querySelector('#profile-block')?.addEventListener('click', () => {
             openConfirm({
@@ -1373,30 +1529,32 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           if (data.posts?.length) {
             body.innerHTML = `<div class="md-community-feed" id="md-profile-posts-feed">${data.posts.map(post => postCard(post, {showTopComment: false})).join('')}</div>${data.next ? '<button type="button" class="md-community-more" id="md-profile-more">Load more posts</button>' : ''}`;
             body.querySelector('#md-profile-more')?.addEventListener('click', async ev => {
-              const btn = ev.currentTarget; btn.disabled = true; btn.textContent = 'Loading…';
+              const btn = ev.currentTarget; setBtnBusy(btn, true, 'Loading…', false);
               try {
                 const more = await api((own ? '/api/community/profile/me' : '/api/community/users/' + encodeURIComponent(id)) + '?cursor=' + encodeURIComponent(data.next));
                 data.posts = data.posts.concat(more.posts || []); data.next = more.next || null;
                 profileCache.set(cacheKey, {data, at: Date.now()}); paintProfile(data, true);
-              } catch (err) { btn.disabled = false; btn.textContent = 'Load more posts'; toast(err.message); }
+              } catch (err) { setBtnBusy(btn, false); toast(err.message); }
             });
-          } else if (data.loading) body.innerHTML = '<p class="md-community-loading">Loading posts…</p>';
+          } else if (data.loading) body.innerHTML = skeletonFeedHtml(1);
           else if (isMe) {
             body.innerHTML = `<div class="md-profile-empty">${ICONS.bubbles}<p>Share your first ideas with the community!</p><button type="button" class="md-pill-btn" id="empty-create-post">Create a post</button><button type="button" class="md-pill-btn" id="empty-create-poll">Create a poll</button></div>`;
             body.querySelector('#empty-create-post').onclick = () => openComposer({withPoll: false});
             body.querySelector('#empty-create-poll').onclick = () => openComposer({withPoll: true});
           } else body.innerHTML = `<div class="md-profile-empty">${ICONS.bubbles}<p>No posts shared yet.</p></div>`;
         } else if (tab === 'comments') {
-          body.innerHTML = '<p class="md-community-loading">Loading comments…</p>';
+          body.innerHTML = loadingHtml('Loading comments…');
+          setTopLoader(true);
           api('/api/community/users/' + encodeURIComponent(isMe ? 'me' : id) + '/comments').then(cData => {
             if (currentView.tab !== 'comments') return;
             const rows = cData.comments || [];
             body.innerHTML = rows.length
               ? rows.map(c => `<button type="button" class="md-comment-history-item" data-notif-post="${esc(c.postId)}"><small>On ${esc(c.postAuthor || 'a post')}${c.postCaption ? ' · "' + esc(c.postCaption) + '"' : ''}</small><p>${esc(c.text)}</p><span>${esc(relativeTime(c.createdAt))}</span></button>`).join('')
               : `<div class="md-profile-empty">${ICONS.bubbles}<p>No comments yet.</p></div>`;
-          }).catch(err => { body.innerHTML = `<div class="md-empty-card"><p>${esc(err.message)}</p></div>`; });
+          }).catch(err => { body.innerHTML = `<div class="md-empty-card"><p>${esc(err.message)}</p></div>`; }).finally(() => setTopLoader(false));
         } else if (tab === 'notifications' && isMe) {
-          body.innerHTML = '<p class="md-community-loading">Loading notifications…</p>';
+          body.innerHTML = loadingHtml('Loading notifications…');
+          setTopLoader(true);
           let notifRows = [], notifNext = null;
           const drawNotifs = () => {
             const listHtml = notifRows.length
@@ -1409,17 +1567,18 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
               : `<div class="md-profile-empty">${ICONS.bubbles}<p>No notifications yet.</p></div>`;
             body.innerHTML = listHtml;
             body.querySelector('#md-notif-more')?.addEventListener('click', async ev => {
-              const btn = ev.currentTarget; btn.disabled = true; btn.textContent = 'Loading…';
+              const btn = ev.currentTarget; setBtnBusy(btn, true, 'Loading…', false);
               try { const more = await api('/api/community/notifications?cursor=' + encodeURIComponent(notifNext)); notifRows = notifRows.concat(more.notifications || []); notifNext = more.next || null; drawNotifs(); }
-              catch (err) { btn.disabled = false; btn.textContent = 'Load more notifications'; toast(err.message); }
+              catch (err) { setBtnBusy(btn, false); toast(err.message); }
             });
             body.querySelector('#notifications-read')?.addEventListener('click', async ev => {
-              const btn = ev.currentTarget; btn.disabled = true;
+              const btn = ev.currentTarget; setBtnBusy(btn, true, 'Updating…', false);
               try {
                 await api('/api/community/notifications/read', {method:'POST', body:'{}'}); unreadCount = 0;
                 screen.querySelectorAll('.md-notif-item.is-unread').forEach(el => { el.classList.remove('is-unread'); el.querySelector('.md-notif-dot')?.remove(); });
-                screen.querySelector('[data-ptab="notifications"] .md-tab-badge')?.remove(); btn.textContent = 'All caught up'; toast('Activity marked as read.');
-              } catch (err) { btn.disabled = false; toast(err.message); }
+                screen.querySelector('[data-ptab="notifications"] .md-tab-badge')?.remove();
+                setBtnBusy(btn, false); btn.disabled = true; btn.textContent = 'All caught up'; toast('Activity marked as read.');
+              } catch (err) { setBtnBusy(btn, false); toast(err.message); }
             });
           };
           api('/api/community/notifications').then(nData => {
@@ -1427,39 +1586,48 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
             notifRows = nData.notifications || []; notifNext = nData.next || null;
             unreadCount = typeof nData.unreadCount === 'number' ? nData.unreadCount : notifRows.filter(n => !n.readAt).length;
             drawNotifs();
-          }).catch(err => { body.innerHTML = `<div class="md-empty-card"><p>${esc(err.message)}</p></div>`; });
+          }).catch(err => { body.innerHTML = `<div class="md-empty-card"><p>${esc(err.message)}</p></div>`; }).finally(() => setTopLoader(false));
         }
       };
 
       if (existingData) { paintProfile(existingData, true); return; }
       const cached = profileCache.get(cacheKey);
-      if (cached) { paintProfile(cached.data, false); if (useCache && Date.now() - cached.at < 30000) return; }
+      if (cached) { paintProfile(cached.data, false); if (useCache && Date.now() - cached.at < 30000) return; setTopLoader(true); }
       else if (own) paintProfile({loading: true, profile: {_id: currentUser, displayName: meInfo.displayName, avatarUrl: meInfo.avatarUrl, bio: '', posts: 0, followers: 0, following: 0, points: meInfo.points || 0, nextMilestone: meInfo.nextMilestone || 200}, posts: [], next: null}, false);
-      else screen.innerHTML = `<section class="md-community"><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><span></span></header><p class="md-community-loading">Loading profile…</p></section>`;
+      else screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader"></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><span></span></header>${skeletonProfileHtml()}</section>`;
       try {
         const data = await api(own ? '/api/community/profile/me' : '/api/community/users/' + encodeURIComponent(id));
         profileCache.set(cacheKey, {data, at: Date.now()});
         if (currentView.name === (own ? 'profile' : 'user-profile') && currentView.id === id) paintProfile(data, false);
       } catch (error) { if (!cached) toast(error.message); }
+      finally { setTopLoader(false); }
     }
 
     async function showSaved(append = false, stateRef = null) {
       currentView = {name: 'saved', id: null, tab: 'posts'}; setCommunityHash('saved');
       const state = stateRef || {posts: [], next: null};
+      if (!append) {
+        screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader"></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><b style="font-size:17px">Saved posts</b><span style="width:40px"></span></header><div class="md-community-feed">${skeletonFeedHtml(2)}</div></section>`;
+      } else {
+        setTopLoader(true);
+        setBtnBusy(screen.querySelector('#md-saved-more'), true, 'Loading…', false);
+      }
       try {
         const data = await api('/api/community/saved' + (append && state.next ? '?cursor=' + encodeURIComponent(state.next) : ''));
         state.posts = append ? state.posts.concat(data.posts || []) : (data.posts || []); state.next = data.next || null;
         screen.innerHTML = `<section class="md-community">
+          <div id="md-top-loader" class="md-top-loader" hidden></div>
           <header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="home" aria-label="Back to feed">${ICONS.back}</button><b style="font-size:17px">Saved posts</b><span style="width:40px"></span></header>
           <div class="md-community-feed">${state.posts.length ? state.posts.map(p => postCard(p, {showTopComment: false})).join('') : '<div class="md-empty-card"><strong>No saved posts yet</strong><p>Tap the bookmark icon on any post to save it here.</p></div>'}</div>
           ${state.next ? '<button type="button" class="md-community-more" id="md-saved-more">Load more saved posts</button>' : ''}
         </section>`;
         screen.querySelector('#md-saved-more')?.addEventListener('click', () => showSaved(true, state));
-      } catch (error) { toast(error.message); }
+      } catch (error) { setTopLoader(false); if (append) setBtnBusy(screen.querySelector('#md-saved-more'), false); toast(error.message); }
     }
 
     async function showModeration() {
       currentView = {name: 'moderation', id: null, tab: 'posts'}; setCommunityHash('moderation');
+      screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader"></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="profile" aria-label="Back">${ICONS.back}</button><b style="font-size:17px">Moderation</b><span style="width:40px"></span></header>${loadingHtml('Loading reports…')}</section>`;
       try {
         const data = await api('/api/community/admin/reports');
         const cards = (data.reports || []).map(r => {
@@ -1475,16 +1643,17 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           }
           return `<article class="md-mod-card"><div><span class="md-admin-badge">${isComment ? 'Comment report' : 'Post report'}</span> <b style="margin-left:4px">${esc(r.reason)}</b><p style="font-size:12.5px;color:#6f645c;margin:4px 0 0">${esc(r.details || 'No additional details')}</p></div>${preview}<div style="display:flex;gap:8px"><button class="md-pill-btn is-active" data-moderate="${esc(r._id)}" data-action="hide">${isComment ? 'Delete comment' : 'Hide post'}</button><button class="md-pill-btn" data-moderate="${esc(r._id)}" data-action="dismiss">Dismiss</button></div></article>`;
         }).join('');
-        screen.innerHTML = `<section class="md-community"><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="profile" aria-label="Back">${ICONS.back}</button><b style="font-size:17px">Moderation</b><span style="width:40px"></span></header><div>${cards || '<div class="md-empty-card"><strong>No open reports</strong><p>Everything looks clean right now.</p></div>'}</div></section>`;
-      } catch (error) { toast(error.message); }
+        screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader" hidden></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="profile" aria-label="Back">${ICONS.back}</button><b style="font-size:17px">Moderation</b><span style="width:40px"></span></header><div>${cards || '<div class="md-empty-card"><strong>No open reports</strong><p>Everything looks clean right now.</p></div>'}</div></section>`;
+      } catch (error) { setTopLoader(false); toast(error.message); }
     }
 
     async function showHidden() {
       currentView = {name: 'hidden', id: null, tab: 'posts'}; setCommunityHash('hidden');
+      screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader"></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="profile" aria-label="Back">${ICONS.back}</button><b style="font-size:17px">Hidden posts</b><span style="width:40px"></span></header>${loadingHtml('Loading hidden posts…')}</section>`;
       try {
         const data = await api('/api/community/admin/hidden');
-        screen.innerHTML = `<section class="md-community"><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="profile" aria-label="Back">${ICONS.back}</button><b style="font-size:17px">Hidden posts</b><span style="width:40px"></span></header><div>${data.posts?.length ? data.posts.map(p => `<article class="md-mod-card"><b>${esc(p.author?.name || 'Cook')}</b><p style="margin:0;font-size:13.5px">${esc(p.caption || 'Media post')}</p><button class="md-pill-btn is-active" style="width:fit-content" data-restore="${esc(p._id)}">Restore post</button></article>`).join('') : '<div class="md-empty-card"><strong>No hidden posts</strong></div>'}</div></section>`;
-      } catch (error) { toast(error.message); }
+        screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader" hidden></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="profile" aria-label="Back">${ICONS.back}</button><b style="font-size:17px">Hidden posts</b><span style="width:40px"></span></header><div>${data.posts?.length ? data.posts.map(p => `<article class="md-mod-card"><b>${esc(p.author?.name || 'Cook')}</b><p style="margin:0;font-size:13.5px">${esc(p.caption || 'Media post')}</p><button class="md-pill-btn is-active" style="width:fit-content" data-restore="${esc(p._id)}">Restore post</button></article>`).join('') : '<div class="md-empty-card"><strong>No hidden posts</strong></div>'}</div></section>`;
+      } catch (error) { setTopLoader(false); toast(error.message); }
     }
 
     // --- Event Delegation ---
@@ -1510,13 +1679,20 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       const addWeekBtn = event.target.closest('[data-add-recipe-week]');
       if (addWeekBtn) {
         const rid = addWeekBtn.dataset.addRecipeWeek; if (!rid) return;
+        setBtnBusy(addWeekBtn, true, 'Opening…', true);
         location.hash = '#recipe/' + encodeURIComponent(rid);
         let tries = 0;
         const clickPlace = () => { const placeBtn = document.querySelector('#screen [data-action="place-recipe"]'); if (placeBtn) { placeBtn.click(); return; } if (++tries < 40) setTimeout(clickPlace, 100); };
         setTimeout(clickPlace, 120); return;
       }
       const shareCooked = event.target.closest('[data-share-cooked-id]');
-      if (shareCooked) { event.preventDefault(); event.stopPropagation(); window.mealdayShareRecipe?.(shareCooked.dataset.shareCookedId, shareCooked.dataset.shareCookedName || ''); return; }
+      if (shareCooked) {
+        event.preventDefault(); event.stopPropagation();
+        setBtnBusy(shareCooked, true, 'Opening…', false);
+        try { await window.mealdayShareRecipe?.(shareCooked.dataset.shareCookedId, shareCooked.dataset.shareCookedName || ''); }
+        finally { setBtnBusy(shareCooked, false); }
+        return;
+      }
       const sharePost = event.target.closest('[data-share-post]');
       if (sharePost) { const p = postCache.get(sharePost.dataset.sharePost); if (p) openShareSheet(p); return; }
       const notifPost = event.target.closest('[data-notif-post]');
@@ -1531,13 +1707,13 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       const loadMoreC = event.target.closest('[data-load-more-comments]');
       if (loadMoreC) {
         const postId = loadMoreC.dataset.loadMoreComments, cur = commentCursors.get(postId);
-        if (!cur) return; loadMoreC.disabled = true;
+        if (!cur) return; setBtnBusy(loadMoreC, true, 'Loading…', false);
         try {
           const data = await api(`/api/community/posts/${encodeURIComponent(postId)}/comments?cursor=${encodeURIComponent(cur)}`);
           const merged = (data.comments || []).concat(commentCache.get(postId) || []);
           commentCache.set(postId, merged); commentCursors.set(postId, data.next || null);
           const box = document.querySelector('#comments-' + CSS.escape(postId)); if (box) renderCommentsInto(box, postId, merged);
-        } catch (err) { loadMoreC.disabled = false; toast(err.message); }
+        } catch (err) { setBtnBusy(loadMoreC, false); toast(err.message); }
         return;
       }
 
@@ -1550,6 +1726,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           box.hidden = false;
           if (commentCache.has(postId)) renderCommentsInto(box, postId, commentCache.get(postId));
           else {
+            box.innerHTML = loadingHtml('Loading comments…');
             try {
               const data = await api('/api/community/posts/' + encodeURIComponent(postId) + '/comments');
               commentCache.set(postId, data.comments || []); commentCursors.set(postId, data.next || null);
@@ -1574,11 +1751,14 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       const voteBtn = event.target.closest('[data-vote-post]');
       if (voteBtn) {
         const postId = voteBtn.dataset.votePost, optionId = voteBtn.dataset.voteOpt, box = voteBtn.closest('[data-poll-box]');
-        voteBtn.disabled = true;
+        const allOpts = box ? Array.from(box.querySelectorAll('[data-vote-post]')) : [voteBtn];
+        allOpts.forEach(b => { b.disabled = true; });
+        const origHtml = voteBtn.innerHTML;
+        voteBtn.insertAdjacentHTML('beforeend', '<span class="md-spinner is-sm" aria-hidden="true"></span>');
         try {
           const res = await api('/api/community/posts/' + encodeURIComponent(postId) + '/vote', {method:'POST', body:JSON.stringify({optionId})});
           if (res.poll) { const p = postCache.get(postId); if (p) p.poll = res.poll; if (box) box.outerHTML = renderPoll(postId, res.poll); }
-        } catch (err) { voteBtn.disabled = false; toast(err.message); }
+        } catch (err) { allOpts.forEach(b => { b.disabled = false; }); voteBtn.innerHTML = origHtml; toast(err.message); }
         return;
       }
       const likeCommentBtn = event.target.closest('[data-like-comment]');
@@ -1632,11 +1812,13 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       const save = event.target.closest('[data-save]');
       if (save) {
         const postId = save.dataset.save; save.disabled = true;
+        const prevHtml = save.innerHTML;
+        save.innerHTML = '<span class="md-spinner is-sm" aria-hidden="true"></span>';
         try {
           const data = await api('/api/community/posts/' + encodeURIComponent(postId) + '/save', {method:'POST', body:'{}'});
           refreshSaveBtn(postId, data.saved); const p = postCache.get(postId); if (p) p.saved = data.saved;
           if (!data.saved && currentView.name === 'saved') showSaved();
-        } catch (err) { toast(err.message); } finally { save.disabled = false; }
+        } catch (err) { save.innerHTML = prevHtml; toast(err.message); } finally { save.disabled = false; }
         return;
       }
       const comment = event.target.closest('[data-comment]');
@@ -1644,6 +1826,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
         const id = comment.dataset.comment, box = document.querySelector('#comments-' + CSS.escape(id)); if (!box) return;
         box.hidden = !box.hidden;
         if (!box.hidden) {
+          box.innerHTML = loadingHtml('Loading comments…');
           try {
             const data = await api('/api/community/posts/' + encodeURIComponent(id) + '/comments');
             commentCache.set(id, data.comments || []); commentCursors.set(id, data.next || null);
@@ -1654,14 +1837,16 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       }
       const moderate = event.target.closest('[data-moderate]');
       if (moderate) {
+        setBtnBusy(moderate, true, 'Updating…', false);
         try { await api('/api/community/admin/reports/' + encodeURIComponent(moderate.dataset.moderate), {method:'PATCH', body:JSON.stringify({action:moderate.dataset.action})}); toast('Report reviewed.'); showModeration(); }
-        catch (err) { toast(err.message); }
+        catch (err) { setBtnBusy(moderate, false); toast(err.message); }
         return;
       }
       const restore = event.target.closest('[data-restore]');
       if (restore) {
+        setBtnBusy(restore, true, 'Restoring…', false);
         try { await api('/api/community/admin/posts/' + encodeURIComponent(restore.dataset.restore) + '/restore', {method:'POST', body:'{}'}); toast('Post restored.'); showHidden(); }
-        catch (err) { toast(err.message); }
+        catch (err) { setBtnBusy(restore, false); toast(err.message); }
       }
     });
 
@@ -1670,7 +1855,9 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       event.preventDefault();
       const postId = form.dataset.commentForm, input = form.querySelector('input'), text = input.value.trim();
       if (!text) return;
-      const submitBtn = form.querySelector('button[type=submit]'); if (submitBtn) submitBtn.disabled = true;
+      const submitBtn = form.querySelector('button[type=submit]');
+      setBtnBusy(submitBtn, true, 'Sending…', true);
+      input.disabled = true;
       const rt = replyTargets.get(postId);
       try {
         const added = await api('/api/community/posts/' + encodeURIComponent(postId) + '/comments', {method:'POST', body:JSON.stringify({text, ...(rt ? {parentId: rt.id, replyToName: rt.name} : {})})});
@@ -1684,7 +1871,7 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           commentCache.set(postId, rows.comments || []); renderCommentsInto(box, postId, rows.comments || []);
         }
         if (typeof added.commentCount === 'number') setCommentCountOnCard(postId, added.commentCount);
-      } catch (err) { if (submitBtn) submitBtn.disabled = false; toast(err.message); }
+      } catch (err) { input.disabled = false; setBtnBusy(submitBtn, false); toast(err.message); }
     });
 
     // --- Bootstrap & Routing ---
@@ -1722,10 +1909,11 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
       markNavActive();
       const target = hash.replace(/^#community\/?/, '');
       if (!sessionReady) {
+        button.classList.add('md-nav-loading');
         const showCachedNow = posts.length > 0 && (!target || target === '');
-        if (showCachedNow) render({skipFetch: true});
+        if (showCachedNow) { render({skipFetch: true}); setTopLoader(true); }
         else if (target === 'profile' || target.startsWith('profile/')) showProfile('me', target.split('/')[1] || 'posts', {useCache: true});
-        else screen.innerHTML = `<section class="md-community"><header class="md-community-head"><h1>Community</h1></header><p class="md-community-loading">Loading posts…</p></section>`;
+        else screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader"></div><header class="md-community-head"><h1>Community</h1></header>${skeletonFeedHtml(2)}</section>`;
         try {
           const boot = await loadCommunityBootstrap();
           if (!boot.signedIn) return showSignInGate();
@@ -1738,7 +1926,8 @@ body[data-view="community"] .nav{display:grid!important;visibility:visible!impor
           if (target.startsWith('post/')) return showPost(decodeURIComponent(target.slice(5)));
           if (target.startsWith('user/')) return showProfile(decodeURIComponent(target.slice(5)), 'posts');
           await render({skipFetch: boot.hasFeed});
-        } catch (error) { if (!showCachedNow) screen.textContent = error.message; }
+        } catch (error) { setTopLoader(false); if (!showCachedNow) screen.textContent = error.message; }
+        finally { button.classList.remove('md-nav-loading'); }
         main?.focus({preventScroll: true}); return;
       }
       if (target === 'profile') await showProfile('me', 'posts');
