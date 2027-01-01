@@ -129,6 +129,13 @@ try{
   const comment=await store.addCommunityComment(post._id,{_id:'comment-1',user:{id:'community-a',name:'One Cook'},text:'Looks great',createdAt:new Date()});
   assert.equal(comment.comment.text,'Looks great');
   assert.equal(comment.commentCount,1);
+  const editedComment=await store.updateCommunityComment(post._id,'comment-1','community-a','Looks amazing!');
+  assert.equal(editedComment.comment.text,'Looks amazing!');
+  assert.equal((await store.reportCommunityComment(post._id,'comment-1','community-b','spam','test comment report')).reported,true);
+  assert.equal((await store.communityModerationQueue()).reports.some(r=>r.type==='comment'&&r.comment.text==='Looks amazing!'),true);
+  assert.equal((await store.searchCommunityUsers('One','community-b')).users.length,1);
+  assert.equal((await store.communityFollowList('community-b','followers','community-a')).users.length,1);
+  assert.equal((await store.communityFeed({userId:'community-a',mode:'following'})).posts.length,1);
   assert.equal((await store.toggleCommunityCommentLike(post._id,'comment-1','community-b')).liked,true);
   assert.equal((await store.communityUserComments('community-a','community-b')).comments.length,1);
   assert.equal((await store.incrementCommunityPostView(post._id,'community-a')).viewCount,1);

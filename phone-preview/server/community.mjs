@@ -27,6 +27,69 @@ export function cloudinarySignature({folder='mealday/community',timestamp=Math.f
   return {cloudName,apiKey,timestamp,folder,signature};
 }
 
+export function extractCloudinaryPublicId(mediaUrl,expectedType='image',env=process.env){
+  const cloudName=String(env.CLOUDINARY_CLOUD_NAME||'').trim();
+  if(!mediaUrl||!cloudName)return '';
+  try{
+    const parsed=new URL(mediaUrl);
+    const prefix='/'+cloudName.toLowerCase()+'/'+expectedType+'/upload/';
+    if(parsed.origin!=='https://res.cloudinary.com'||parsed.search||parsed.hash||!parsed.pathname.toLowerCase().startsWith(prefix))return '';
+    let publicId=parsed.pathname.slice(prefix.length);
+    const slash=publicId.indexOf('/');
+    const version=publicId.slice(1,slash);
+    if(publicId.startsWith('v')&&slash>1&&version.split('').every(ch=>ch>='0'&&ch<='9'))publicId=publicId.slice(slash+1);
+    return publicId;
+  }catch{return '';}
+}
+
+export function validateOwnedMediaUrl(mediaUrl,mediaType,user,env=process.env){
+  const url=clean(mediaUrl,1500);
+  if(!url)return '';
+  const expectedType=mediaType==='video'?'video':'image';
+  const owner=String(user._id).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
+  const publicId=extractCloudinaryPublicId(url,expectedType,env);
+  if(!publicId||!publicId.startsWith('mealday/community/'+owner+'/')){
+    throw Object.assign(Error('Upload your media to your own Mealday folder first.'),{status:400});
+  }
+  return url;
+}
+
+export function validateAvatarUrl(avatarUrl,user,{previousUrl='',env=process.env}={}){
+  const url=clean(avatarUrl,500);
+  if(!url)return '';
+  if(previousUrl&&url===previousUrl)return url;
+  if(!/^https:\/\//i.test(url))throw Object.assign(Error('Profile photo URL must use HTTPS.'),{status:400});
+  if(cloudinaryReady(env)){
+    const owner=String(user._id).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
+    const publicId=extractCloudinaryPublicId(url,'image',env);
+    if(!publicId||!publicId.startsWith('mealday/community/'+owner+'/')){
+      throw Object.assign(Error('Please upload your profile photo directly from your device.'),{status:400});
+    }
+  }
+  return url;
+}
+
+export async function destroyCloudinaryMedia(mediaUrl,mediaType='image',env=process.env){
+  if(!cloudinaryReady(env)||!mediaUrl)return false;
+  const expectedType=mediaType==='video'?'video':'image';
+  const rawPublicId=extractCloudinaryPublicId(mediaUrl,expectedType,env);
+  if(!rawPublicId||!rawPublicId.startsWith('mealday/community/'))return false;
+  const publicId=rawPublicId.replace(/\.[a-zA-Z0-9]+$/,'');
+  const cloudName=String(env.CLOUDINARY_CLOUD_NAME||'').trim();
+  const apiKey=String(env.CLOUDINARY_API_KEY||'').trim();
+  const secret=String(env.CLOUDINARY_API_SECRET||'').trim();
+  const timestamp=Math.floor(Date.now()/1000);
+  const params={public_id:publicId,timestamp};
+  const signature=createHash('sha1').update(Object.keys(params).sort().map(k=>k+'='+params[k]).join('&')+secret).digest('hex');
+  try{
+    const form=new URLSearchParams({public_id:publicId,api_key:apiKey,timestamp:String(timestamp),signature});
+    const res=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(cloudName)+'/'+expectedType+'/destroy',{
+      method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:form,signal:AbortSignal.timeout(8000)
+    });
+    return res.ok;
+  }catch{return false;}
+}
+
 export function validateCommunityPoll(raw){
   if(!raw||typeof raw!=='object')return null;
   const question=clean(raw.question,200);
@@ -68,32 +131,34 @@ export function sanitizeTaggedRecipe(raw){
 
 export function validateCommunityPost(input,user,{isAdmin=false,recipe=null}={}){
   const caption=clean(input?.caption,1200);
-  const mediaUrl=clean(input?.mediaUrl,1500);
-  const mediaType=input?.mediaType==='video'?'video':'image';
+  const rawType=input?.mediaType==='video'?'video':'image';
+  const mediaItems=[];
+  if(Array.isArray(input?.mediaItems)&&input.mediaItems.length){
+    let hasVideo=false;
+    for(const item of input.mediaItems.slice(0,4)){
+      const type=item?.type==='video'?'video':'image';
+      const url=validateOwnedMediaUrl(item?.url,type,user);
+      if(!url)continue;
+      if(type==='video'){
+        if(hasVideo||mediaItems.length>0)throw Object.assign(Error('Post either 1 video or up to 4 photos.'),{status:400});
+        hasVideo=true;
+      }else if(hasVideo){
+        throw Object.assign(Error('Post either 1 video or up to 4 photos.'),{status:400});
+      }
+      mediaItems.push({url,type});
+    }
+  }else if(clean(input?.mediaUrl,1500)){
+    const url=validateOwnedMediaUrl(input.mediaUrl,rawType,user);
+    mediaItems.push({url,type:rawType});
+  }
+  const mediaUrl=mediaItems[0]?.url||'';
+  const mediaType=mediaItems[0]?.type||'image';
   const poll=validateCommunityPoll(input?.poll);
   const tagged=sanitizeTaggedRecipe(recipe);
   const requestedGroup=clean(input?.groupId,40)||'general';
   const group=COMMUNITY_GROUPS.find(g=>g.id===requestedGroup)||COMMUNITY_GROUPS[0];
   if(group.adminOnly&&!isAdmin)throw Object.assign(Error('Only moderators can post in '+group.name+'.'),{status:403});
   if(!caption&&!mediaUrl&&!poll&&!tagged)throw Object.assign(Error('Add a photo, a caption, a poll, or tag a recipe.'),{status:400});
-  const cloudName=String(process.env.CLOUDINARY_CLOUD_NAME||'').trim();
-  if(mediaUrl){
-    const expectedType=mediaType==='video'?'video':'image';
-    const owner=String(user._id).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
-    let parsed,publicId='';
-    try{
-      parsed=new URL(mediaUrl);
-      const prefix='/'+cloudName.toLowerCase()+'/'+expectedType+'/upload/';
-      if(parsed.origin==='https://res.cloudinary.com'&&parsed.pathname.toLowerCase().startsWith(prefix)){
-        publicId=parsed.pathname.slice(prefix.length);
-        const slash=publicId.indexOf('/');
-        const version=publicId.slice(1,slash);
-        if(publicId.startsWith('v')&&slash>1&&version.split('').every(ch=>ch>='0'&&ch<='9'))publicId=publicId.slice(slash+1);
-      }
-    }catch{}
-    if(!parsed||parsed.origin!=='https://res.cloudinary.com'||parsed.search||parsed.hash||!publicId.startsWith('mealday/community/'+owner+'/'))
-      throw Object.assign(Error('Upload your media to your own Mealday folder first.'),{status:400});
-  }
   return {
     _id:randomUUID(),
     userId:String(user._id),
@@ -102,6 +167,7 @@ export function validateCommunityPost(input,user,{isAdmin=false,recipe=null}={})
     caption,
     mediaUrl,
     mediaType,
+    ...(mediaItems.length>1?{mediaItems}:{}),
     ...(poll?{poll}:{}),
     recipeId:tagged?tagged.id:clean(input?.recipeId,100),
     ...(tagged?{recipe:tagged}:{}),

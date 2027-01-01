@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cloudinaryReady,cloudinarySignature,validateCommunityPost,validateCommunityPoll,COMMUNITY_GROUPS} from './community.mjs';
+import {cloudinaryReady,cloudinarySignature,validateCommunityPost,validateCommunityPoll,validateAvatarUrl,extractCloudinaryPublicId,COMMUNITY_GROUPS} from './community.mjs';
 
 test('Cloudinary readiness requires all three credentials',()=>{
   assert.equal(cloudinaryReady({CLOUDINARY_CLOUD_NAME:'cloud',CLOUDINARY_API_KEY:'key',CLOUDINARY_API_SECRET:'secret'}),true);
@@ -43,4 +43,23 @@ test('Community posts accept sanitized Mealday recipe tags',()=>{
   assert.equal(post.recipe.name,'Moong Dal Khichdi');
   assert.equal(post.recipe.imageUrl,'/recipes/desi-khichdi.webp');
   assert.equal(validateCommunityPost({caption:'Hi',recipeId:'x'},{_id:'u1'},{recipe:{id:'bad id!',name:'Bad',imageUrl:'javascript:alert(1)'}}).recipe,undefined);
+});
+test('Multi-photo posts validate ownership, reject mixed video+photo, and avatar URLs validate owner folder',()=>{
+  const prev={c:process.env.CLOUDINARY_CLOUD_NAME,k:process.env.CLOUDINARY_API_KEY,s:process.env.CLOUDINARY_API_SECRET};
+  process.env.CLOUDINARY_CLOUD_NAME='cloud';process.env.CLOUDINARY_API_KEY='key';process.env.CLOUDINARY_API_SECRET='secret';
+  try{
+    const a='https://res.cloudinary.com/cloud/image/upload/v1/mealday/community/u1/a.jpg';
+    const b='https://res.cloudinary.com/cloud/image/upload/v2/mealday/community/u1/b.jpg';
+    const v='https://res.cloudinary.com/cloud/video/upload/v3/mealday/community/u1/clip.mp4';
+    const multi=validateCommunityPost({caption:'Feast',mediaItems:[{url:a,type:'image'},{url:b,type:'image'}]},{_id:'u1'});
+    assert.equal(multi.mediaItems.length,2);assert.equal(multi.mediaUrl,a);
+    assert.throws(()=>validateCommunityPost({mediaItems:[{url:a,type:'image'},{url:v,type:'video'}]},{_id:'u1'}),/1 video or up to 4 photos/);
+    assert.equal(validateAvatarUrl(a,{_id:'u1'}),a);
+    assert.throws(()=>validateAvatarUrl('https://evil.example/a.jpg',{_id:'u1'}),/directly from your device/);
+    assert.equal(extractCloudinaryPublicId(a,'image'),'mealday/community/u1/a.jpg');
+  }finally{
+    for(const [key,val] of [['CLOUDINARY_CLOUD_NAME',prev.c],['CLOUDINARY_API_KEY',prev.k],['CLOUDINARY_API_SECRET',prev.s]]){
+      if(val===undefined)delete process.env[key];else process.env[key]=val;
+    }
+  }
 });
