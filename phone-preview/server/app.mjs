@@ -24,7 +24,7 @@ import {validateFeedback} from './feedback.mjs';
 import {cloudinaryReady,cloudinarySignature,validateCommunityPost,validateAvatarUrl,destroyCloudinaryMedia,COMMUNITY_GROUPS} from './community.mjs';
 const DAY=86400000;
 const safeCommunityUser=user=>({id:String(user._id),name:String(user.name||user.displayName||'Mealday cook').slice(0,60),avatar:String(user.avatarUrl||'').slice(0,500)});
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.ico':'image/x-icon','.woff2':'font/woff2'};
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.ico':'image/x-icon','.woff2':'font/woff2'};
 let plannerRevision,browseRevision;
 function acceptsGzip(req){
   return String(req.headers['accept-encoding']||'').split(',').some(part=>/^\s*gzip\s*(?:;|$)/i.test(part)&&!/;\s*q\s*=\s*0(?:\.0*)?(?:\s*;|\s*$)/i.test(part));
@@ -438,8 +438,11 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           const limited=communityLimited('profile',15,15*60000);if(limited)return limited;
           const value=await body(4096);
           const currentProfile=await store.communityProfile(String(session.userId),String(session.userId));
-          const avatarUrl=value?.avatarUrl!==undefined?validateAvatarUrl(value.avatarUrl,accountUser,{previousUrl:currentProfile?.avatarUrl||''}):(currentProfile?.avatarUrl||'');
-          return send(200,{profile:await store.updateCommunityProfile(String(session.userId),{...value,avatarUrl})});
+          const previousAvatar=currentProfile?.avatarUrl||'';
+          const avatarUrl=value?.avatarUrl!==undefined?validateAvatarUrl(value.avatarUrl,accountUser,{previousUrl:previousAvatar}):previousAvatar;
+          const updated=await store.updateCommunityProfile(String(session.userId),{...value,avatarUrl});
+          if(previousAvatar&&previousAvatar!==avatarUrl)destroyCloudinaryMedia(previousAvatar,'image').catch(()=>{});
+          return send(200,{profile:updated});
         }
         const communityUser=path.match(/^\/api\/community\/users\/([\w-]+)$/);
         if(communityUser&&req.method==='GET'){
@@ -477,6 +480,12 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to update notifications.'});
           return send(200,await store.markCommunityNotificationsRead(String(session.userId)));
+        }
+        const communityNotifRead=path.match(/^\/api\/community\/notifications\/([\w-]+)\/read$/);
+        if(communityNotifRead&&req.method==='POST'){
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
+          if(!session)return send(401,{error:'Sign in to update notifications.'});
+          return send(200,await store.markCommunityNotificationRead(String(session.userId),communityNotifRead[1]));
         }
         const communityReport=path.match(/^\/api\/community\/posts\/([\w-]+)\/report$/);
         if(communityReport&&req.method==='POST'){

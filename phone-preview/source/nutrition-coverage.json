@@ -1,20 +1,10 @@
 {
-  "version": "2026-12-08-macros-v3",
-  "complete": 387,
+  "version": "2027-01-01-macros-v4",
+  "complete": 390,
   "total": 402,
-  "mappedIngredients": 253,
-  "totalIngredients": 266,
+  "mappedIngredients": 256,
+  "totalIngredients": 267,
   "unresolved": [
-    {
-      "id": "full-beef-sausage",
-      "name": "Halal-labelled raw beef sausages",
-      "unit": "g",
-      "reason": "Raw beef-sausage product label needed.",
-      "recipes": [
-        "mealday-sausage-potatoes-complete",
-        "target-ar-sujuk-eggs"
-      ]
-    },
     {
       "id": "target-ar-plainbase",
       "name": "Egg- and dairy-free ready-baked plain flatbread base",
@@ -23,15 +13,6 @@
       "recipes": [
         "target-ar-zaatar-chickpea-manakish",
         "target-ar-sfiha-flatbread"
-      ]
-    },
-    {
-      "id": "full-camel",
-      "name": "Halal-labelled camel stewing meat",
-      "unit": "g",
-      "reason": "Verified camel-meat record needed.",
-      "recipes": [
-        "mealday-camel-stew-complete"
       ]
     },
     {
@@ -2799,14 +2780,15 @@
     {
       "id": "mealday-camel-stew-complete",
       "name": "Camel Meat Stew + Rice + Cucumber",
-      "missing": [
-        "Halal-labelled camel stewing meat"
-      ],
-      "missingIds": [
-        "full-camel"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 627.8328007798575,
+        "protein": 46.34314315789473,
+        "carbs": 66.81862105263158,
+        "fat": 20.279721869595697
+      },
       "referenceAssumptions": [
         {
           "id": "bzar",
@@ -3525,14 +3507,15 @@
     {
       "id": "mealday-sausage-potatoes-complete",
       "name": "Halal Beef Sausage & Potatoes + Rice + Cucumber",
-      "missing": [
-        "Halal-labelled raw beef sausages"
-      ],
-      "missingIds": [
-        "full-beef-sausage"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 925.6558475078072,
+        "protein": 31.1698,
+        "carbs": 114.001,
+        "fat": 39.37182890359809
+      },
       "referenceAssumptions": []
     },
     {
@@ -6631,14 +6614,15 @@
     {
       "id": "target-ar-sujuk-eggs",
       "name": "Sujuk Tomato Eggs with Pita",
-      "missing": [
-        "Halal-labelled raw beef sausages"
-      ],
-      "missingIds": [
-        "full-beef-sausage"
-      ],
-      "complete": false,
-      "totals": null,
+      "missing": [],
+      "missingIds": [],
+      "complete": true,
+      "totals": {
+        "kcal": 629.7579237539036,
+        "protein": 31.648,
+        "carbs": 54.477,
+        "fat": 31.838414451799046
+      },
       "referenceAssumptions": []
     },
     {

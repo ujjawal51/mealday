@@ -401,6 +401,13 @@ export async function connectStore(uri,dbName){
       return {notifications:page,unreadCount,next:rows.length>page.length?Buffer.from(String(page.at(-1).createdAt.getTime())+'|'+page.at(-1)._id).toString('base64url'):null};
     },
     async markCommunityNotificationsRead(userId){clearMetaCache(userId);await communityNotifications.updateMany({userId,readAt:null},{$set:{readAt:new Date()}});return {ok:true};},
+    async markCommunityNotificationRead(userId,notificationId){
+      const id=String(userId),nid=String(notificationId||'');
+      if(!nid)return {ok:false};
+      await communityNotifications.updateOne({_id:nid,userId:id,readAt:null},{$set:{readAt:new Date()}});
+      clearMetaCache(id);
+      return {ok:true,unreadCount:await communityNotifications.countDocuments({userId:id,readAt:null,type:{$ne:'follow'}})};
+    },
     async toggleCommunityBlock(blockerId,blockedId){
       if(blockerId===blockedId)throw Object.assign(Error('You cannot block yourself.'),{status:400});
       const key={blockerId,blockedId},existing=await communityBlocks.findOne(key);

@@ -25,7 +25,7 @@ let recipes=[];for(let offset=0;;offset+=18){const page=await get('/api/recipes?
 assert.deepEqual(recipes.map(r=>r.id).sort(),[...recipeCatalogue.values()].map(r=>r.id).sort());
 let complete=0;const totals=[];
 for(const recipe of recipes){const detail=await get('/api/recipe/'+recipe.id);const n=detail.nutrition;assert.equal(n.references.length+n.missing.length,detail.items.length);if(n.complete){complete++;assert(Object.values(n.totals).every(x=>Number.isFinite(x)&&x>=0));totals.push([recipe.name,n.totals.kcal]);}}
-assert.equal(complete,386);console.log('Nutrition checks passed; '+complete+'/'+recipes.length+' complete recipe estimates.');
+assert.equal(complete,389);console.log('Nutrition checks passed; '+complete+'/'+recipes.length+' complete recipe estimates.');
 console.log('Calorie range:',Math.min(...totals.map(x=>x[1])).toFixed(0),Math.max(...totals.map(x=>x[1])).toFixed(0));
 
 const fried=await get('/api/recipe/mealday-chicken-65-complete');

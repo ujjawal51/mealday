@@ -4,7 +4,7 @@
 
 From the repository root, `npm start` now runs the current phone UI and MongoDB backend from `phone-preview`. It serves that UI and all 402 bundled recipe photos from the correct module-relative folder, regardless of the working directory. Stop the running server with Ctrl+C, run `git pull`, then `npm start`, and reload http://localhost:3000 with Ctrl+Shift+R. Keep your root .env. The old React app can still be started explicitly with `npm run start:legacy`; it is not the default.
 
-Existing original-app users can sign in with their previous password. Existing original `accounts` snapshots and browser storage are preserved; they are not automatically converted to the phone UI kitchen format. The 18 imported original recipes have explicit missing-photo placeholders; they do not yet have matching dish photos.
+Existing original-app users can sign in with their previous password. Existing original `accounts` snapshots and browser storage are preserved; they are not automatically converted to the phone UI kitchen format. All 420 catalogue recipes (402 + 18 original recipes) now include bundled illustrative `.webp` dish photos.
 
 A responsive meal-planning web app with one active route at a time. Approved white-green visual design.
 
@@ -66,7 +66,7 @@ After `git pull`, run `npm run recipes:import` from the repository root to impor
 
 ### Remaining original recipes
 
-The importer now includes 18 original repository recipes in addition to the 402 phone recipes, for 420 unique IDs. Run `git pull` then `npm run recipes:import` again in your connected project. An existing 402-record catalogue should report inserted=18, existing=402, present=420. The 18 original recipes currently have explicit missing-photo placeholders; no matching images or verified nutrition values are invented.
+The importer now includes 18 original repository recipes in addition to the 402 phone recipes, for 420 unique IDs. Run `git pull` then `npm run recipes:import` again in your connected project. An existing 402-record catalogue should report inserted=18, existing=402, present=420. All 18 original recipes now have bundled illustrative `.webp` dish photos in `phone-preview/dist/recipes/` (0 missing photos across all 420 recipes).
 
 ## Login and signup forms
 

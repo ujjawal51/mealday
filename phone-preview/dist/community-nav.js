@@ -367,9 +367,15 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
 .md-mod-missing{font-size:12.5px;color:#7f746c;font-style:italic;margin:0}
 .md-empty-card{margin:16px;background:#fff1e7;border:1px solid #f5d2be;border-radius:16px;padding:22px;text-align:center}
 .md-empty-card p{color:#6f645c;margin:6px 0 0;font-size:13.5px}
-.md-lightbox{position:fixed;inset:0;z-index:1100;background:#14100ee8;display:flex;align-items:center;justify-content:center;padding:16px}
-.md-lightbox img{max-width:100%;max-height:92vh;border-radius:12px;object-fit:contain}
-.md-lightbox button{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;border:0;background:#ffffff24;color:#fff;font-size:26px;cursor:pointer}
+.md-lightbox{position:fixed;inset:0;z-index:1100;background:#14100ef2;display:flex;align-items:center;justify-content:center;padding:16px;touch-action:pan-y}
+.md-lightbox img{max-width:100%;max-height:88vh;border-radius:12px;object-fit:contain;user-select:none}
+.md-lightbox button{position:absolute;width:42px;height:42px;border-radius:50%;border:0;background:#ffffff24;color:#fff;font-size:26px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.md-lightbox .md-lb-close{top:16px;right:16px}
+.md-lightbox .md-lb-prev{left:12px;top:50%;transform:translateY(-50%);font-size:30px}
+.md-lightbox .md-lb-next{right:12px;top:50%;transform:translateY(-50%);font-size:30px}
+.md-lb-count{position:absolute;top:22px;left:50%;transform:translateX(-50%);background:#00000070;color:#fff;padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.md-draft-banner{display:inline-flex;align-items:center;gap:8px;margin-left:auto;background:#fff1e7;color:#c7420c;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700}
+.md-draft-banner button{border:0;background:none;color:#9f2718;font:inherit;font-weight:800;cursor:pointer;padding:0;text-decoration:underline}
 @media(min-width:761px){.md-community{max-width:none;border:0}.md-floating-row{max-width:none}.md-post-media img,.md-post-media video{max-height:540px!important;aspect-ratio:16/9}.md-sheet-backdrop{align-items:center;padding:16px}.md-sheet{border-radius:20px}}
 `;
 
@@ -522,12 +528,42 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       }
     }, true);
 
-    const openLightbox = src => {
-      if (!src) return;
+    const openLightbox = (srcOrList, startIdx = 0) => {
+      const list = (Array.isArray(srcOrList) ? srcOrList : [srcOrList]).filter(Boolean);
+      if (!list.length) return;
+      let idx = Math.max(0, Math.min(list.length - 1, startIdx));
       const el = document.createElement('div');
       el.className = 'md-lightbox';
-      el.innerHTML = `<button type="button" aria-label="Close image">×</button><img src="${esc(src)}" alt="Post image">`;
-      el.onclick = e => { if (e.target === el || e.target.tagName === 'BUTTON') el.remove(); };
+      el.innerHTML = `<button type="button" class="md-lb-close" aria-label="Close image">×</button>`
+        + (list.length > 1 ? `<span class="md-lb-count">${idx + 1} / ${list.length}</span><button type="button" class="md-lb-prev" aria-label="Previous image">‹</button><button type="button" class="md-lb-next" aria-label="Next image">›</button>` : '')
+        + `<img src="${esc(list[idx])}" alt="Post image">`;
+      const img = el.querySelector('img');
+      const countEl = el.querySelector('.md-lb-count');
+      const showAt = next => {
+        idx = (next + list.length) % list.length;
+        img.src = list[idx];
+        if (countEl) countEl.textContent = `${idx + 1} / ${list.length}`;
+      };
+      const close = () => { document.removeEventListener('keydown', onKey); el.remove(); };
+      const onKey = e => {
+        if (e.key === 'Escape') close();
+        else if (list.length > 1 && e.key === 'ArrowRight') showAt(idx + 1);
+        else if (list.length > 1 && e.key === 'ArrowLeft') showAt(idx - 1);
+      };
+      let touchX = null;
+      el.addEventListener('touchstart', e => { touchX = e.touches?.[0]?.clientX ?? null; }, {passive: true});
+      el.addEventListener('touchend', e => {
+        if (touchX === null || list.length < 2) return;
+        const endX = e.changedTouches?.[0]?.clientX ?? touchX;
+        const dx = endX - touchX; touchX = null;
+        if (Math.abs(dx) > 45) showAt(idx + (dx < 0 ? 1 : -1));
+      }, {passive: true});
+      el.onclick = e => {
+        if (e.target === el || e.target.classList.contains('md-lb-close')) close();
+        else if (e.target.classList.contains('md-lb-prev')) showAt(idx - 1);
+        else if (e.target.classList.contains('md-lb-next')) showAt(idx + 1);
+      };
+      document.addEventListener('keydown', onKey);
       document.body.appendChild(el);
     };
 
@@ -1075,11 +1111,27 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       activeComposer = null;
     };
 
+    const DRAFT_KEY = 'md_community_draft_v1';
+    const readDraft = () => {
+      try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); return d && typeof d === 'object' ? d : null; }
+      catch { return null; }
+    };
+    const saveDraft = d => {
+      try {
+        if (!d || (!String(d.caption || '').trim() && !d.recipe)) localStorage.removeItem(DRAFT_KEY);
+        else localStorage.setItem(DRAFT_KEY, JSON.stringify({caption: String(d.caption || ''), groupId: String(d.groupId || 'general'), recipe: d.recipe || null, at: Date.now()}));
+      } catch {}
+    };
+    const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch {} };
+
     const openComposer = ({withPoll = false, initialGroup = '', initialRecipe = null, initialCaption = ''} = {}) => {
       closeComposer();
-      let selectedGroup = initialGroup || (initialRecipe ? guessGroupForCuisine(initialRecipe.cuisine) : (activeGroup !== 'all' && !(groupById(activeGroup).adminOnly && !isAdmin) ? activeGroup : 'general'));
+      const restored = (!initialRecipe && !initialCaption && !withPoll) ? readDraft() : null;
+      let selectedGroup = initialGroup || restored?.groupId || (initialRecipe ? guessGroupForCuisine(initialRecipe.cuisine) : (activeGroup !== 'all' && !(groupById(activeGroup).adminOnly && !isAdmin) ? activeGroup : 'general'));
+      if (groupById(selectedGroup)?.adminOnly && !isAdmin) selectedGroup = 'general';
       let selectedFiles = [];
-      let selectedRecipe = initialRecipe || null;
+      let selectedRecipe = initialRecipe || restored?.recipe || null;
+      let startCaption = initialCaption || restored?.caption || '';
       let pollOpen = withPoll;
       let pollOptions = ['', ''];
 
@@ -1097,8 +1149,9 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           <div class="md-composer-meta">
             <span class="md-post-avatar sm">${avatarContent(meInfo.displayName, meInfo.avatarUrl)}</span>
             <button type="button" class="md-group-picker" id="md-comp-group">Choose a group ▾</button>
+            ${restored ? '<span class="md-draft-banner" id="md-draft-pill">Draft restored <button type="button" id="md-draft-clear">Clear</button></span>' : ''}
           </div>
-          <textarea class="md-composer-textarea" id="md-comp-text" maxlength="1200" placeholder="Say something: share a question, an idea, a poll, an opinion...">${esc(initialCaption)}</textarea>
+          <textarea class="md-composer-textarea" id="md-comp-text" maxlength="1200" placeholder="Say something: share a question, an idea, a poll, an opinion...">${esc(startCaption)}</textarea>
           <div id="md-comp-error" class="md-comp-error" hidden></div>
           <div id="md-comp-recipe-wrap" hidden></div>
           <div id="md-comp-poll-wrap" hidden></div>
@@ -1215,9 +1268,14 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         syncReady();
       };
 
+      const persistDraft = () => saveDraft({caption: textEl.value, groupId: selectedGroup, recipe: selectedRecipe});
+      overlay.querySelector('#md-draft-clear')?.addEventListener('click', () => {
+        clearDraft(); textEl.value = ''; selectedRecipe = null; selectedGroup = 'general';
+        updateGroupLabel(); renderSelectedRecipe(); overlay.querySelector('#md-draft-pill')?.remove(); syncReady();
+      });
       overlay.querySelector('.md-composer-x').onclick = closeComposer;
-      groupBtn.onclick = () => openGroupsSheet({mode:'post', selected:selectedGroup, onSelect:id => { selectedGroup = id; updateGroupLabel(); }});
-      overlay.querySelector('#md-comp-recipe').onclick = () => openRecipePickerSheet({onSelect:r => { selectedRecipe = r; showCompError(''); renderSelectedRecipe(); }});
+      groupBtn.onclick = () => openGroupsSheet({mode:'post', selected:selectedGroup, onSelect:id => { selectedGroup = id; updateGroupLabel(); persistDraft(); }});
+      overlay.querySelector('#md-comp-recipe').onclick = () => openRecipePickerSheet({onSelect:r => { selectedRecipe = r; showCompError(''); renderSelectedRecipe(); persistDraft(); }});
       overlay.querySelector('#md-comp-poll').onclick = () => { pollOpen = !pollOpen; showCompError(''); renderPollBuilder(); };
       fileEl.addEventListener('change', async () => {
         showCompError('');
@@ -1249,7 +1307,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         }
         fileEl.value = ''; renderPreviews();
       });
-      textEl.addEventListener('input', () => { if (errBox && !errBox.hidden) showCompError(''); syncReady(); });
+      textEl.addEventListener('input', () => { if (errBox && !errBox.hidden) showCompError(''); persistDraft(); syncReady(); });
 
       postBtn.onclick = async () => {
         if (busy) return; showCompError('');
@@ -1312,6 +1370,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
               cachedMe.at = Date.now();
             }
           }
+          clearDraft();
           closeComposer(); toast('Your post is live!');
           if (currentView.name === 'profile') await showProfile('me', 'posts', {useCache: true});
           else await render({skipFetch: !!created.post});
@@ -1319,7 +1378,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         finally { busy = false; if (activeComposer) { setComposerLocked(false); postBtn.classList.remove('is-loading'); postBtn.textContent = 'Post'; syncReady(); } }
       };
 
-      if (initialGroup || selectedRecipe) updateGroupLabel();
+      if (initialGroup || selectedRecipe || restored?.groupId) updateGroupLabel();
       renderSelectedRecipe(); renderPollBuilder(); textEl.focus();
     };
 
@@ -1352,7 +1411,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         return `<div class="md-post-media"><img src="${esc(fastImageUrl(m.url, 800))}" data-lightbox="${esc(m.url)}" alt="Dish shared by ${esc(authorRaw)}" loading="lazy" decoding="async"></div>`;
       }
       const cls = items.length === 2 ? 'c2' : items.length === 3 ? 'c3' : 'c4';
-      return `<div class="md-media-grid ${cls}">${items.slice(0, 4).map(m => `<img src="${esc(fastImageUrl(m.url, 600))}" data-lightbox="${esc(m.url)}" alt="Dish shared by ${esc(authorRaw)}" loading="lazy" decoding="async">`).join('')}</div>`;
+      return `<div class="md-media-grid ${cls}">${items.slice(0, 4).map((m, idx) => `<img src="${esc(fastImageUrl(m.url, 600))}" data-lightbox="${esc(m.url)}" data-lb-idx="${idx}" alt="Dish shared by ${esc(authorRaw)}" loading="lazy" decoding="async">`).join('')}</div>`;
     };
 
     const renderTaggedRecipe = recipe => {
@@ -1623,7 +1682,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
               ? `<div class="md-notif-list">${notifRows.map(n => {
                   const unread = !n.readAt, actorName = n.actor?.name || 'A cook';
                   const actionText = n.type === 'like' ? 'liked your post.' : 'commented on your post.';
-                  const attr = `data-notif-post="${esc(n.postId || '')}" data-notif-profile="${esc(n.actor?.id || '')}"`;
+                  const attr = `data-notif-id="${esc(n._id || '')}" data-notif-post="${esc(n.postId || '')}" data-notif-profile="${esc(n.actor?.id || '')}"`;
                   return `<button type="button" class="md-notif-item${unread ? ' is-unread' : ''}" ${attr}><span class="md-post-avatar sm">${avatarContent(actorName, n.actor?.avatar)}</span><span class="md-notif-body"><b>${esc(actorName)}</b> ${actionText}<small>${esc(relativeTime(n.createdAt))}</small></span>${unread ? '<span class="md-notif-dot" aria-label="Unread"></span>' : ''}</button>`;
                 }).join('')}</div>${notifNext ? '<button type="button" class="md-community-more" id="md-notif-more">Load more notifications</button>' : ''}<div style="padding:14px 16px"><button type="button" class="md-pill-btn" id="notifications-read"${unreadCount === 0 ? ' disabled' : ''}>${unreadCount === 0 ? 'All caught up' : 'Mark all as read'}</button></div>`
               : `<div class="md-profile-empty">${ICONS.bubbles}<p>No notifications yet.</p></div>`;
@@ -1720,7 +1779,15 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
 
     // --- Event Delegation ---
     screen.addEventListener('click', async event => {
-      const lb = event.target.closest('[data-lightbox]'); if (lb) { openLightbox(lb.dataset.lightbox); return; }
+      const lb = event.target.closest('[data-lightbox]');
+      if (lb) {
+        const grid = lb.closest('.md-media-grid');
+        if (grid) {
+          const allImgs = Array.from(grid.querySelectorAll('[data-lightbox]')).map(el => el.dataset.lightbox);
+          openLightbox(allImgs, Number(lb.dataset.lbIdx) || 0);
+        } else openLightbox(lb.dataset.lightbox);
+        return;
+      }
       const page = event.target.closest('[data-community-page]');
       if (page) {
         const v = page.dataset.communityPage;
@@ -1758,7 +1825,20 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       const sharePost = event.target.closest('[data-share-post]');
       if (sharePost) { const p = postCache.get(sharePost.dataset.sharePost); if (p) openShareSheet(p); return; }
       const notifPost = event.target.closest('[data-notif-post]');
-      if (notifPost) { if (notifPost.dataset.notifPost) showPost(notifPost.dataset.notifPost); else if (notifPost.dataset.notifProfile) showProfile(notifPost.dataset.notifProfile, 'posts'); return; }
+      if (notifPost) {
+        const nid = notifPost.dataset.notifId;
+        if (nid && notifPost.classList.contains('is-unread')) {
+          notifPost.classList.remove('is-unread');
+          notifPost.querySelector('.md-notif-dot')?.remove();
+          unreadCount = Math.max(0, unreadCount - 1);
+          const badge = screen.querySelector('[data-ptab="notifications"] .md-tab-badge');
+          if (badge) { if (unreadCount > 0) badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount); else badge.remove(); }
+          api('/api/community/notifications/' + encodeURIComponent(nid) + '/read', {method:'POST', body:'{}'}).catch(() => {});
+        }
+        if (notifPost.dataset.notifPost) showPost(notifPost.dataset.notifPost);
+        else if (notifPost.dataset.notifProfile) showProfile(notifPost.dataset.notifProfile, 'posts');
+        return;
+      }
       const notifProfile = event.target.closest('[data-notif-profile]');
       if (notifProfile?.dataset.notifProfile) { showProfile(notifProfile.dataset.notifProfile, 'posts'); return; }
       const openProfile = event.target.closest('[data-open-profile]');

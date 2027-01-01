@@ -147,6 +147,7 @@ try{
   const noticesAfterRename=(await store.communityNotifications('community-b')).notifications;
   assert.ok(noticesAfterRename.every(n=>n.actor.id!=='community-a'||n.actor.name==='Renamed Cook'));
   assert.equal(await store.communityUnreadCount('community-b'),2);
+  assert.equal((await store.markCommunityNotificationRead('community-b',noticesAfterRename[0]._id)).unreadCount,1);
   assert.equal((await store.toggleCommunitySave(post._id,'community-a')).saved,true);
   const communityFeed=await store.communityFeed({userId:'community-a',limit:20});
   assert.equal(communityFeed.posts[0].liked,true);assert.equal(communityFeed.posts[0].saved,true);assert.equal(communityFeed.posts[0].commentCount,1);
