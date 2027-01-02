@@ -467,12 +467,32 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       previewObjectUrls = [];
     };
 
-    const api = async (path, options = {}) => {
+    const refreshCsrf = async () => {
+      try {
+        const res = await fetch('/api/account', {credentials: 'same-origin', cache: 'no-store'});
+        if (!res.ok) return null;
+        const acct = await res.json();
+        csrf = acct.csrf || '';
+        currentUser = acct.user?.id || null;
+        return acct;
+      } catch { return null; }
+    };
+
+    const api = async (path, options = {}, retried = false) => {
+      const isWrite = options.method && options.method !== 'GET';
+      if (isWrite && !csrf) await refreshCsrf();
       const headers = {'Content-Type': 'application/json', ...(options.headers || {})};
-      if (options.method && options.method !== 'GET' && csrf) headers['x-csrf-token'] = csrf;
-      const response = await fetch(path, {...options, headers, credentials: 'same-origin'});
+      if (isWrite && csrf) headers['x-csrf-token'] = csrf;
+      const response = await fetch(path, {...options, headers, credentials: 'same-origin', cache: isWrite ? 'no-store' : options.cache});
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw Error(data.error || 'Something went wrong.');
+      if (!response.ok) {
+        if (response.status === 403 && isWrite && !retried && /session verification failed/i.test(data.error || '')) {
+          const acct = await refreshCsrf();
+          if (acct?.user && acct.csrf) return api(path, options, true);
+          if (acct && !acct.user) { showSignInGate(); throw Error('Your session expired. Please sign in again.'); }
+        }
+        throw Error(data.error || 'Something went wrong.');
+      }
       return data;
     };
 
@@ -2225,6 +2245,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
 
     button.addEventListener('click', event => {
       event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation();
+      activeGroup = 'all'; activeQuery = ''; feedSort = 'latest';
       setCommunityHash(''); openCommunityRoute('#community');
     }, true);
 

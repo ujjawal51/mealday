@@ -434,8 +434,8 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           return send(200,{profile:await store.communityProfile(String(session.userId),String(session.userId)),...(await store.communityUserPosts(String(session.userId),String(session.userId),{cursor})),admin:communityAdmin});
         }
         if(path==='/api/community/profile'&&req.method==='PATCH'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to edit your profile.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const limited=communityLimited('profile',15,15*60000);if(limited)return limited;
           const value=await body(4096);
           const currentProfile=await store.communityProfile(String(session.userId),String(session.userId));
