@@ -254,9 +254,19 @@ export async function connectStore(uri,dbName){
       if(!query)return {users:[]};
       const rx=new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
       const excluded=await blockedUserIds(viewerId);
-      const rows=await communityProfiles.find({$or:[{displayName:rx},{username:rx}],_id:{$nin:excluded}}).limit(20).toArray();
-      const fallbackNames=await resolveDefaultNames(rows.filter(r=>isDefaultName(r.displayName)).map(r=>r._id));
-      return {users:rows.map(r=>({_id:r._id,displayName:isDefaultName(r.displayName)?(fallbackNames.get(String(r._id))||'Mealday cook'):r.displayName,username:r.username||'cook_'+String(r._id).slice(0,7),avatarUrl:r.avatarUrl||''}))};
+      const userDocs=await users.find({_id:{$nin:excluded}},{projection:{_id:1,email:1}}).limit(200).toArray();
+      const ids=userDocs.map(u=>String(u._id));
+      const profiles=ids.length?await communityProfiles.find({_id:{$in:ids}}).toArray():[];
+      const pMap=new Map(profiles.map(p=>[String(p._id),p]));
+      const results=[];
+      for(const u of userDocs){
+        const id=String(u._id),p=pMap.get(id);
+        const displayName=isDefaultName(p?.displayName)?defaultDisplayNameFromEmail(u.email):p.displayName;
+        const username=p?.username||'cook_'+id.slice(0,7);
+        if(rx.test(displayName)||rx.test(username))results.push({_id:id,displayName,username,avatarUrl:p?.avatarUrl||''});
+        if(results.length>=20)break;
+      }
+      return {users:results};
     },
     async communityBlockedUsers(userId){
       const id=String(userId);
@@ -350,25 +360,32 @@ export async function connectStore(uri,dbName){
     },
     async communityAdminUsers({q='',limit=50}={}){
       const query=String(q||'').trim().slice(0,60);
-      const filter=query?{$or:[{displayName:new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')},{username:new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')}]}:{};
-      const profiles=await communityProfiles.find(filter).sort({updatedAt:-1,createdAt:-1}).limit(Math.min(100,limit)).toArray();
-      const ids=profiles.map(p=>p._id);
-      if(!ids.length)return {users:[]};
-      const [postCounts,commentCounts,mutes]=await Promise.all([
-        community.aggregate([{$match:{userId:{$in:ids},status:{$in:[null,'published']}}},{$group:{_id:'$userId',count:{$sum:1}}}]).toArray(),
-        communityCommentsData.aggregate([{$match:{'user.id':{$in:ids}}},{$group:{_id:'$user.id',count:{$sum:1}}}]).toArray(),
-        communityMutes.find({userId:{$in:ids}}).toArray()
+      const rx=query?new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'):null;
+      const userDocs=await users.find({},{projection:{_id:1,email:1}}).limit(250).toArray();
+      const allIds=userDocs.map(u=>String(u._id));
+      if(!allIds.length)return {users:[]};
+      const [profiles,postCounts,commentCounts,mutes]=await Promise.all([
+        communityProfiles.find({_id:{$in:allIds}}).toArray(),
+        community.aggregate([{$match:{userId:{$in:allIds},status:{$in:[null,'published']}}},{$group:{_id:'$userId',count:{$sum:1}}}]).toArray(),
+        communityCommentsData.aggregate([{$match:{'user.id':{$in:allIds}}},{$group:{_id:'$user.id',count:{$sum:1}}}]).toArray(),
+        communityMutes.find({userId:{$in:allIds}}).toArray()
       ]);
-      const pMap=new Map(postCounts.map(x=>[x._id,x.count]));
-      const cMap=new Map(commentCounts.map(x=>[x._id,x.count]));
+      const profMap=new Map(profiles.map(p=>[String(p._id),p]));
+      const pMap=new Map(postCounts.map(x=>[String(x._id),x.count]));
+      const cMap=new Map(commentCounts.map(x=>[String(x._id),x.count]));
       const mMap=new Map();
       const now=Date.now();
-      for(const m of mutes)if(m.permanent||(m.mutedUntil&&new Date(m.mutedUntil).getTime()>now))mMap.set(m.userId,m);
-      const fallbackNames=await resolveDefaultNames(profiles.filter(p=>isDefaultName(p.displayName)).map(p=>p._id));
-      return {users:profiles.map(p=>{
-        const m=mMap.get(p._id);
-        return {_id:p._id,displayName:isDefaultName(p.displayName)?(fallbackNames.get(String(p._id))||'Mealday cook'):p.displayName,username:p.username||'cook_'+String(p._id).slice(0,7),avatarUrl:p.avatarUrl||'',posts:pMap.get(p._id)||0,comments:cMap.get(p._id)||0,muted:!!m,permanent:!!m?.permanent,mutedUntil:m?.mutedUntil||null,muteReason:m?.reason||''};
-      })};
+      for(const m of mutes)if(m.permanent||(m.mutedUntil&&new Date(m.mutedUntil).getTime()>now))mMap.set(String(m.userId),m);
+      const list=[];
+      for(const u of userDocs){
+        const id=String(u._id),p=profMap.get(id),m=mMap.get(id);
+        const displayName=isDefaultName(p?.displayName)?defaultDisplayNameFromEmail(u.email):p.displayName;
+        const username=p?.username||'cook_'+id.slice(0,7);
+        if(rx&&!rx.test(displayName)&&!rx.test(username))continue;
+        list.push({_id:id,displayName,username,avatarUrl:p?.avatarUrl||'',posts:pMap.get(id)||0,comments:cMap.get(id)||0,muted:!!m,permanent:!!m?.permanent,mutedUntil:m?.mutedUntil||null,muteReason:m?.reason||''});
+      }
+      list.sort((a,b)=>(b.muted-a.muted)||(b.posts-a.posts)||(b.comments-a.comments)||a.displayName.localeCompare(b.displayName));
+      return {users:list.slice(0,Math.min(100,limit))};
     },
     async communityMuteUser(targetId,adminId,{duration='24h',reason=''}={}){
       const id=String(targetId||'');
@@ -603,8 +620,13 @@ export async function connectStore(uri,dbName){
         postIds.length?community.find({_id:{$in:postIds}},{projection:{_id:1,userId:1,author:1,caption:1,mediaUrl:1,mediaType:1,status:1,createdAt:1}}).toArray():[],
         commentIds.length?communityCommentsData.find({_id:{$in:commentIds}}).toArray():[]
       ]);
-      const postMap=new Map(postDocs.map(p=>[p._id,p]));
-      const commentMap=new Map(commentDocs.map(c=>[c._id,c]));
+      const needNames=[
+        ...postDocs.filter(p=>isDefaultName(p.author?.name)).map(p=>p.userId),
+        ...commentDocs.filter(c=>isDefaultName(c.user?.name)).map(c=>c.user?.id)
+      ];
+      const fallbackNames=await resolveDefaultNames(needNames);
+      const postMap=new Map(postDocs.map(p=>[p._id,isDefaultName(p.author?.name)?{...p,author:{...p.author,name:fallbackNames.get(String(p.userId))||'Mealday cook'}}:p]));
+      const commentMap=new Map(commentDocs.map(c=>[c._id,isDefaultName(c.user?.name)?{...c,user:{...c.user,name:fallbackNames.get(String(c.user?.id))||'Mealday cook'}}:c]));
       const all=[
         ...reports.map(r=>({...r,type:'post',post:postMap.get(r.postId)||null})),
         ...cReports.map(r=>({...r,type:'comment',post:postMap.get(r.postId)||null,comment:commentMap.get(r.commentId)||null}))
@@ -632,7 +654,11 @@ export async function connectStore(uri,dbName){
       await recordAudit(adminId,`comment_report_${action}`,'comment',cReport.commentId,cReport.reason||'');
       return {ok:true,status};
     },
-    async hiddenCommunityPosts(){return {posts:await community.find({status:'hidden'}).sort({moderatedAt:-1}).limit(100).toArray()};},
+    async hiddenCommunityPosts(){
+      const posts=await community.find({status:'hidden'}).sort({moderatedAt:-1}).limit(100).toArray();
+      const fallbackNames=await resolveDefaultNames(posts.filter(p=>isDefaultName(p.author?.name)).map(p=>p.userId));
+      return {posts:posts.map(p=>isDefaultName(p.author?.name)?{...p,author:{...p.author,name:fallbackNames.get(String(p.userId))||'Mealday cook'}}:p)};
+    },
     async restoreCommunityPost(postId,adminId){
       const result=await community.updateOne({_id:postId,status:'hidden'},{$set:{status:'published',moderatedAt:new Date(),moderatedBy:adminId}});
       if(result.matchedCount){
@@ -656,19 +682,28 @@ export async function connectStore(uri,dbName){
       ]);
       const items=[];
       for(const d of docs){
-        if(Array.isArray(d.mediaItems)&&d.mediaItems.length)for(const m of d.mediaItems)if(m?.url)items.push({url:m.url,type:m.type||'image'});
-        else if(d.mediaUrl)items.push({url:d.mediaUrl,type:d.mediaType||'image'});
+        if(Array.isArray(d.mediaItems)&&d.mediaItems.length){
+          for(const m of d.mediaItems)if(m?.url)items.push({url:m.url,type:m.type||'image'});
+        }else if(d.mediaUrl){
+          items.push({url:d.mediaUrl,type:d.mediaType||'image'});
+        }
       }
       if(profile?.avatarUrl)items.push({url:profile.avatarUrl,type:'image'});
       return items;
     },
     async removeCommunityPost(postId,userId,isAdmin=false){
       const filter=isAdmin?{_id:postId}:{_id:postId,userId};
+      const existing=isAdmin?await community.findOne(filter,{projection:{userId:1,caption:1}}):null;
       const result=await community.deleteOne(filter);
-      if(result.deletedCount)await Promise.all([
-        communityLikes.deleteMany({postId}),communityCommentsData.deleteMany({postId}),communityCommentLikes.deleteMany({postId}),communityCommentReports.updateMany({postId},{$set:{status:'dismissed',reviewedAt:new Date()}}),communityPollVotes.deleteMany({postId}),communitySaves.deleteMany({postId}),
-        communityNotifications.deleteMany({postId}),communityReports.updateMany({postId},{$set:{status:'dismissed',reviewedAt:new Date()}})
-      ]);
+      if(result.deletedCount){
+        await Promise.all([
+          communityLikes.deleteMany({postId}),communityCommentsData.deleteMany({postId}),communityCommentLikes.deleteMany({postId}),communityCommentReports.updateMany({postId},{$set:{status:'dismissed',reviewedAt:new Date()}}),communityPollVotes.deleteMany({postId}),communitySaves.deleteMany({postId}),
+          communityNotifications.deleteMany({postId}),communityReports.updateMany({postId},{$set:{status:'dismissed',reviewedAt:new Date()}})
+        ]);
+        if(isAdmin&&existing&&String(existing.userId)!==String(userId)){
+          await recordAudit(userId,'delete_post','post',postId,String(existing.caption||'').slice(0,80));
+        }
+      }
       return result.deletedCount>0;
     },
 

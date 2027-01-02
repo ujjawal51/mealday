@@ -1887,7 +1887,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       lock_comments: 'Locked comments', unlock_comments: 'Unlocked comments',
       report_hide: 'Hid reported post', report_dismiss: 'Dismissed post report', report_restore: 'Restored reported post',
       comment_report_hide: 'Deleted reported comment', comment_report_dismiss: 'Dismissed comment report',
-      restore_post: 'Restored hidden post', mute_user: 'Muted cook', ban_user: 'Banned cook', unmute_user: 'Unmuted cook'
+      restore_post: 'Restored hidden post', delete_post: 'Deleted post', mute_user: 'Muted cook', ban_user: 'Banned cook', unmute_user: 'Unmuted cook'
     };
 
     async function showAdmin(tab = 'overview') {

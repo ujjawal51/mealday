@@ -315,8 +315,8 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           return send(200,{groups:COMMUNITY_GROUPS.map(g=>({...g,count:counts[g.id]||0}))});
         }
         if(path==='/api/community/upload-signature'&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to upload a community post.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const muted=await checkCommunityMuted();if(muted)return muted;
           if(!cloudinaryReady())return send(503,{error:'Community media uploads are not configured.'});
           const limited=communityLimited('upload',15,15*60000);if(limited)return limited;
@@ -344,8 +344,8 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           return send(200,await store.communityBlockedUsers(String(session.userId)));
         }
         if(path==='/api/community/posts'&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to post to the community.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const muted=await checkCommunityMuted();if(muted)return muted;
           const limited=communityLimited('post',10,15*60000);if(limited)return limited;
           const payload=await body(16384);
@@ -366,8 +366,8 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         }
         const communityVote=path.match(/^\/api\/community\/posts\/([\w-]+)\/vote$/);
         if(communityVote&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to vote.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const muted=await checkCommunityMuted();if(muted)return muted;
           const limited=communityLimited('vote',40,60000);if(limited)return limited;
           const value=await body(1024);
@@ -376,24 +376,24 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         }
         const communityView=path.match(/^\/api\/community\/posts\/([\w-]+)\/view$/);
         if(communityView&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const limited=communityLimited('view',60,60000);if(limited)return limited;
           const result=await store.incrementCommunityPostView(communityView[1],String(session.userId));
           return result?send(200,result):send(404,{error:'Post not found.'});
         }
         const communityLike=path.match(/^\/api\/community\/posts\/([\w-]+)\/like$/);
         if(communityLike&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to like posts.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const limited=communityLimited('like',60,60000);if(limited)return limited;
           const changed=await store.toggleCommunityLike(communityLike[1],String(session.userId),safeCommunityUser(accountUser));
           return changed?send(200,changed):send(404,{error:'Post not found.'});
         }
         const communityCommentLike=path.match(/^\/api\/community\/posts\/([\w-]+)\/comments\/([\w-]+)\/like$/);
         if(communityCommentLike&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to like comments.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const limited=communityLimited('comment-like',60,60000);if(limited)return limited;
           const result=await store.toggleCommunityCommentLike(communityCommentLike[1],communityCommentLike[2],String(session.userId),safeCommunityUser(accountUser));
           return result?send(200,result):send(404,{error:'Comment not found.'});
@@ -405,8 +405,8 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           return send(200,await store.communityComments(communityComments[1],String(session.userId),{cursor:sp.get('cursor')||'',limit:50}));
         }
         if(communityComments&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to comment.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const muted=await checkCommunityMuted();if(muted)return muted;
           const limited=communityLimited('comment',30,5*60000);if(limited)return limited;
           const value=await body(4096),comment=String(value?.text||'').trim();
@@ -470,15 +470,15 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         }
         const communityBlock=path.match(/^\/api\/community\/users\/([\w-]+)\/block$/);
         if(communityBlock&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to manage blocked users.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const limited=communityLimited('block',20,5*60000);if(limited)return limited;
           return send(200,await store.toggleCommunityBlock(String(session.userId),communityBlock[1]));
         }
         const communitySave=path.match(/^\/api\/community\/posts\/([\w-]+)\/save$/);
         if(communitySave&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to save posts.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const limited=communityLimited('save',60,60000);if(limited)return limited;
           const result=await store.toggleCommunitySave(communitySave[1],String(session.userId));
           return result?send(200,result):send(404,{error:'Post not found.'});
@@ -494,20 +494,20 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           return send(200,await store.communityNotifications(String(session.userId),{cursor}));
         }
         if(path==='/api/community/notifications/read'&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to update notifications.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           return send(200,await store.markCommunityNotificationsRead(String(session.userId)));
         }
         const communityNotifRead=path.match(/^\/api\/community\/notifications\/([\w-]+)\/read$/);
         if(communityNotifRead&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to update notifications.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           return send(200,await store.markCommunityNotificationRead(String(session.userId),communityNotifRead[1]));
         }
         const communityReport=path.match(/^\/api\/community\/posts\/([\w-]+)\/report$/);
         if(communityReport&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to report posts.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const limited=communityLimited('report',10,15*60000);if(limited)return limited;
           const value=await body(2048),reason=String(value.reason||'other').slice(0,40),details=String(value.details||'').trim().slice(0,500);
           if(!['spam','harassment','misleading','inappropriate','other'].includes(reason))return send(400,{error:'Choose a valid report reason.'});
@@ -572,31 +572,31 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         }
         const communityPollClose=path.match(/^\/api\/community\/posts\/([\w-]+)\/poll\/toggle-close$/);
         if(communityPollClose&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const result=await store.toggleCommunityPollClosed(communityPollClose[1],String(session.userId),communityAdmin);
           return result?send(200,result):send(404,{error:'Poll not found.'});
         }
         const communityPin=path.match(/^\/api\/community\/admin\/posts\/([\w-]+)\/pin$/);
         if(communityPin&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
           const result=await store.toggleCommunityPin(communityPin[1],String(session.userId));
           return result?send(200,result):send(404,{error:'Post not found.'});
         }
         const communityRestore=path.match(/^\/api\/community\/admin\/posts\/([\w-]+)\/restore$/);
         if(communityRestore&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
           const restored=await store.restoreCommunityPost(communityRestore[1],String(session.userId));
           return restored?send(200,{ok:true}):send(404,{error:'Hidden post not found.'});
         }
         const communityModeration=path.match(/^\/api\/community\/admin\/reports\/([\w-]+)$/);
         if(communityModeration&&req.method==='PATCH'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
           const value=await body(2048),action=String(value.action||'');
           if(!['hide','restore','dismiss'].includes(action))return send(400,{error:'Invalid moderation action.'});
@@ -605,8 +605,8 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         }
         const communityCommentReport=path.match(/^\/api\/community\/posts\/([\w-]+)\/comments\/([\w-]+)\/report$/);
         if(communityCommentReport&&req.method==='POST'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to report comments.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const limited=communityLimited('report',10,15*60000);if(limited)return limited;
           const value=await body(2048),reason=String(value.reason||'other').slice(0,40),details=String(value.details||'').trim().slice(0,500);
           if(!['spam','harassment','misleading','inappropriate','other'].includes(reason))return send(400,{error:'Choose a valid report reason.'});
@@ -615,16 +615,16 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         }
         const communityCommentItem=path.match(/^\/api\/community\/posts\/([\w-]+)\/comments\/([\w-]+)$/);
         if(communityCommentItem&&req.method==='PATCH'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to edit comments.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const limited=communityLimited('edit-comment',30,5*60000);if(limited)return limited;
           const value=await body(2048);
           const updated=await store.updateCommunityComment(communityCommentItem[1],communityCommentItem[2],String(session.userId),value?.text);
           return updated?send(200,updated):send(404,{error:'Comment not found or not yours.'});
         }
         if(communityCommentItem&&req.method==='DELETE'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const deleted=await store.removeCommunityComment(communityCommentItem[1],communityCommentItem[2],String(session.userId),communityAdmin);
           return deleted?send(200,deleted):send(404,{error:'Comment not found or not yours.'});
         }
@@ -635,16 +635,16 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           return post?send(200,{post}):send(404,{error:'Post not found.'});
         }
         if(communityPost&&req.method==='PATCH'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to edit posts.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const limited=communityLimited('edit-post',20,15*60000);if(limited)return limited;
           const value=await body(4096);
           const post=await store.updateCommunityPost(communityPost[1],String(session.userId),value?.caption);
           return post?send(200,{post}):send(404,{error:'Post not found or not yours.'});
         }
         if(communityPost&&req.method==='DELETE'){
-          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           const mediaToClean=store.communityMediaForPost?await store.communityMediaForPost(communityPost[1],String(session.userId),communityAdmin):[];
           const deleted=await store.removeCommunityPost(communityPost[1],String(session.userId),communityAdmin);
           if(deleted&&mediaToClean.length)Promise.allSettled(mediaToClean.map(m=>destroyCloudinaryMedia(m.url,m.type))).catch(()=>{});
