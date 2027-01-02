@@ -385,6 +385,30 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
 .md-ptr{display:flex;align-items:center;justify-content:center;gap:8px;height:0;overflow:hidden;color:#c7420c;font-size:12.5px;font-weight:700;background:#fff8e9;transition:height .18s ease}
 .md-ptr.is-active{height:44px}
 .md-poll-opt:disabled{opacity:.7;cursor:default}
+.md-admin-tabs{display:flex;gap:6px;padding:6px 16px 12px;overflow:auto;scrollbar-width:none;border-bottom:1px solid #efe4cc;background:#fff8e9}
+.md-admin-tabs::-webkit-scrollbar{display:none}
+.md-admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px}
+.md-stat-card{background:#fff;border:1px solid #efe4cc;border-radius:16px;padding:14px;display:grid;gap:3px}
+.md-stat-card b{font-size:24px;font-weight:800;color:#261e19;font-variant-numeric:tabular-nums;line-height:1.1}
+.md-stat-card span{font-size:12px;font-weight:650;color:#7f746c}
+.md-stat-card.is-alert{background:#fff1e7;border-color:#f3c4b0}
+.md-stat-card.is-alert b{color:#c7420c}
+.md-admin-box{margin:0 16px 14px;background:#fff;border:1px solid #efe4cc;border-radius:16px;padding:14px;display:grid;gap:10px}
+.md-admin-box h4{margin:0;font-size:13.5px;font-weight:800;color:#261e19}
+.md-admin-group-row{display:flex;align-items:center;gap:10px;font-size:13px}
+.md-admin-group-row .md-gbar{flex:1;height:7px;border-radius:999px;background:#f4ebd4;overflow:hidden}
+.md-admin-group-row .md-gbar i{display:block;height:100%;background:#fa5c20;border-radius:999px}
+.md-audit-row{padding:12px 16px;border-bottom:1px solid #efe4cc;background:#fff8e9;display:grid;gap:2px;font-size:13.5px}
+.md-audit-row b{color:#261e19;font-weight:700}
+.md-audit-row small{color:#7f746c;font-size:11.5px}
+.md-mute-badge{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:750;background:#fdecea;color:#b43a24}
+.md-locked-banner{background:#f4ebd4;color:#6f645c;border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:650;text-align:center}
+.md-admin-user-card{padding:12px 16px;border-bottom:1px solid #efe4cc;background:#fff8e9;display:grid;gap:8px}
+.md-admin-user-top{display:flex;align-items:center;gap:10px}
+.md-admin-user-acts{display:flex;flex-wrap:wrap;gap:7px}
+.md-admin-user-acts button{min-height:32px;padding:5px 12px;font-size:12px}
+.md-admin-search{padding:12px 16px 6px}
+.md-admin-search input{width:100%;border:1px solid #e2d6bc;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;background:#fff;box-sizing:border-box}
 @media(min-width:761px){.md-community{max-width:none;border:0}.md-floating-row{max-width:none}.md-post-media img,.md-post-media video{max-height:540px!important;aspect-ratio:16/9}.md-sheet-backdrop{align-items:center;padding:16px}.md-sheet{border-radius:20px}}
 `;
 
@@ -406,7 +430,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
     new MutationObserver(() => ensureCommunityButton()).observe(button, {childList: true, subtree: true, characterData: true});
 
     let csrf = '', busy = false, feedLoading = false, posts = [], nextCursor = null;
-    let currentUser = null, isAdmin = false, unreadCount = 0, sessionReady = false;
+    let currentUser = null, isAdmin = false, openReportsCount = 0, unreadCount = 0, sessionReady = false;
     let meInfo = {displayName: 'Mealday cook', avatarUrl: '', points: 0, nextMilestone: 200};
     let groups = DEFAULT_GROUPS;
     let activeGroup = 'all', activeQuery = '', feedSort = 'latest';
@@ -994,6 +1018,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       if (post?.groupId) rows.push(actionRowHtml({icon: ICONS.users, label: 'View group', attrs: 'data-menu-group'}));
       if (isOwner) rows.push(actionRowHtml({icon: ICONS.edit, label: 'Edit caption', attrs: 'data-menu-edit'}));
       if (isAdmin) rows.push(actionRowHtml({icon: ICONS.pin, label: post?.pinned ? 'Unpin post' : 'Pin post', attrs: 'data-menu-pin'}));
+      if (isAdmin) rows.push(actionRowHtml({icon: ICONS.lock, label: post?.commentsLocked ? 'Unlock comments' : 'Lock comments', attrs: 'data-menu-lock-comments'}));
       if (post?.poll && (isOwner || isAdmin)) rows.push(actionRowHtml({icon: ICONS.lock, label: post.poll.closed ? 'Reopen poll' : 'Close poll', attrs: 'data-menu-poll-close'}));
       rows.push(actionRowHtml({icon: post?.saved ? ICONS.saveFill : ICONS.save, label: post?.saved ? 'Remove from saved' : 'Save post', attrs: 'data-menu-save'}));
       rows.push(actionRowHtml({icon: ICONS.share, label: 'Share', attrs: 'data-menu-share'}));
@@ -1017,6 +1042,15 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
               feedCache.clear();
               toast(res.pinned ? 'Post pinned to top.' : 'Post unpinned.');
               await refreshCurrentView(false);
+            } catch (err) { toast(err.message); }
+          });
+          sheet.querySelector('[data-menu-lock-comments]')?.addEventListener('click', async () => {
+            close();
+            try {
+              const res = await api('/api/community/admin/posts/' + encodeURIComponent(postId) + '/lock-comments', {method:'POST', body:'{}'});
+              if (post) post.commentsLocked = !!res.commentsLocked;
+              toast(res.commentsLocked ? 'Comments locked.' : 'Comments unlocked.');
+              await refreshCurrentView(true);
             } catch (err) { toast(err.message); }
           });
           sheet.querySelector('[data-menu-poll-close]')?.addEventListener('click', async () => {
@@ -1082,6 +1116,37 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       });
     };
 
+    const openMuteUserSheet = (userId, displayName = 'this cook', onDone = null) => {
+      let chosen = '24h';
+      openSheet({
+        title: `Mute ${displayName}`,
+        bodyHtml: `<p>Choose how long they cannot post, comment, upload or vote.</p>
+          <div class="md-sheet-reasons">
+            <button type="button" class="md-sheet-reason is-selected" data-mdur="24h">24 hours</button>
+            <button type="button" class="md-sheet-reason" data-mdur="7d">7 days</button>
+            <button type="button" class="md-sheet-reason" data-mdur="permanent">Permanent ban</button>
+          </div>
+          <textarea id="md-mute-reason" maxlength="180" placeholder="Optional reason…"></textarea>
+          <div class="md-sheet-actions"><button type="button" data-sheet-cancel>Cancel</button><button type="button" class="is-danger" data-sheet-ok>Apply</button></div>`,
+        onMount: (sheet, close) => {
+          sheet.querySelectorAll('[data-mdur]').forEach(btn => {
+            btn.onclick = () => { chosen = btn.dataset.mdur; sheet.querySelectorAll('[data-mdur]').forEach(b => b.classList.toggle('is-selected', b === btn)); };
+          });
+          sheet.querySelector('[data-sheet-cancel]').onclick = close;
+          sheet.querySelector('[data-sheet-ok]').onclick = async () => {
+            const okBtn = sheet.querySelector('[data-sheet-ok]');
+            setBtnBusy(okBtn, true, 'Applying…', true);
+            try {
+              const reason = sheet.querySelector('#md-mute-reason').value.trim();
+              await api('/api/community/admin/users/' + encodeURIComponent(userId) + '/mute', {method:'POST', body:JSON.stringify({duration:chosen, reason})});
+              close(); toast(chosen === 'permanent' ? 'User banned.' : `User muted for ${chosen}.`);
+              if (onDone) onDone();
+            } catch (err) { setBtnBusy(okBtn, false); toast(err.message); }
+          };
+        }
+      });
+    };
+
     const openProfileMenuSheet = () => {
       const rows = [
         actionRowHtml({icon: ICONS.save, label: 'Saved posts', attrs: 'data-pmenu="saved"'}),
@@ -1090,7 +1155,8 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       ];
       if (isAdmin) {
         rows.push('<div class="md-action-sep"></div>');
-        rows.push(actionRowHtml({icon: ICONS.shield, label: 'Moderation queue', attrs: 'data-pmenu="moderation"'}));
+        rows.push(actionRowHtml({icon: ICONS.shield, label: 'Admin console', attrs: 'data-pmenu="admin"'}));
+        rows.push(actionRowHtml({icon: ICONS.flag, label: 'Moderation queue', trail: openReportsCount > 0 ? `<span class="md-tab-badge">${openReportsCount > 99 ? '99+' : openReportsCount}</span>` : '', attrs: 'data-pmenu="moderation"'}));
         rows.push(actionRowHtml({icon: ICONS.eyeOff, label: 'Hidden posts', attrs: 'data-pmenu="hidden"'}));
       }
       openSheet({
@@ -1103,8 +1169,9 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
               if (target === 'saved') showSaved();
               else if (target === 'notifications') showProfile('me', 'notifications');
               else if (target === 'blocks') openBlockedUsersSheet();
-              else if (target === 'moderation') showModeration();
-              else if (target === 'hidden') showHidden();
+              else if (target === 'admin') showAdmin('overview');
+              else if (target === 'moderation') showAdmin('reports');
+              else if (target === 'hidden') showAdmin('hidden');
             };
           });
         }
@@ -1172,9 +1239,9 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
     };
     const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch {} };
 
-    const openComposer = ({withPoll = false, initialGroup = '', initialRecipe = null, initialCaption = ''} = {}) => {
+    const openComposer = ({withPoll = false, initialGroup = '', initialRecipe = null, initialCaption = '', initialPinned = false} = {}) => {
       closeComposer();
-      const restored = (!initialRecipe && !initialCaption && !withPoll) ? readDraft() : null;
+      const restored = (!initialRecipe && !initialCaption && !withPoll && !initialGroup) ? readDraft() : null;
       let selectedGroup = initialGroup || restored?.groupId || (initialRecipe ? guessGroupForCuisine(initialRecipe.cuisine) : (activeGroup !== 'all' && !(groupById(activeGroup).adminOnly && !isAdmin) ? activeGroup : 'general'));
       if (groupById(selectedGroup)?.adminOnly && !isAdmin) selectedGroup = 'general';
       let selectedFiles = [];
@@ -1182,6 +1249,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       let startCaption = initialCaption || restored?.caption || '';
       let pollOpen = withPoll;
       let pollOptions = ['', ''];
+      let pinOnPost = !!(isAdmin && initialPinned);
 
       const overlay = document.createElement('div');
       overlay.className = 'md-composer-screen';
@@ -1221,6 +1289,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           <label for="md-comp-file" class="md-pill-btn" id="md-comp-photo">${ICONS.photo} Photo (up to 4)</label>
           <button type="button" class="md-pill-btn" id="md-comp-recipe">${ICONS.recipe} Recipe</button>
           <button type="button" class="md-pill-btn" id="md-comp-poll">${ICONS.poll} Poll</button>
+          ${isAdmin ? `<button type="button" class="md-pill-btn${pinOnPost ? ' is-active' : ''}" id="md-comp-pin">${ICONS.pin.replace(/width="18" height="18"/,'width="15" height="15"')} <span>${pinOnPost ? 'Pinned' : 'Pin'}</span></button>` : ''}
         </div>`;
 
       const onKey = e => { if (e.key === 'Escape' && !activeSheet && !busy) closeComposer(); };
@@ -1325,6 +1394,11 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       groupBtn.onclick = () => openGroupsSheet({mode:'post', selected:selectedGroup, onSelect:id => { selectedGroup = id; updateGroupLabel(); persistDraft(); }});
       overlay.querySelector('#md-comp-recipe').onclick = () => openRecipePickerSheet({onSelect:r => { selectedRecipe = r; showCompError(''); renderSelectedRecipe(); persistDraft(); }});
       overlay.querySelector('#md-comp-poll').onclick = () => { pollOpen = !pollOpen; showCompError(''); renderPollBuilder(); };
+      overlay.querySelector('#md-comp-pin')?.addEventListener('click', ev => {
+        pinOnPost = !pinOnPost;
+        ev.currentTarget.classList.toggle('is-active', pinOnPost);
+        const s = ev.currentTarget.querySelector('span'); if (s) s.textContent = pinOnPost ? 'Pinned' : 'Pin';
+      });
       fileEl.addEventListener('change', async () => {
         showCompError('');
         const picked = Array.from(fileEl.files || []);
@@ -1403,7 +1477,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
             showPublishing({title: 'Publishing your post…', sub: 'Upload complete — making your post live!', pct: null, text: 'Almost live…'});
           }
           const mediaUrl = mediaItems[0]?.url || '', mediaType = mediaItems[0]?.type || 'image';
-          const created = await api('/api/community/posts', {method:'POST', body:JSON.stringify({caption, mediaUrl, mediaType, ...(mediaItems.length ? {mediaItems} : {}), groupId:selectedGroup, ...(selectedRecipe ? {recipeId:selectedRecipe.id} : {}), ...(poll ? {poll} : {})})});
+          const created = await api('/api/community/posts', {method:'POST', body:JSON.stringify({caption, mediaUrl, mediaType, ...(mediaItems.length ? {mediaItems} : {}), groupId:selectedGroup, ...(selectedRecipe ? {recipeId:selectedRecipe.id} : {}), ...(poll ? {poll} : {}), ...(isAdmin && pinOnPost ? {pinned:true} : {})})});
           if (created.post) {
             const newPost = created.post; postCache.set(newPost._id, newPost);
             if ((activeGroup === 'all' || newPost.groupId === activeGroup) && !activeQuery && feedSort === 'latest') {
@@ -1530,16 +1604,20 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           + `</div></div></div>`;
       }).join('');
       const replyBanner = rt ? `<div class="md-reply-banner"><span>Replying to @${esc(rt.name)}</span><button type="button" data-cancel-reply="${esc(postId)}" aria-label="Cancel reply">×</button></div>` : '';
-      box.innerHTML = moreBtn + (list || '<p style="font-size:13px;color:#7f746c;margin:0">No comments yet. Be the first!</p>') + replyBanner
-        + `<form class="md-comment-form" data-comment-form="${esc(postId)}"><input maxlength="500" required placeholder="${rt ? `Reply to @${esc(rt.name)}…` : 'Write a comment…'}"><button type="submit">Send</button></form>`;
+      const locked = !!postCache.get(postId)?.commentsLocked;
+      const composerPart = locked
+        ? `<div class="md-locked-banner">Comments are locked on this post.</div>`
+        : replyBanner + `<form class="md-comment-form" data-comment-form="${esc(postId)}"><input maxlength="500" required placeholder="${rt ? `Reply to @${esc(rt.name)}…` : 'Write a comment…'}"><button type="submit">Send</button></form>`;
+      box.innerHTML = moreBtn + (list || '<p style="font-size:13px;color:#7f746c;margin:0">No comments yet. Be the first!</p>') + composerPart;
     };
 
     const refreshCurrentView = async (afterDelete = false) => {
       if (currentView.name === 'profile' || currentView.name === 'user-profile') await showProfile(currentView.id || 'me', currentView.tab || 'posts', {useCache: afterDelete});
       else if (currentView.name === 'saved') await showSaved();
       else if (currentView.name === 'post') { if (afterDelete) await render({skipFetch: true}); else await showPost(currentView.id); }
-      else if (currentView.name === 'moderation') await showModeration();
-      else if (currentView.name === 'hidden') await showHidden();
+      else if (currentView.name === 'moderation') await showAdmin('reports');
+      else if (currentView.name === 'hidden') await showAdmin('hidden');
+      else if (currentView.name === 'admin') await showAdmin(currentView.tab || 'overview');
       else await render({skipFetch: afterDelete});
     };
 
@@ -1804,36 +1882,147 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       } catch (error) { setTopLoader(false); if (append) setBtnBusy(screen.querySelector('#md-saved-more'), false); toast(error.message); }
     }
 
-    async function showModeration() {
-      currentView = {name: 'moderation', id: null, tab: 'posts'}; setCommunityHash('moderation');
-      screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader"></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="profile" aria-label="Back">${ICONS.back}</button><b style="font-size:17px">Moderation</b><span style="width:40px"></span></header>${loadingHtml('Loading reports…')}</section>`;
-      try {
-        const data = await api('/api/community/admin/reports');
-        const cards = (data.reports || []).map(r => {
-          const isComment = r.type === 'comment';
-          let preview = `<p class="md-mod-missing">Reported ${isComment ? 'comment' : 'post'} is no longer available.</p>`;
-          if (isComment && r.comment) {
-            const cAuthor = r.comment.user?.name || 'Mealday cook';
-            preview = `<div class="md-mod-preview"><div class="md-mod-preview-head"><span class="md-post-avatar sm">${avatarContent(cAuthor, r.comment.user?.avatar)}</span><div><b>${esc(cAuthor)}</b><small>Comment · ${esc(relativeTime(r.comment.createdAt))}</small></div></div><p>${esc(r.comment.text)}</p></div>`;
-          } else if (!isComment && r.post) {
-            const p = r.post, pAuthor = p.author?.name || 'Mealday cook', mediaUrl = esc(p.mediaUrl || '');
-            const media = !mediaUrl ? '' : p.mediaType === 'video' ? `<video controls playsinline preload="metadata"><source src="${mediaUrl}"></video>` : `<img src="${esc(fastImageUrl(p.mediaUrl, 600))}" alt="Reported post media" loading="lazy">`;
-            preview = `<div class="md-mod-preview"><div class="md-mod-preview-head"><span class="md-post-avatar sm">${avatarContent(pAuthor, p.author?.avatar)}</span><div><b>${esc(pAuthor)}</b><small>${esc(relativeTime(p.createdAt))}${p.status && p.status !== 'published' ? ' · ' + esc(p.status) : ''}</small></div></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ''}${media}</div>`;
-          }
-          return `<article class="md-mod-card"><div><span class="md-admin-badge">${isComment ? 'Comment report' : 'Post report'}</span> <b style="margin-left:4px">${esc(r.reason)}</b><p style="font-size:12.5px;color:#6f645c;margin:4px 0 0">${esc(r.details || 'No additional details')}</p></div>${preview}<div style="display:flex;gap:8px"><button class="md-pill-btn is-active" data-moderate="${esc(r._id)}" data-action="hide">${isComment ? 'Delete comment' : 'Hide post'}</button><button class="md-pill-btn" data-moderate="${esc(r._id)}" data-action="dismiss">Dismiss</button></div></article>`;
-        }).join('');
-        screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader" hidden></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="profile" aria-label="Back">${ICONS.back}</button><b style="font-size:17px">Moderation</b><span style="width:40px"></span></header><div>${cards || '<div class="md-empty-card"><strong>No open reports</strong><p>Everything looks clean right now.</p></div>'}</div></section>`;
-      } catch (error) { setTopLoader(false); toast(error.message); }
-    }
+    const AUDIT_LABELS = {
+      pin_post: 'Pinned a post', unpin_post: 'Unpinned a post',
+      lock_comments: 'Locked comments', unlock_comments: 'Unlocked comments',
+      report_hide: 'Hid reported post', report_dismiss: 'Dismissed post report', report_restore: 'Restored reported post',
+      comment_report_hide: 'Deleted reported comment', comment_report_dismiss: 'Dismissed comment report',
+      restore_post: 'Restored hidden post', mute_user: 'Muted cook', ban_user: 'Banned cook', unmute_user: 'Unmuted cook'
+    };
 
-    async function showHidden() {
-      currentView = {name: 'hidden', id: null, tab: 'posts'}; setCommunityHash('hidden');
-      screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader"></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="profile" aria-label="Back">${ICONS.back}</button><b style="font-size:17px">Hidden posts</b><span style="width:40px"></span></header>${loadingHtml('Loading hidden posts…')}</section>`;
+    async function showAdmin(tab = 'overview') {
+      if (!isAdmin) { toast('Moderator access required.'); return showProfile('me', 'posts'); }
+      const allowed = ['overview', 'reports', 'users', 'hidden', 'activity'];
+      const active = allowed.includes(tab) ? tab : 'overview';
+      currentView = {name: 'admin', id: null, tab: active};
+      setCommunityHash(active === 'overview' ? 'admin' : 'admin/' + active);
+      const tabBtns = [
+        ['overview', 'Overview'],
+        ['reports', 'Reports' + (openReportsCount > 0 ? ` <span class="md-tab-badge">${openReportsCount > 99 ? '99+' : openReportsCount}</span>` : '')],
+        ['users', 'Users'],
+        ['hidden', 'Hidden'],
+        ['activity', 'Activity']
+      ].map(([id, label]) => `<button type="button" class="md-pill-btn${active === id ? ' is-active' : ''}" data-admin-tab="${id}">${label}</button>`).join('');
+      screen.innerHTML = `<section class="md-community">
+        <div id="md-top-loader" class="md-top-loader"></div>
+        <header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="profile" aria-label="Back">${ICONS.back}</button><b style="font-size:17px">Admin Console</b><span style="width:40px"></span></header>
+        <div class="md-admin-tabs">${tabBtns}</div>
+        <div id="md-admin-body">${loadingHtml('Loading admin data…')}</div>
+      </section>`;
+      screen.querySelectorAll('[data-admin-tab]').forEach(btn => { btn.onclick = () => showAdmin(btn.dataset.adminTab); });
+      const body = screen.querySelector('#md-admin-body');
+
       try {
-        const data = await api('/api/community/admin/hidden');
-        screen.innerHTML = `<section class="md-community"><div id="md-top-loader" class="md-top-loader" hidden></div><header class="md-profile-top"><button type="button" class="md-icon-btn" data-community-page="profile" aria-label="Back">${ICONS.back}</button><b style="font-size:17px">Hidden posts</b><span style="width:40px"></span></header><div>${data.posts?.length ? data.posts.map(p => `<article class="md-mod-card"><b>${esc(p.author?.name || 'Cook')}</b><p style="margin:0;font-size:13.5px">${esc(p.caption || 'Media post')}</p><button class="md-pill-btn is-active" style="width:fit-content" data-restore="${esc(p._id)}">Restore post</button></article>`).join('') : '<div class="md-empty-card"><strong>No hidden posts</strong></div>'}</div></section>`;
-      } catch (error) { setTopLoader(false); toast(error.message); }
+        if (active === 'overview') {
+          const s = await api('/api/community/admin/overview');
+          openReportsCount = Number(s.openReports) || 0;
+          const maxG = Math.max(1, ...(s.topGroups || []).map(g => g.count || 0));
+          const groupRows = (s.topGroups || []).map(g => {
+            const info = groupById(g.id);
+            const pct = Math.round((g.count / maxG) * 100);
+            return `<div class="md-admin-group-row"><span>${esc(info.emoji)} ${esc(info.name)}</span><div class="md-gbar"><i style="width:${pct}%"></i></div><b>${g.count}</b></div>`;
+          }).join('');
+          body.innerHTML = `<div class="md-admin-grid">
+            <div class="md-stat-card"><b>${formatCount(s.posts)}</b><span>Posts</span></div>
+            <div class="md-stat-card"><b>${formatCount(s.users)}</b><span>Cooks</span></div>
+            <div class="md-stat-card"><b>${formatCount(s.comments)}</b><span>Comments</span></div>
+            <div class="md-stat-card"><b>${formatCount(s.likes)}</b><span>Likes</span></div>
+            <div class="md-stat-card"><b>${formatCount(s.active7d)}</b><span>Active (7d)</span></div>
+            <div class="md-stat-card${s.openReports > 0 ? ' is-alert' : ''}"><b>${s.openReports}</b><span>Open reports</span></div>
+            <div class="md-stat-card"><b>${s.hiddenPosts}</b><span>Hidden posts</span></div>
+            <div class="md-stat-card"><b>${s.mutedUsers}</b><span>Muted / banned</span></div>
+          </div>
+          ${groupRows ? `<div class="md-admin-box"><h4>Top groups</h4>${groupRows}</div>` : ''}
+          <div class="md-admin-box">
+            <h4>Quick actions</h4>
+            <button type="button" class="md-pill-btn is-active" id="md-admin-announce" style="justify-content:center;width:100%;min-height:42px">${ICONS.pin.replace(/width="18" height="18"/,'width="15" height="15"')} Post pinned announcement</button>
+          </div>`;
+          body.querySelector('#md-admin-announce')?.addEventListener('click', () => openComposer({initialGroup: 'mealday-news', initialPinned: true}));
+        } else if (active === 'reports') {
+          let sub = 'open';
+          const loadReports = async () => {
+            body.innerHTML = `<div style="display:flex;gap:7px;padding:12px 16px 4px"><button type="button" class="md-pill-btn${sub === 'open' ? ' is-active' : ''}" data-rsub="open">Open</button><button type="button" class="md-pill-btn${sub === 'history' ? ' is-active' : ''}" data-rsub="history">History</button></div><div id="md-reports-list">${loadingHtml('Loading reports…')}</div>`;
+            body.querySelectorAll('[data-rsub]').forEach(b => { b.onclick = () => { sub = b.dataset.rsub; loadReports(); }; });
+            const listEl = body.querySelector('#md-reports-list');
+            if (sub === 'open') {
+              const data = await api('/api/community/admin/reports');
+              openReportsCount = (data.reports || []).length;
+              const cards = (data.reports || []).map(r => {
+                const isComment = r.type === 'comment';
+                const targetAuthorId = isComment ? (r.comment?.user?.id || '') : (r.post?.userId || '');
+                const targetAuthorName = isComment ? (r.comment?.user?.name || 'Cook') : (r.post?.author?.name || 'Cook');
+                let preview = `<p class="md-mod-missing">Reported ${isComment ? 'comment' : 'post'} is no longer available.</p>`;
+                if (isComment && r.comment) {
+                  preview = `<div class="md-mod-preview"><div class="md-mod-preview-head"><span class="md-post-avatar sm">${avatarContent(targetAuthorName, r.comment.user?.avatar)}</span><div><b>${esc(targetAuthorName)}</b><small>Comment · ${esc(relativeTime(r.comment.createdAt))}</small></div></div><p>${esc(r.comment.text)}</p></div>`;
+                } else if (!isComment && r.post) {
+                  const p = r.post, mediaUrl = esc(p.mediaUrl || '');
+                  const media = !mediaUrl ? '' : p.mediaType === 'video' ? `<video controls playsinline preload="metadata"><source src="${mediaUrl}"></video>` : `<img src="${esc(fastImageUrl(p.mediaUrl, 600))}" alt="Reported post media" loading="lazy">`;
+                  preview = `<div class="md-mod-preview"><div class="md-mod-preview-head"><span class="md-post-avatar sm">${avatarContent(targetAuthorName, p.author?.avatar)}</span><div><b>${esc(targetAuthorName)}</b><small>${esc(relativeTime(p.createdAt))}${p.status && p.status !== 'published' ? ' · ' + esc(p.status) : ''}</small></div></div>${p.caption ? `<p>${esc(p.caption)}</p>` : ''}${media}</div>`;
+                }
+                return `<article class="md-mod-card"><div><span class="md-admin-badge">${isComment ? 'Comment report' : 'Post report'}</span> <b style="margin-left:4px">${esc(r.reason)}</b><p style="font-size:12.5px;color:#6f645c;margin:4px 0 0">${esc(r.details || 'No additional details')}</p></div>${preview}<div style="display:flex;flex-wrap:wrap;gap:7px"><button class="md-pill-btn is-active" data-moderate="${esc(r._id)}" data-action="hide">${isComment ? 'Delete comment' : 'Hide post'}</button><button class="md-pill-btn" data-moderate="${esc(r._id)}" data-action="dismiss">Dismiss</button>${targetAuthorId ? `<button class="md-pill-btn" data-admin-mute="${esc(targetAuthorId)}" data-admin-mute-name="${esc(targetAuthorName)}">Mute author</button>` : ''}${!isComment && r.post ? `<button class="md-pill-btn" style="color:#b43a24;border-color:#e9c3bc" data-admin-del-post="${esc(r.post._id)}">Delete forever</button>` : ''}</div></article>`;
+              }).join('');
+              listEl.innerHTML = cards || '<div class="md-empty-card"><strong>No open reports</strong><p>Everything looks clean right now.</p></div>';
+              listEl.querySelectorAll('[data-admin-mute]').forEach(btn => { btn.onclick = () => openMuteUserSheet(btn.dataset.adminMute, btn.dataset.adminMuteName, loadReports); });
+              listEl.querySelectorAll('[data-admin-del-post]').forEach(btn => {
+                btn.onclick = () => openConfirm({
+                  title: 'Delete post forever?', message: 'This permanently deletes the post and removes its media from Cloudinary.', confirmLabel: 'Delete forever', danger: true,
+                  onConfirm: async () => { await api('/api/community/posts/' + encodeURIComponent(btn.dataset.adminDelPost), {method:'DELETE'}); toast('Post deleted permanently.'); loadReports(); }
+                });
+              });
+            } else {
+              const hist = await api('/api/community/admin/reports/history');
+              const rows = (hist.reports || []).map(r => `<div class="md-audit-row"><div><span class="md-admin-badge">${esc(r.type === 'comment' ? 'Comment' : 'Post')}</span> <b>${esc(r.status)}</b> · ${esc(r.reason)}</div><small>${esc(r.details || 'No details')} · ${esc(relativeTime(r.reviewedAt || r.createdAt))}</small></div>`).join('');
+              listEl.innerHTML = rows || '<div class="md-empty-card"><strong>No reviewed reports yet</strong></div>';
+            }
+          };
+          await loadReports();
+        } else if (active === 'users') {
+          let timer = null;
+          body.innerHTML = `<div class="md-admin-search"><input id="md-admin-user-q" type="search" placeholder="Search cooks by name or @username…" autocomplete="off"></div><div id="md-admin-users-list">${loadingHtml('Loading cooks…')}</div>`;
+          const listEl = body.querySelector('#md-admin-users-list');
+          const loadUsers = async (q = '') => {
+            listEl.innerHTML = loadingHtml('Loading cooks…');
+            const data = await api('/api/community/admin/users' + (q ? '?q=' + encodeURIComponent(q) : ''));
+            const rows = data.users || [];
+            listEl.innerHTML = rows.length ? rows.map(u => {
+              const muteTxt = u.muted ? (u.permanent ? 'Banned' : `Muted · until ${new Date(u.mutedUntil).toLocaleDateString(undefined,{day:'numeric',month:'short'})}`) : '';
+              return `<div class="md-admin-user-card"><div class="md-admin-user-top"><span class="md-post-avatar sm">${avatarContent(u.displayName, u.avatarUrl)}</span><div style="flex:1;min-width:0"><b>${esc(u.displayName)}</b> ${muteTxt ? `<span class="md-mute-badge">${esc(muteTxt)}</span>` : ''}<small style="display:block;color:#7f746c;font-size:12px">@${esc(u.username)} · ${u.posts} posts · ${u.comments} comments</small></div></div><div class="md-admin-user-acts"><button type="button" class="md-pill-btn" data-open-profile="${esc(u._id)}">View</button>${u.muted ? `<button type="button" class="md-pill-btn is-active" data-admin-unmute="${esc(u._id)}">Unmute</button>` : (String(u._id) !== String(currentUser) ? `<button type="button" class="md-pill-btn" style="color:#b43a24;border-color:#e9c3bc" data-admin-mute="${esc(u._id)}" data-admin-mute-name="${esc(u.displayName)}">Mute / Ban</button>` : '')}</div></div>`;
+            }).join('') : '<div class="md-empty-card"><strong>No matching cooks</strong></div>';
+            listEl.querySelectorAll('[data-admin-mute]').forEach(btn => { btn.onclick = () => openMuteUserSheet(btn.dataset.adminMute, btn.dataset.adminMuteName, () => loadUsers(q)); });
+            listEl.querySelectorAll('[data-admin-unmute]').forEach(btn => {
+              btn.onclick = async () => {
+                setBtnBusy(btn, true, 'Updating…', false);
+                try { await api('/api/community/admin/users/' + encodeURIComponent(btn.dataset.adminUnmute) + '/unmute', {method:'POST', body:'{}'}); toast('User unmuted.'); loadUsers(q); }
+                catch (err) { setBtnBusy(btn, false); toast(err.message); }
+              };
+            });
+          };
+          body.querySelector('#md-admin-user-q').addEventListener('input', e => { clearTimeout(timer); timer = setTimeout(() => loadUsers(e.target.value.trim()), 250); });
+          await loadUsers('');
+        } else if (active === 'hidden') {
+          const data = await api('/api/community/admin/hidden');
+          body.innerHTML = data.posts?.length ? data.posts.map(p => {
+            const media = p.mediaUrl ? (p.mediaType === 'video' ? `<video controls playsinline preload="metadata" style="width:100%;max-height:180px;border-radius:10px;background:#181818"><source src="${esc(p.mediaUrl)}"></video>` : `<img src="${esc(fastImageUrl(p.mediaUrl, 600))}" alt="" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px" loading="lazy">`) : '';
+            return `<article class="md-mod-card"><b>${esc(p.author?.name || 'Cook')}</b><p style="margin:0;font-size:13.5px">${esc(p.caption || 'Media post')}</p>${media}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="md-pill-btn is-active" data-restore="${esc(p._id)}">Restore post</button><button class="md-pill-btn" style="color:#b43a24;border-color:#e9c3bc" data-hidden-del="${esc(p._id)}">Delete forever</button></div></article>`;
+          }).join('') : '<div class="md-empty-card"><strong>No hidden posts</strong></div>';
+          body.querySelectorAll('[data-hidden-del]').forEach(btn => {
+            btn.onclick = () => openConfirm({
+              title: 'Delete hidden post forever?', message: 'This permanently deletes the post and removes its media from Cloudinary.', confirmLabel: 'Delete forever', danger: true,
+              onConfirm: async () => { await api('/api/community/posts/' + encodeURIComponent(btn.dataset.hiddenDel), {method:'DELETE'}); toast('Post deleted permanently.'); showAdmin('hidden'); }
+            });
+          });
+        } else if (active === 'activity') {
+          const data = await api('/api/community/admin/audit');
+          body.innerHTML = data.logs?.length
+            ? data.logs.map(l => `<div class="md-audit-row"><b>${esc(AUDIT_LABELS[l.action] || l.action)}</b><small>${esc(l.targetType)} · ${esc(l.detail || l.targetId)} · ${esc(relativeTime(l.createdAt))}</small></div>`).join('')
+            : '<div class="md-empty-card"><strong>No admin activity yet</strong></div>';
+        }
+      } catch (err) {
+        body.innerHTML = `<div class="md-empty-card"><p>${esc(err.message)}</p></div>`;
+      } finally { setTopLoader(false); }
     }
+    const showModeration = () => showAdmin('reports');
+    const showHidden = () => showAdmin('hidden');
 
     // --- Event Delegation ---
     screen.addEventListener('click', async event => {
@@ -1855,6 +2044,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         else if (v === 'notifications') showProfile('me', 'notifications');
         else if (v === 'moderation') showModeration();
         else if (v === 'hidden') showHidden();
+        else if (v === 'admin') showAdmin('overview');
         else render();
         return;
       }
@@ -2039,7 +2229,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       const moderate = event.target.closest('[data-moderate]');
       if (moderate) {
         setBtnBusy(moderate, true, 'Updating…', false);
-        try { await api('/api/community/admin/reports/' + encodeURIComponent(moderate.dataset.moderate), {method:'PATCH', body:JSON.stringify({action:moderate.dataset.action})}); toast('Report reviewed.'); showModeration(); }
+        try { await api('/api/community/admin/reports/' + encodeURIComponent(moderate.dataset.moderate), {method:'PATCH', body:JSON.stringify({action:moderate.dataset.action})}); openReportsCount = Math.max(0, openReportsCount - 1); toast('Report reviewed.'); showModeration(); }
         catch (err) { setBtnBusy(moderate, false); toast(err.message); }
         return;
       }
@@ -2084,6 +2274,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           if (!data.signedIn || !data.user) return {signedIn: false};
           csrf = data.csrf || ''; currentUser = data.user.id || null; isAdmin = !!data.admin;
           unreadCount = typeof data.unreadCount === 'number' ? data.unreadCount : 0;
+          openReportsCount = typeof data.openReportsCount === 'number' ? data.openReportsCount : 0;
           if (Array.isArray(data.groups) && data.groups.length) groups = data.groups;
           if (data.me) meInfo = {...meInfo, ...data.me};
           if (Array.isArray(data.posts)) { posts = data.posts; nextCursor = data.next || null; feedCache.set('all::latest', {posts, next: nextCursor, at: Date.now()}); writeSessionCache(); }
@@ -2095,6 +2286,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       if (!account.user) return {signedIn: false};
       const [status, feed] = await Promise.all([api('/api/community/session'), api('/api/community/posts').catch(() => null)]);
       isAdmin = !!status.admin; unreadCount = typeof status.unreadCount === 'number' ? status.unreadCount : 0;
+      openReportsCount = typeof status.openReportsCount === 'number' ? status.openReportsCount : 0;
       if (Array.isArray(status.groups) && status.groups.length) groups = status.groups;
       if (status.me) meInfo = {...meInfo, ...status.me};
       if (feed && Array.isArray(feed.posts)) { posts = feed.posts; nextCursor = feed.next || null; feedCache.set('all::latest', {posts, next: nextCursor, at: Date.now()}); }
@@ -2124,6 +2316,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           if (target === 'saved') return showSaved();
           if (target === 'moderation') return showModeration();
           if (target === 'hidden') return showHidden();
+          if (target === 'admin' || target.startsWith('admin/')) return showAdmin(target.split('/')[1] || 'overview');
           if (target.startsWith('post/')) return showPost(decodeURIComponent(target.slice(5)));
           if (target.startsWith('user/')) return showProfile(decodeURIComponent(target.slice(5)), 'posts');
           await render({skipFetch: boot.hasFeed});
@@ -2137,6 +2330,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       else if (target === 'saved') await showSaved();
       else if (target === 'moderation') await showModeration();
       else if (target === 'hidden') await showHidden();
+      else if (target === 'admin' || target.startsWith('admin/')) await showAdmin(target.split('/')[1] || 'overview');
       else if (target.startsWith('post/')) await showPost(decodeURIComponent(target.slice(5)));
       else if (target.startsWith('user/')) await showProfile(decodeURIComponent(target.slice(5)), 'posts');
       else {

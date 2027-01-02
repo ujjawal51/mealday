@@ -301,6 +301,13 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           return null;
         };
         const communityAdmin=String(process.env.MEALDAY_COMMUNITY_ADMIN_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).includes(String(session?.email||'').toLowerCase());
+        const checkCommunityMuted=async()=>{
+          if(communityAdmin||!session||!store.isCommunityUserMuted)return null;
+          const m=await store.isCommunityUserMuted(String(session.userId));
+          if(!m)return null;
+          const msg=m.permanent?'Your Community account has been suspended.':'You are temporarily muted from posting'+(m.mutedUntil?' until '+new Date(m.mutedUntil).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+'.';
+          return send(403,{error:msg+(m.reason?' Reason: '+m.reason:'')});
+        };
         if(path==='/api/community/status'&&req.method==='GET')return send(200,{configured:cloudinaryReady(),signedIn:!!session});
         if(path==='/api/community/groups'&&req.method==='GET'){
           if(!session)return send(401,{error:'Sign in to view groups.'});
@@ -310,6 +317,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         if(path==='/api/community/upload-signature'&&req.method==='POST'){
           if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to upload a community post.'});
+          const muted=await checkCommunityMuted();if(muted)return muted;
           if(!cloudinaryReady())return send(503,{error:'Community media uploads are not configured.'});
           const limited=communityLimited('upload',15,15*60000);if(limited)return limited;
           const value=await body(2048);
@@ -338,6 +346,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         if(path==='/api/community/posts'&&req.method==='POST'){
           if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to post to the community.'});
+          const muted=await checkCommunityMuted();if(muted)return muted;
           const limited=communityLimited('post',10,15*60000);if(limited)return limited;
           const payload=await body(16384);
           let taggedRecipe=null;
@@ -351,13 +360,15 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
             taggedRecipe={id:s.id,name:s.name,cuisine:s.cuisine||'',diet:s.diet||'',minutes:s.minutes||0,imageUrl:s.imageUrl||''};
           }
           const post=validateCommunityPost(payload,accountUser,{isAdmin:communityAdmin,recipe:taggedRecipe});
+          if(communityAdmin&&payload?.pinned===true){post.pinned=true;post.pinnedAt=new Date();post.pinnedBy=String(session.userId);}
           await store.createCommunityPost(post);
-          return send(201,{post:{...post,liked:false,likeCount:0,commentCount:0,viewCount:0,likes:undefined,comments:undefined,...(post.poll?{poll:{question:post.poll.question,options:post.poll.options.map(o=>({...o,votes:0})),totalVotes:0,userVote:null}}:{})}});
+          return send(201,{post:{...post,liked:false,likeCount:0,commentCount:0,viewCount:0,likes:undefined,comments:undefined,...(post.poll?{poll:{question:post.poll.question,closed:false,options:post.poll.options.map(o=>({...o,votes:0})),totalVotes:0,userVote:null}}:{})}});
         }
         const communityVote=path.match(/^\/api\/community\/posts\/([\w-]+)\/vote$/);
         if(communityVote&&req.method==='POST'){
           if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to vote.'});
+          const muted=await checkCommunityMuted();if(muted)return muted;
           const limited=communityLimited('vote',40,60000);if(limited)return limited;
           const value=await body(1024);
           const result=await store.voteCommunityPoll(communityVote[1],String(session.userId),String(value?.optionId||''));
@@ -396,6 +407,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
         if(communityComments&&req.method==='POST'){
           if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to comment.'});
+          const muted=await checkCommunityMuted();if(muted)return muted;
           const limited=communityLimited('comment',30,5*60000);if(limited)return limited;
           const value=await body(4096),comment=String(value?.text||'').trim();
           if(!comment||comment.length>500)return send(400,{error:'Write a comment up to 500 characters.'});
@@ -410,17 +422,21 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           const groupId=String(sp.get('group')||'').trim().slice(0,40);
           const cursor=sp.get('cursor')||'';
           const uid=String(session.userId);
-          const [meta,feed]=await Promise.all([
+          const [meta,feed,openReportsCount]=await Promise.all([
             store.communityQuickMeta?store.communityQuickMeta(uid):Promise.resolve({unreadCount:0,me:null}),
-            store.communityFeed({userId:uid,cursor,limit:20,groupId})
+            store.communityFeed({userId:uid,cursor,limit:20,groupId}),
+            communityAdmin&&store.communityOpenReportsCount?store.communityOpenReportsCount():Promise.resolve(0)
           ]);
-          return send(200,{signedIn:true,user:{id:uid},csrf:session.csrf,admin:communityAdmin,unreadCount:meta.unreadCount||0,groups:COMMUNITY_GROUPS,me:meta.me,posts:feed.posts,next:feed.next});
+          return send(200,{signedIn:true,user:{id:uid},csrf:session.csrf,admin:communityAdmin,openReportsCount,unreadCount:meta.unreadCount||0,groups:COMMUNITY_GROUPS,me:meta.me,posts:feed.posts,next:feed.next});
         }
         if(path==='/api/community/session'&&req.method==='GET'){
           if(!session)return send(401,{error:'Sign in to open Community.'});
           const uid=String(session.userId);
-          const meta=store.communityQuickMeta?await store.communityQuickMeta(uid):{unreadCount:await store.communityUnreadCount(uid),me:null};
-          return send(200,{admin:communityAdmin,unreadCount:meta.unreadCount||0,groups:COMMUNITY_GROUPS,me:meta.me});
+          const [meta,openReportsCount]=await Promise.all([
+            store.communityQuickMeta?store.communityQuickMeta(uid):Promise.resolve({unreadCount:await store.communityUnreadCount(uid),me:null}),
+            communityAdmin&&store.communityOpenReportsCount?store.communityOpenReportsCount():Promise.resolve(0)
+          ]);
+          return send(200,{admin:communityAdmin,openReportsCount,unreadCount:meta.unreadCount||0,groups:COMMUNITY_GROUPS,me:meta.me});
         }
         const communityUserComments=path.match(/^\/api\/community\/users\/([\w-]+)\/comments$/);
         if(communityUserComments&&req.method==='GET'){
@@ -497,6 +513,52 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           if(!['spam','harassment','misleading','inappropriate','other'].includes(reason))return send(400,{error:'Choose a valid report reason.'});
           const result=await store.reportCommunityPost(communityReport[1],String(session.userId),reason,details);
           return result?send(201,result):send(404,{error:'Post not found.'});
+        }
+        if(path==='/api/community/admin/overview'&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          return send(200,await store.communityAdminOverview());
+        }
+        if(path==='/api/community/admin/reports/history'&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          return send(200,await store.communityModerationHistory());
+        }
+        if(path==='/api/community/admin/users'&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          const q=String(new URL(req.url,origin).searchParams.get('q')||'').trim().slice(0,60);
+          return send(200,await store.communityAdminUsers({q,limit:60}));
+        }
+        if(path==='/api/community/admin/audit'&&req.method==='GET'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          return send(200,await store.communityAuditLog(100));
+        }
+        const communityMute=path.match(/^\/api\/community\/admin\/users\/([\w-]+)\/mute$/);
+        if(communityMute&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
+          const value=await body(2048);
+          const duration=['24h','7d','permanent'].includes(value?.duration)?value.duration:'24h';
+          const result=await store.communityMuteUser(communityMute[1],String(session.userId),{duration,reason:value?.reason||''});
+          return send(200,result);
+        }
+        const communityUnmute=path.match(/^\/api\/community\/admin\/users\/([\w-]+)\/unmute$/);
+        if(communityUnmute&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
+          return send(200,await store.communityUnmuteUser(communityUnmute[1],String(session.userId)));
+        }
+        const communityLockComments=path.match(/^\/api\/community\/admin\/posts\/([\w-]+)\/lock-comments$/);
+        if(communityLockComments&&req.method==='POST'){
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
+          const result=await store.toggleCommunityCommentsLock(communityLockComments[1],String(session.userId));
+          return result?send(200,result):send(404,{error:'Post not found.'});
         }
         if(path==='/api/community/admin/reports'&&req.method==='GET'){
           if(!session)return send(401,{error:'Sign in required.'});

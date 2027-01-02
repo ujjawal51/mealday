@@ -26,6 +26,7 @@ export async function connectStore(uri,dbName){
   const communityLikes=db.collection('community_likes'),communityCommentsData=db.collection('community_comments');
   const communityPollVotes=db.collection('community_poll_votes'),communityCommentLikes=db.collection('community_comment_likes');
   const communityCommentReports=db.collection('community_comment_reports');
+  const communityMutes=db.collection('community_mutes'),communityAudit=db.collection('community_audit');
   await Promise.all([
     community.createIndex({status:1,createdAt:-1,_id:-1}),community.createIndex({groupId:1,status:1,createdAt:-1,_id:-1}),community.createIndex({userId:1,createdAt:-1}),
     communityLikes.createIndex({postId:1,userId:1},{unique:true}),communityLikes.createIndex({postId:1}),
@@ -43,8 +44,22 @@ export async function connectStore(uri,dbName){
     communityNotifications.createIndex({'actor.id':1}),
     communityReports.createIndex({status:1,createdAt:1}),communityReports.createIndex({postId:1,reporterId:1},{unique:true,partialFilterExpression:{status:'open'}}),
     communityBlocks.createIndex({blockerId:1,blockedId:1},{unique:true}),
-    communityBlocks.createIndex({blockedId:1})
+    communityBlocks.createIndex({blockedId:1}),
+    communityMutes.createIndex({userId:1},{unique:true}),
+    communityAudit.createIndex({createdAt:-1})
   ]);
+  const recordAudit=async(adminId,action,targetType,targetId,detail='')=>{
+    try{await communityAudit.insertOne({_id:randomUUID(),adminId:String(adminId||''),action:String(action),targetType:String(targetType),targetId:String(targetId||''),detail:String(detail||'').slice(0,200),createdAt:new Date()});}catch{}
+  };
+  const activeMuteFor=async(userId)=>{
+    const id=String(userId||'');if(!id)return null;
+    const m=await communityMutes.findOne({userId:id});
+    if(!m)return null;
+    if(!m.permanent&&m.mutedUntil&&new Date(m.mutedUntil).getTime()<=Date.now()){
+      await communityMutes.deleteOne({userId:id});return null;
+    }
+    return m;
+  };
   const formatPoll=(rawPoll,votesForPost,viewerId)=>{
     if(!rawPoll||!Array.isArray(rawPoll.options)||!rawPoll.options.length)return undefined;
     const counts=new Map();let userVote=null;
@@ -117,6 +132,8 @@ export async function connectStore(uri,dbName){
         ...p,
         groupId:p.groupId||'general',
         viewCount:Number(p.viewCount)||0,
+        commentsLocked:!!p.commentsLocked,
+        pinned:!!p.pinned,
         ...(poll?{poll}:{}),
         topComment:tc?{...tc,likeCount:cLikeCounts.get(tc._id)||0,liked:cLikedSet.has(tc._id)}:null,
         liked:likedSet.has(p._id),
@@ -265,7 +282,96 @@ export async function connectStore(uri,dbName){
       if(!post)return null;
       const nextPinned=!post.pinned;
       await community.updateOne({_id:postId},{$set:{pinned:nextPinned,pinnedAt:nextPinned?new Date():null,pinnedBy:nextPinned?String(adminId):null}});
+      await recordAudit(adminId,nextPinned?'pin_post':'unpin_post','post',postId,String(post.caption||'').slice(0,80));
       return {pinned:nextPinned};
+    },
+    async toggleCommunityCommentsLock(postId,adminId){
+      const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});
+      if(!post)return null;
+      const nextLocked=!post.commentsLocked;
+      await community.updateOne({_id:postId},{$set:{commentsLocked:nextLocked}});
+      await recordAudit(adminId,nextLocked?'lock_comments':'unlock_comments','post',postId,String(post.caption||'').slice(0,80));
+      return {commentsLocked:nextLocked};
+    },
+    async isCommunityUserMuted(userId){
+      const m=await activeMuteFor(userId);
+      if(!m)return null;
+      return {permanent:!!m.permanent,mutedUntil:m.mutedUntil||null,reason:m.reason||''};
+    },
+    async communityOpenReportsCount(){
+      const [a,b]=await Promise.all([communityReports.countDocuments({status:'open'}),communityCommentReports.countDocuments({status:'open'})]);
+      return a+b;
+    },
+    async communityAdminOverview(){
+      const weekAgo=new Date(Date.now()-7*86400000);
+      const [posts,comments,likes,usersCount,openPostReports,openCommentReports,hiddenPosts,mutedRows,activePostUsers,activeCommentUsers,groupRows]=await Promise.all([
+        community.countDocuments({status:{$in:[null,'published']}}),
+        communityCommentsData.countDocuments({}),
+        communityLikes.countDocuments({}),
+        communityProfiles.countDocuments({}),
+        communityReports.countDocuments({status:'open'}),
+        communityCommentReports.countDocuments({status:'open'}),
+        community.countDocuments({status:'hidden'}),
+        communityMutes.find({$or:[{permanent:true},{mutedUntil:{$gt:new Date()}}]}).toArray(),
+        community.distinct('userId',{createdAt:{$gte:weekAgo},status:{$in:[null,'published']}}),
+        communityCommentsData.distinct('user.id',{createdAt:{$gte:weekAgo}}),
+        community.aggregate([{$match:{status:{$in:[null,'published']}}},{$group:{_id:{$ifNull:['$groupId','general']},count:{$sum:1}}},{$sort:{count:-1}},{$limit:5}]).toArray()
+      ]);
+      const active7d=new Set([...activePostUsers,...activeCommentUsers].map(String)).size;
+      return {posts,comments,likes,users:usersCount,active7d,openReports:openPostReports+openCommentReports,hiddenPosts,mutedUsers:mutedRows.length,topGroups:groupRows.map(g=>({id:g._id,count:g.count}))};
+    },
+    async communityModerationHistory(){
+      const [reports,cReports]=await Promise.all([
+        communityReports.find({status:{$ne:'open'}}).sort({reviewedAt:-1,restoredAt:-1,createdAt:-1}).limit(50).toArray(),
+        communityCommentReports.find({status:{$ne:'open'}}).sort({reviewedAt:-1,createdAt:-1}).limit(50).toArray()
+      ]);
+      const all=[
+        ...reports.map(r=>({...r,type:'post'})),
+        ...cReports.map(r=>({...r,type:'comment'}))
+      ].sort((a,b)=>new Date(b.reviewedAt||b.createdAt)-new Date(a.reviewedAt||a.createdAt)).slice(0,60);
+      return {reports:all};
+    },
+    async communityAdminUsers({q='',limit=50}={}){
+      const query=String(q||'').trim().slice(0,60);
+      const filter=query?{$or:[{displayName:new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')},{username:new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')}]}:{};
+      const profiles=await communityProfiles.find(filter).sort({updatedAt:-1,createdAt:-1}).limit(Math.min(100,limit)).toArray();
+      const ids=profiles.map(p=>p._id);
+      if(!ids.length)return {users:[]};
+      const [postCounts,commentCounts,mutes]=await Promise.all([
+        community.aggregate([{$match:{userId:{$in:ids},status:{$in:[null,'published']}}},{$group:{_id:'$userId',count:{$sum:1}}}]).toArray(),
+        communityCommentsData.aggregate([{$match:{'user.id':{$in:ids}}},{$group:{_id:'$user.id',count:{$sum:1}}}]).toArray(),
+        communityMutes.find({userId:{$in:ids}}).toArray()
+      ]);
+      const pMap=new Map(postCounts.map(x=>[x._id,x.count]));
+      const cMap=new Map(commentCounts.map(x=>[x._id,x.count]));
+      const mMap=new Map();
+      const now=Date.now();
+      for(const m of mutes)if(m.permanent||(m.mutedUntil&&new Date(m.mutedUntil).getTime()>now))mMap.set(m.userId,m);
+      return {users:profiles.map(p=>{
+        const m=mMap.get(p._id);
+        return {_id:p._id,displayName:p.displayName||'Mealday cook',username:p.username||'cook_'+String(p._id).slice(0,7),avatarUrl:p.avatarUrl||'',posts:pMap.get(p._id)||0,comments:cMap.get(p._id)||0,muted:!!m,permanent:!!m?.permanent,mutedUntil:m?.mutedUntil||null,muteReason:m?.reason||''};
+      })};
+    },
+    async communityMuteUser(targetId,adminId,{duration='24h',reason=''}={}){
+      const id=String(targetId||'');
+      if(!id||id===String(adminId))throw Object.assign(Error('You cannot mute yourself.'),{status:400});
+      const permanent=duration==='permanent';
+      const ms=duration==='7d'?7*86400000:24*3600000;
+      const mutedUntil=permanent?null:new Date(Date.now()+ms);
+      const cleanReason=String(reason||'').trim().slice(0,180);
+      await communityMutes.updateOne({userId:id},{$set:{userId:id,permanent,mutedUntil,reason:cleanReason,mutedBy:String(adminId),createdAt:new Date()}},{upsert:true});
+      await recordAudit(adminId,permanent?'ban_user':'mute_user','user',id,`${duration}${cleanReason?' · '+cleanReason:''}`);
+      return {ok:true,muted:true,permanent,mutedUntil};
+    },
+    async communityUnmuteUser(targetId,adminId){
+      const id=String(targetId||'');
+      await communityMutes.deleteOne({userId:id});
+      await recordAudit(adminId,'unmute_user','user',id,'');
+      return {ok:true,muted:false};
+    },
+    async communityAuditLog(limit=100){
+      const rows=await communityAudit.find({}).sort({createdAt:-1}).limit(Math.min(100,limit)).toArray();
+      return {logs:rows};
     },
     async toggleCommunityCommentLike(postId,commentId,userId,actor=null){
       const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});
@@ -333,6 +439,7 @@ export async function connectStore(uri,dbName){
     },
     async addCommunityComment(postId,comment){
       const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});if(!post)return null;
+      if(post.commentsLocked)throw Object.assign(Error('Comments are locked on this post.'),{status:403});
       if(await isBlocked(comment.user.id,post.userId))throw Object.assign(Error('Action unavailable for this account.'),{status:403});
       const profile=await communityProfiles.findOne({_id:String(comment.user.id)});
       const publicUser={...comment.user,...(profile?.displayName?{name:profile.displayName}:{}),...(profile?.avatarUrl?{avatar:profile.avatarUrl}:{})};
@@ -489,6 +596,7 @@ export async function connectStore(uri,dbName){
         if(action==='hide')await community.updateOne({_id:report.postId},{$set:{status:'hidden',moderatedAt:new Date(),moderatedBy:adminId}});
         else if(action==='restore')await community.updateOne({_id:report.postId},{$set:{status:'published',moderatedAt:new Date(),moderatedBy:adminId}});
         await communityReports.updateOne({_id:reportId},{$set:{status,action,reviewedAt:new Date(),reviewedBy:adminId}});
+        await recordAudit(adminId,`report_${action}`,'post',report.postId,report.reason||'');
         return {ok:true,status};
       }
       const cReport=await communityCommentReports.findOne({_id:reportId,status:'open'});
@@ -499,12 +607,16 @@ export async function connectStore(uri,dbName){
         await communityCommentLikes.deleteMany({commentId:cReport.commentId});
       }
       await communityCommentReports.updateOne({_id:reportId},{$set:{status,action,reviewedAt:new Date(),reviewedBy:adminId}});
+      await recordAudit(adminId,`comment_report_${action}`,'comment',cReport.commentId,cReport.reason||'');
       return {ok:true,status};
     },
     async hiddenCommunityPosts(){return {posts:await community.find({status:'hidden'}).sort({moderatedAt:-1}).limit(100).toArray()};},
     async restoreCommunityPost(postId,adminId){
       const result=await community.updateOne({_id:postId,status:'hidden'},{$set:{status:'published',moderatedAt:new Date(),moderatedBy:adminId}});
-      if(result.matchedCount)await communityReports.updateMany({postId,status:'actioned'},{$set:{status:'restored',restoredAt:new Date()}});
+      if(result.matchedCount){
+        await communityReports.updateMany({postId,status:'actioned'},{$set:{status:'restored',restoredAt:new Date()}});
+        await recordAudit(adminId,'restore_post','post',postId,'');
+      }
       return result.matchedCount>0;
     },
     async communityMediaForPost(postId,userId,isAdmin=false){
@@ -646,6 +758,7 @@ export async function connectStore(uri,dbName){
         await communityCommentLikes.deleteMany(postIds.length?{$or:[{userId:id},{postId:{$in:postIds}}]}:{userId:id},{session});
         await communityPollVotes.deleteMany(postIds.length?{$or:[{userId:id},{postId:{$in:postIds}}]}:{userId:id},{session});
         await communityBlocks.deleteMany({$or:[{blockerId:id},{blockedId:id}]},{session});
+        await communityMutes.deleteMany({userId:id},{session});
         clearBlockCache(id);clearMetaCache(id);
         return true;
       }));

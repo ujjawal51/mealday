@@ -135,6 +135,14 @@ try{
   assert.equal((await store.toggleCommunityPin(post._id,'admin')).pinned,true);
   assert.equal((await store.communityFeed({userId:'community-a',sort:'popular'})).posts[0].pinned,true);
   assert.equal((await store.toggleCommunityPin(post._id,'admin')).pinned,false);
+  assert.equal((await store.toggleCommunityCommentsLock(post._id,'admin')).commentsLocked,true);
+  await assert.rejects(store.addCommunityComment(post._id,{_id:'locked-c',user:{id:'community-a',name:'One Cook'},text:'blocked by lock',createdAt:new Date()}),{status:403});
+  assert.equal((await store.toggleCommunityCommentsLock(post._id,'admin')).commentsLocked,false);
+  assert.equal((await store.communityMuteUser('community-a','admin',{duration:'24h',reason:'spam'})).muted,true);
+  assert.ok(await store.isCommunityUserMuted('community-a'));
+  assert.equal((await store.communityUnmuteUser('community-a','admin')).muted,false);
+  assert.ok((await store.communityAdminOverview()).posts>=1);
+  assert.ok((await store.communityAuditLog()).logs.length>=4);
   assert.equal((await store.toggleCommunityCommentLike(post._id,'comment-1','community-b')).liked,true);
   assert.equal((await store.communityUserComments('community-a','community-b')).comments.length,1);
   assert.equal((await store.incrementCommunityPostView(post._id,'community-a')).viewCount,1);
