@@ -2,6 +2,7 @@
 (() => {
   const ICONS = {
     share: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>',
+    link: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
     close: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
     comment: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>'
   };
@@ -26,13 +27,13 @@
     }
   };
 
-  const openFreshSheet = (title, bodyHtml, onMount) => {
+  const openFreshSheet = (title, bodyHtml, onMount, {minimal = false} = {}) => {
     closeFreshSheet();
     const wrap = document.createElement('div');
     wrap.className = 'md-rf-sheet-backdrop';
     wrap.setAttribute('role', 'dialog');
     wrap.setAttribute('aria-modal', 'true');
-    wrap.innerHTML = `<div class="md-rf-sheet">
+    wrap.innerHTML = `<div class="md-rf-sheet${minimal ? ' is-minimal' : ''}">
       <div class="md-rf-handle"></div>
       <div class="md-rf-sheet-head"><h3>${esc(title)}</h3><button type="button" class="md-rf-x" aria-label="Close">${ICONS.close}</button></div>
       <div class="md-rf-sheet-body">${bodyHtml}</div>
@@ -51,9 +52,9 @@
     const shareText = `${title} — on Mealday`;
     openFreshSheet('Share recipe', `
       <div class="md-rf-share-list">
-        <button type="button" class="md-rf-share-opt" data-rf-act="native">${ICONS.share}<span>Share via device…</span></button>
-        <button type="button" class="md-rf-share-opt" data-rf-act="copy"><span>Copy recipe link</span></button>
-        <button type="button" class="md-rf-share-opt is-accent" data-rf-act="community">${ICONS.comment}<span>Post to Mealday Community</span></button>
+        <button type="button" class="md-rf-share-opt" data-rf-act="native">${ICONS.share}<span>Share via device</span></button>
+        <button type="button" class="md-rf-share-opt" data-rf-act="copy">${ICONS.link}<span>Copy link</span></button>
+        <button type="button" class="md-rf-share-opt is-accent" data-rf-act="community">${ICONS.comment}<span>Share to Community</span></button>
       </div>
     `, sheet => {
       sheet.querySelector('[data-rf-act="native"]').onclick = async () => {
@@ -74,7 +75,7 @@
         if (typeof window.mealdayShareRecipe === 'function') window.mealdayShareRecipe(rid, title);
         else location.hash = '#community';
       };
-    });
+    }, {minimal: true});
   };
 
   const openDiscussSheet = async (rid, title) => {
@@ -127,7 +128,14 @@
       if (document.body.dataset.view !== 'recipe') return;
       const rid = recipeIdFromHash();
       if (!rid) return;
-      const title = screen.querySelector('.recipe-page > h1')?.textContent?.trim() || 'Mealday recipe';
+      const titleEl = screen.querySelector('.recipe-page > h1');
+      const title = titleEl?.textContent?.trim() || 'Mealday recipe';
+
+      // Move "Includes: ..." right under title so RECIPE NOTES card stays seamless with zero gap
+      const compEl = screen.querySelector('.recipe-page > .meal-components');
+      if (compEl && titleEl && compEl.previousElementSibling !== titleEl) {
+        titleEl.insertAdjacentElement('afterend', compEl);
+      }
 
       // 1. Sticky pill tabs + circular Share button beside it
       const tabs = screen.querySelector('.recipe-tabs');
