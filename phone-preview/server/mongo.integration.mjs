@@ -181,9 +181,9 @@ try{
   await assert.rejects(store.addCommunityComment(post._id,{_id:'blocked-comment',user:{id:'community-a',name:'Renamed Cook'},text:'nope',createdAt:new Date()}),{status:403});
   assert.equal((await store.communityProfile('community-b','community-a')).blocked,true);
   assert.equal((await store.toggleCommunityBlock('community-a','community-b')).blocked,false);
-  // Default profile hides email prefix.
+  // Default profile uses email first name when no custom display name is set.
   assert.equal(await store.createUser({_id:'community-c',email:'secretname@example.com'}),true);
-  assert.equal((await store.communityProfile('community-c','community-a')).displayName,'Mealday cook');
+  assert.equal((await store.communityProfile('community-c','community-a')).displayName,'Secretname');
   // Account deletion cleans up Community data.
   assert.equal(await store.deleteAccount('community-c',0),true);
   assert.equal(await store.communityProfile('community-c','community-a'),null);

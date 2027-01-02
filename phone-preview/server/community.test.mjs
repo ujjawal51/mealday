@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cloudinaryReady,cloudinarySignature,validateCommunityPost,validateCommunityPoll,validateAvatarUrl,extractCloudinaryPublicId,COMMUNITY_GROUPS} from './community.mjs';
+import {cloudinaryReady,cloudinarySignature,validateCommunityPost,validateCommunityPoll,validateAvatarUrl,extractCloudinaryPublicId,defaultDisplayNameFromEmail,COMMUNITY_GROUPS} from './community.mjs';
 
 test('Cloudinary readiness requires all three credentials',()=>{
   assert.equal(cloudinaryReady({CLOUDINARY_CLOUD_NAME:'cloud',CLOUDINARY_API_KEY:'key',CLOUDINARY_API_SECRET:'secret'}),true);
@@ -11,12 +11,15 @@ test('Cloudinary signature signs sorted upload parameters and keeps secret priva
   assert.equal(signed.cloudName,'cloud');assert.equal(signed.apiKey,'key');assert.equal(signed.timestamp,123);
   assert.match(signed.signature,/^[a-f0-9]{40}$/);assert.equal('apiSecret' in signed,false);
 });
-test('text-only Community posts are accepted, caption is bounded and email prefix is hidden',()=>{
+test('text-only Community posts are accepted, caption is bounded and default name uses email first name',()=>{
   const previous=process.env.CLOUDINARY_CLOUD_NAME;process.env.CLOUDINARY_CLOUD_NAME='cloud';
   try{
     const post=validateCommunityPost({caption:'  Hello cooks  '.repeat(100),mediaUrl:''},{_id:'user-1',email:'secretprefix@example.com'});
     assert.equal(post.userId,'user-1');assert.equal(post.caption.length,1200);assert.equal(post.mediaUrl,'');
-    assert.equal(post.author.name,'Mealday cook');
+    assert.equal(post.author.name,'Secretprefix');
+    assert.equal(defaultDisplayNameFromEmail('rahul.sharma@gmail.com'),'Rahul');
+    assert.equal(defaultDisplayNameFromEmail('tiwariujjawal2222@gmail.com'),'Tiwariujjawal');
+    assert.equal(defaultDisplayNameFromEmail(''),'Mealday cook');
   }finally{if(previous===undefined)delete process.env.CLOUDINARY_CLOUD_NAME;else process.env.CLOUDINARY_CLOUD_NAME=previous;}
 });
 test('Community media must belong to the signed-in user folder',()=>{

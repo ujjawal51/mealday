@@ -1,7 +1,15 @@
 import {createHash,randomUUID} from 'node:crypto';
 
 const clean=(value,max)=>String(value??'').trim().slice(0,max);
-const safeUser=(user,{isAdmin=false}={})=>({id:String(user._id),name:clean(user.name||user.displayName||'Mealday cook',60),avatar:clean(user.avatarUrl,500),...(isAdmin?{isAdmin:true}:{})});
+export function defaultDisplayNameFromEmail(email){
+  const local=String(email||'').trim().split('@')[0]||'';
+  const first=local.split(/[._+-]/).find(part=>part.trim())||local;
+  const letters=first.replace(/\d+$/,'').replace(/[^a-zA-Z0-9]/g,'').slice(0,40);
+  const cleaned=letters||first.replace(/[^a-zA-Z0-9]/g,'').slice(0,40);
+  if(!cleaned)return 'Mealday cook';
+  return cleaned.charAt(0).toUpperCase()+cleaned.slice(1);
+}
+const safeUser=(user,{isAdmin=false}={})=>({id:String(user._id),name:clean(user.name||user.displayName||defaultDisplayNameFromEmail(user.email),60),avatar:clean(user.avatarUrl,500),...(isAdmin?{isAdmin:true}:{})});
 
 export const COMMUNITY_GROUPS=[
   {id:'general',name:'General',emoji:'💬',description:'Share dishes, ideas and everyday cooking chat.'},

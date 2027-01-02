@@ -21,9 +21,9 @@ import {resolve,extname,sep,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {token,digest,passwordHash,passwordMatches,validateAccount,validateSnapshot} from './security.mjs';
 import {validateFeedback} from './feedback.mjs';
-import {cloudinaryReady,cloudinarySignature,validateCommunityPost,validateAvatarUrl,destroyCloudinaryMedia,COMMUNITY_GROUPS} from './community.mjs';
+import {cloudinaryReady,cloudinarySignature,validateCommunityPost,validateAvatarUrl,destroyCloudinaryMedia,defaultDisplayNameFromEmail,COMMUNITY_GROUPS} from './community.mjs';
 const DAY=86400000;
-const safeCommunityUser=user=>({id:String(user._id),name:String(user.name||user.displayName||'Mealday cook').slice(0,60),avatar:String(user.avatarUrl||'').slice(0,500)});
+const safeCommunityUser=user=>({id:String(user._id),name:String(user.name||user.displayName||defaultDisplayNameFromEmail(user.email)).slice(0,60),avatar:String(user.avatarUrl||'').slice(0,500)});
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.ico':'image/x-icon','.woff2':'font/woff2'};
 let plannerRevision,browseRevision;
 function acceptsGzip(req){
