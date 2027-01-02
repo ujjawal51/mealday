@@ -71,25 +71,23 @@ try{
  const result=await first.page.evaluate(()=>JSON.parse(localStorage.getItem('mealday.android.v1')));
  assert.equal(result.profile.name,'New Chef');assert.equal(result.profile.people,1);assert.equal(result.recipeJournal.rice.note,'Keep this cloud note');
  assert.equal(await first.page.evaluate(()=>localStorage.getItem('mealday.pending-setup.v1')),null);
- // Exercise nutrition through the actual phone recipe library, including non-USDA sources.
+ // Verify nutrition data remains attached (Nutrition tab/panel is hidden in Recipe Detail UI).
  await first.page.getByRole('button',{name:'Profile',exact:true}).click();
  await first.page.getByRole('button',{name:/^Recipe library/}).click();
  await first.page.getByRole('searchbox',{name:'Search recipes'}).fill('Regag with cheese');
  await first.page.locator('[data-action="recipe"][data-id="draft-regag-cheese"]').click();
- await first.page.locator('.nutrition-status.complete').waitFor();
+ await first.page.locator('.nutrition-status.complete').waitFor({state:'attached'});
  await click(first.page,'recipe-info');
  assert.match(await first.page.locator('dialog').innerText(),/scaled to/);
  await first.page.locator('dialog [data-action=close]').click();
- await first.page.locator('.nutrition-sources summary').click();
  assert.equal(await first.page.locator('.nutrition-sources a[href="https://www.spinneys.com/en-ae/recipes/regag/"]').count(),1);
- assert((await first.page.locator('.nutrition-sources').innerText()).includes('1 pieces per serving'));
+ assert((await first.page.locator('.nutrition-sources').textContent()).includes('1 pieces per serving'));
  assert.equal(await first.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await click(first.page,'recipe-back');await first.page.getByRole('searchbox',{name:'Search recipes'}).fill('khameer');
  await first.page.locator('[data-action="recipe"][data-id="draft-khameer-labneh"]').click();
- await first.page.locator('.nutrition-status.pending').waitFor();
+ await first.page.locator('.nutrition-status.pending').waitFor({state:'attached'});
  assert.equal(await first.page.locator('.macro-value strong').allTextContents().then(x=>x.every(v=>v==='—')),true);
- assert.match(await first.page.locator('.nutrition-explanation').innerText(),/khameer/i);
- await first.page.locator('.nutrition-sources summary').click();
+ assert.match(await first.page.locator('.nutrition-explanation').textContent(),/khameer/i);
  assert.equal(await first.page.locator('.nutrition-sources a[href="https://www.puckarabia.com/en/products/labneh/"]').count(),1);
  await click(first.page,'recipe-back');
  // Edit the server's live data after this browser already loaded the engine.

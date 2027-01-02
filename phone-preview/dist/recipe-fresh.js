@@ -1,23 +1,13 @@
 /* Mealday Recipe Fresh interactive features (matching Mise-style UX in Mealday theme) */
 (() => {
-  const CHECK_KEY = 'md_ing_check_v1';
   const ICONS = {
     share: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>',
-    plus: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
-    check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
     close: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
     comment: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>'
   };
 
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const recipeIdFromHash = () => (/^#(?:recipe|ingredients)\/([\w-]+)$/.exec(location.hash) || [])[1] || '';
-
-  const readChecks = () => {
-    try { return JSON.parse(localStorage.getItem(CHECK_KEY) || '{}') || {}; } catch { return {}; }
-  };
-  const writeChecks = map => {
-    try { localStorage.setItem(CHECK_KEY, JSON.stringify(map)); } catch {}
-  };
 
   const showToast = msg => {
     const el = document.querySelector('#toast');
@@ -202,44 +192,13 @@
         stepWrap.appendChild(plus);
       }
 
-      // 4. Interactive ingredient checklist with circular + / ✓ button (persisted per recipe)
-      const ingList = screen.querySelector('.recipe-page .recipe-ingredients');
-      if (ingList && !ingList.dataset.rfBound) {
-        ingList.dataset.rfBound = '1';
-        const allChecks = readChecks();
-        const savedSet = new Set(Array.isArray(allChecks[rid]) ? allChecks[rid] : []);
-        const persistSet = () => {
-          const fresh = readChecks();
-          if (savedSet.size) fresh[rid] = [...savedSet];
-          else delete fresh[rid];
-          writeChecks(fresh);
-        };
-        Array.from(ingList.querySelectorAll('li')).forEach((li, idx) => {
-          const nameKey = (li.querySelector('strong')?.textContent?.trim() || String(idx)).toLowerCase();
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'md-rf-ing-toggle';
-          const paint = checked => {
-            li.classList.toggle('is-checked', checked);
-            btn.classList.toggle('is-checked', checked);
-            btn.setAttribute('aria-pressed', String(checked));
-            btn.setAttribute('aria-label', checked ? 'Unmark ingredient' : 'Mark ingredient');
-            btn.innerHTML = checked ? ICONS.check : ICONS.plus;
-          };
-          paint(savedSet.has(nameKey));
-          const toggle = () => {
-            if (savedSet.has(nameKey)) savedSet.delete(nameKey);
-            else savedSet.add(nameKey);
-            persistSet();
-            paint(savedSet.has(nameKey));
-          };
-          btn.onclick = e => { e.stopPropagation(); toggle(); };
-          li.addEventListener('click', toggle);
-          li.appendChild(btn);
-        });
+      // Ensure tabs stay strictly Ingredients | Method (if Nutrition was active, switch to Ingredients)
+      const activeNut = screen.querySelector('.recipe-tab[data-id="nutrition"][aria-pressed="true"]');
+      if (activeNut) {
+        screen.querySelector('.recipe-tab[data-id="ingredients"]')?.click();
       }
 
-      // 5. Auto-save status indicator on Your notes textarea
+      // 4. Auto-save status indicator on Your notes textarea
       const note = screen.querySelector('#recipe-note');
       const noteLabel = note?.closest('.personal-notes')?.querySelector('span');
       if (note && noteLabel && !note.dataset.rfBound) {
