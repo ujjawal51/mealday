@@ -59,13 +59,6 @@ try{
  await page.locator('.recipe-original summary').click();
  assert.match(await page.locator('.recipe-original ol').innerText(),/tomato/i);
  assert.match(await page.locator('.recipe-instructions').innerText(),/الطماطم/);
- await action('cook-entry').click();
- await page.locator('.guided-cook>p').waitFor();
- assert.match(await page.locator('.guided-cook>p').innerText(),/الطماطم/);
- for(const width of [390,320]){
-  await page.setViewportSize({width,height:760});await check('cook'+width);
- }
- await action('guide-next').click();assert.match(await page.locator('.guided-cook>p').innerText(),/الزيت/);
  await page.goto(origin+'/#settings');await page.reload();await nav(page,'settings');
  assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
  await choose(0);await nav(page,'week');

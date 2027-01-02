@@ -370,6 +370,12 @@ body[data-view=recipe] #screen .macro-carbs svg { color: #c78400 !important; }
 body[data-view=recipe] #screen .macro-fat strong,
 body[data-view=recipe] #screen .macro-fat svg { color: #3e8a2e !important; }
 
+/* Hide Start cooking button and empty button wrapper */
+body[data-view=recipe] #screen .recipe-cook-entry,
+body[data-view=recipe] #screen .recipe-buttons:not(:has(.recipe-plan-entry)) {
+  display: none !important;
+}
+
 /* Action buttons */
 body[data-view=recipe] #screen .recipe-buttons {
   gap: 8px !important;
