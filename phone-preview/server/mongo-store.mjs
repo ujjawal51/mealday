@@ -54,6 +54,7 @@ export async function connectStore(uri,dbName){
     }
     return {
       question:rawPoll.question,
+      closed:!!rawPoll.closed,
       options:rawPoll.options.map(o=>({id:o.id,text:o.text,votes:counts.get(o.id)||0})),
       totalVotes:votesForPost.length,
       userVote
@@ -182,7 +183,7 @@ export async function connectStore(uri,dbName){
       ]).toArray();
       const map={};for(const r of rows)map[r._id]=r.count;return map;
     },
-    async communityFeed({userId,cursor='',limit=20,groupId='',q=''}){
+    async communityFeed({userId,cursor='',limit=20,groupId='',q='',sort='latest'}){
       const excluded=await blockedUserIds(userId);
       const filter={status:{$in:[null,'published']},userId:{$nin:excluded}};
       if(groupId&&groupId!=='all'){
@@ -194,10 +195,25 @@ export async function connectStore(uri,dbName){
         const rx=new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
         andClauses.push({$or:[{caption:rx},{'author.name':rx},{'recipe.name':rx}]});
       }
+      const take=Math.min(30,limit);
+      if(sort==='popular'){
+        if(andClauses.length)filter.$and=andClauses;
+        const skip=Math.max(0,Number.parseInt(cursor,10)||0);
+        const rows=await community.aggregate([
+          {$match:filter},
+          {$lookup:{from:'community_likes',localField:'_id',foreignField:'postId',as:'_lk'}},
+          {$addFields:{_likeCount:{$size:'$_lk'},_isPinned:{$cond:[{$eq:['$pinned',true]},1,0]}}},
+          {$sort:{_isPinned:-1,_likeCount:-1,createdAt:-1,_id:-1}},
+          {$skip:skip},
+          {$limit:take+1},
+          {$project:{_lk:0,_likeCount:0,_isPinned:0}}
+        ]).toArray();
+        const page=rows.slice(0,take);
+        return {posts:await hydratePosts(page,userId),next:rows.length>page.length?String(skip+page.length):null};
+      }
       if(cursor){try{const [stamp,id]=Buffer.from(cursor,'base64url').toString().split('|');const ts=Number(stamp);const date=new Date(ts);if(id&&Number.isFinite(ts)&&!Number.isNaN(date.getTime()))andClauses.push({$or:[{createdAt:{$lt:date}},{createdAt:date,_id:{$lt:id}}]});}catch{}}
       if(andClauses.length)filter.$and=andClauses;
-      const take=Math.min(30,limit);
-      const rows=await community.find(filter).sort({createdAt:-1,_id:-1}).limit(take+1).toArray();
+      const rows=await community.find(filter).sort({pinned:-1,createdAt:-1,_id:-1}).limit(take+1).toArray();
       const page=rows.slice(0,take);
       return {posts:await hydratePosts(page,userId),next:rows.length>page.length?Buffer.from(String(page.at(-1).createdAt.getTime())+'|'+page.at(-1)._id).toString('base64url'):null};
     },
@@ -228,13 +244,30 @@ export async function connectStore(uri,dbName){
     async voteCommunityPoll(postId,userId,optionId){
       const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});
       if(!post||!post.poll)return null;
+      if(post.poll.closed)throw Object.assign(Error('This poll is closed.'),{status:400});
       if(await isBlocked(userId,post.userId))throw Object.assign(Error('Action unavailable for this account.'),{status:403});
       if(!post.poll.options.some(o=>o.id===optionId))throw Object.assign(Error('Choose a valid poll option.'),{status:400});
       await communityPollVotes.updateOne({postId,userId:String(userId)},{$set:{optionId,updatedAt:new Date()},$setOnInsert:{createdAt:new Date()}},{upsert:true});
       const votes=await communityPollVotes.find({postId},{projection:{userId:1,optionId:1}}).toArray();
       return {poll:formatPoll(post.poll,votes,String(userId))};
     },
-    async toggleCommunityCommentLike(postId,commentId,userId){
+    async toggleCommunityPollClosed(postId,userId,isAdmin=false){
+      const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});
+      if(!post||!post.poll)return null;
+      if(!isAdmin&&String(post.userId)!==String(userId))throw Object.assign(Error('Only the author or a moderator can close this poll.'),{status:403});
+      const nextClosed=!post.poll.closed;
+      await community.updateOne({_id:postId},{$set:{'poll.closed':nextClosed}});
+      const votes=await communityPollVotes.find({postId},{projection:{userId:1,optionId:1}}).toArray();
+      return {closed:nextClosed,poll:formatPoll({...post.poll,closed:nextClosed},votes,String(userId))};
+    },
+    async toggleCommunityPin(postId,adminId){
+      const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});
+      if(!post)return null;
+      const nextPinned=!post.pinned;
+      await community.updateOne({_id:postId},{$set:{pinned:nextPinned,pinnedAt:nextPinned?new Date():null,pinnedBy:nextPinned?String(adminId):null}});
+      return {pinned:nextPinned};
+    },
+    async toggleCommunityCommentLike(postId,commentId,userId,actor=null){
       const post=await community.findOne({_id:postId,status:{$in:[null,'published']}});
       if(!post)return null;
       if(await isBlocked(userId,post.userId))throw Object.assign(Error('Action unavailable for this account.'),{status:403});
@@ -244,6 +277,7 @@ export async function connectStore(uri,dbName){
       const existing=await communityCommentLikes.deleteOne({commentId,userId:String(userId)});
       let liked=false;
       if(!existing.deletedCount){try{await communityCommentLikes.insertOne({commentId,postId,userId:String(userId),createdAt:new Date()});liked=true;}catch(err){if(err.code!==11000)throw err;liked=true;}}
+      if(liked&&actor&&comment.user?.id&&String(comment.user.id)!==String(userId))await notify(comment.user.id,actor,'comment_like',postId);
       return {liked,likeCount:await communityCommentLikes.countDocuments({commentId})};
     },
     async communityUserComments(userId,viewerId){
@@ -304,7 +338,13 @@ export async function connectStore(uri,dbName){
       const publicUser={...comment.user,...(profile?.displayName?{name:profile.displayName}:{}),...(profile?.avatarUrl?{avatar:profile.avatarUrl}:{})};
       const record={_id:comment._id,postId,user:publicUser,text:comment.text,...(comment.parentId?{parentId:String(comment.parentId),replyToName:String(comment.replyToName||'').slice(0,60)}:{}),createdAt:comment.createdAt};
       await communityCommentsData.insertOne(record);
-      await notify(post.userId,comment.user,'comment',postId);
+      let parentOwner='';
+      if(comment.parentId){
+        const parent=await communityCommentsData.findOne({_id:String(comment.parentId),postId},{projection:{'user.id':1}});
+        parentOwner=parent?.user?.id?String(parent.user.id):'';
+        if(parentOwner&&parentOwner!==String(comment.user.id))await notify(parentOwner,comment.user,'reply',postId);
+      }
+      if(!parentOwner||String(post.userId)!==parentOwner)await notify(post.userId,comment.user,'comment',postId);
       return {comment:record,commentCount:await communityCommentsData.countDocuments({postId})};
     },
     async updateCommunityComment(postId,commentId,userId,text){

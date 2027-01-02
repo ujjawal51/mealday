@@ -132,6 +132,9 @@ try{
   assert.equal((await store.reportCommunityComment(post._id,'comment-1','community-b','spam','test comment report')).reported,true);
   assert.equal((await store.communityModerationQueue()).reports.some(r=>r.type==='comment'&&r.comment.text==='Looks amazing!'),true);
   assert.equal((await store.searchCommunityUsers('One','community-b')).users.length,1);
+  assert.equal((await store.toggleCommunityPin(post._id,'admin')).pinned,true);
+  assert.equal((await store.communityFeed({userId:'community-a',sort:'popular'})).posts[0].pinned,true);
+  assert.equal((await store.toggleCommunityPin(post._id,'admin')).pinned,false);
   assert.equal((await store.toggleCommunityCommentLike(post._id,'comment-1','community-b')).liked,true);
   assert.equal((await store.communityUserComments('community-a','community-b')).comments.length,1);
   assert.equal((await store.incrementCommunityPostView(post._id,'community-a')).viewCount,1);

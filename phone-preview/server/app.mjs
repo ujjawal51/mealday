@@ -323,7 +323,8 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           const cursor=sp.get('cursor')||'';
           const groupId=String(sp.get('group')||'').trim().slice(0,40);
           const q=String(sp.get('q')||'').trim().slice(0,80);
-          return send(200,await store.communityFeed({userId:String(session.userId),cursor,limit:20,groupId,q}));
+          const sort=sp.get('sort')==='popular'?'popular':'latest';
+          return send(200,await store.communityFeed({userId:String(session.userId),cursor,limit:20,groupId,q,sort}));
         }
         if(path==='/api/community/search/users'&&req.method==='GET'){
           if(!session)return send(401,{error:'Sign in to search cooks.'});
@@ -383,7 +384,7 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
           if(!session)return send(401,{error:'Sign in to like comments.'});
           const limited=communityLimited('comment-like',60,60000);if(limited)return limited;
-          const result=await store.toggleCommunityCommentLike(communityCommentLike[1],communityCommentLike[2],String(session.userId));
+          const result=await store.toggleCommunityCommentLike(communityCommentLike[1],communityCommentLike[2],String(session.userId),safeCommunityUser(accountUser));
           return result?send(200,result):send(404,{error:'Comment not found.'});
         }
         const communityComments=path.match(/^\/api\/community\/posts\/([\w-]+)\/comments$/);
@@ -506,6 +507,21 @@ export function createApp({store,origin,branchPrices,marketGuides=async()=>[],pr
           if(!session)return send(401,{error:'Sign in required.'});
           if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
           return send(200,await store.hiddenCommunityPosts());
+        }
+        const communityPollClose=path.match(/^\/api\/community\/posts\/([\w-]+)\/poll\/toggle-close$/);
+        if(communityPollClose&&req.method==='POST'){
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
+          if(!session)return send(401,{error:'Sign in required.'});
+          const result=await store.toggleCommunityPollClosed(communityPollClose[1],String(session.userId),communityAdmin);
+          return result?send(200,result):send(404,{error:'Poll not found.'});
+        }
+        const communityPin=path.match(/^\/api\/community\/admin\/posts\/([\w-]+)\/pin$/);
+        if(communityPin&&req.method==='POST'){
+          if(!communityCsrfValid())return send(403,{error:'Session verification failed. Refresh and try again.'});
+          if(!session)return send(401,{error:'Sign in required.'});
+          if(!communityAdmin)return send(403,{error:'Community moderator access required.'});
+          const result=await store.toggleCommunityPin(communityPin[1],String(session.userId));
+          return result?send(200,result):send(404,{error:'Post not found.'});
         }
         const communityRestore=path.match(/^\/api\/community\/admin\/posts\/([\w-]+)\/restore$/);
         if(communityRestore&&req.method==='POST'){

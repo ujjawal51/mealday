@@ -70,6 +70,8 @@
     check: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
     close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
     users: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
     msg: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>'
   };
 
@@ -376,6 +378,13 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
 .md-lb-count{position:absolute;top:22px;left:50%;transform:translateX(-50%);background:#00000070;color:#fff;padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
 .md-draft-banner{display:inline-flex;align-items:center;gap:8px;margin-left:auto;background:#fff1e7;color:#c7420c;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700}
 .md-draft-banner button{border:0;background:none;color:#9f2718;font:inherit;font-weight:800;cursor:pointer;padding:0;text-decoration:underline}
+.md-pin-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:750;color:#c7420c;background:#fff1e7;border-radius:999px;padding:2px 9px;margin:0 0 8px}
+.md-post-media,.md-media-grid{position:relative}
+@keyframes md-heart-pop{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}25%{transform:translate(-50%,-50%) scale(1.18);opacity:.96}60%{transform:translate(-50%,-50%) scale(1);opacity:.92}100%{transform:translate(-50%,-50%) scale(1.3);opacity:0}}
+.md-heart-burst{position:absolute;left:50%;top:50%;width:84px;height:84px;pointer-events:none;z-index:4;color:#fff;filter:drop-shadow(0 6px 18px #00000055);animation:md-heart-pop .72s cubic-bezier(.18,.89,.32,1.28) forwards}
+.md-ptr{display:flex;align-items:center;justify-content:center;gap:8px;height:0;overflow:hidden;color:#c7420c;font-size:12.5px;font-weight:700;background:#fff8e9;transition:height .18s ease}
+.md-ptr.is-active{height:44px}
+.md-poll-opt:disabled{opacity:.7;cursor:default}
 @media(min-width:761px){.md-community{max-width:none;border:0}.md-floating-row{max-width:none}.md-post-media img,.md-post-media video{max-height:540px!important;aspect-ratio:16/9}.md-sheet-backdrop{align-items:center;padding:16px}.md-sheet{border-radius:20px}}
 `;
 
@@ -400,7 +409,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
     let currentUser = null, isAdmin = false, unreadCount = 0, sessionReady = false;
     let meInfo = {displayName: 'Mealday cook', avatarUrl: '', points: 0, nextMilestone: 200};
     let groups = DEFAULT_GROUPS;
-    let activeGroup = 'all', activeQuery = '';
+    let activeGroup = 'all', activeQuery = '', feedSort = 'latest';
     let currentView = {name: 'home', id: null, tab: 'posts'};
     let previewObjectUrls = [];
     const postCache = new Map();
@@ -433,10 +442,10 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       if (Array.isArray(hydrated.groups) && hydrated.groups.length) groups = hydrated.groups;
       posts = hydrated.posts;
       nextCursor = hydrated.nextCursor || null;
-      feedCache.set('all:', {posts, next: nextCursor, at: hydrated.at});
+      feedCache.set('all::latest', {posts, next: nextCursor, at: hydrated.at});
     }
 
-    const feedKey = () => `${activeGroup}:${activeQuery}`;
+    const feedKey = () => `${activeGroup}:${activeQuery}:${feedSort}`;
     const setCommunityHash = (sub = '') => {
       const target = sub ? '#community/' + sub : '#community';
       if (location.hash !== target) { try { history.replaceState(null, '', target); } catch {} }
@@ -964,6 +973,8 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       const rows = [];
       if (post?.groupId) rows.push(actionRowHtml({icon: ICONS.users, label: 'View group', attrs: 'data-menu-group'}));
       if (isOwner) rows.push(actionRowHtml({icon: ICONS.edit, label: 'Edit caption', attrs: 'data-menu-edit'}));
+      if (isAdmin) rows.push(actionRowHtml({icon: ICONS.pin, label: post?.pinned ? 'Unpin post' : 'Pin post', attrs: 'data-menu-pin'}));
+      if (post?.poll && (isOwner || isAdmin)) rows.push(actionRowHtml({icon: ICONS.lock, label: post.poll.closed ? 'Reopen poll' : 'Close poll', attrs: 'data-menu-poll-close'}));
       rows.push(actionRowHtml({icon: post?.saved ? ICONS.saveFill : ICONS.save, label: post?.saved ? 'Remove from saved' : 'Save post', attrs: 'data-menu-save'}));
       rows.push(actionRowHtml({icon: ICONS.share, label: 'Share', attrs: 'data-menu-share'}));
       if (!isOwner) rows.push(actionRowHtml({icon: ICONS.flag, label: 'Report this content', danger: true, attrs: 'data-menu-report'}));
@@ -978,6 +989,25 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
             if (post?.groupId) { activeGroup = post.groupId; const c = feedCache.get(feedKey()); posts = c ? c.posts : []; nextCursor = c ? c.next : null; render({silent: !!c}); }
           });
           sheet.querySelector('[data-menu-edit]')?.addEventListener('click', () => { close(); openEditPostSheet(postId); });
+          sheet.querySelector('[data-menu-pin]')?.addEventListener('click', async () => {
+            close();
+            try {
+              const res = await api('/api/community/admin/posts/' + encodeURIComponent(postId) + '/pin', {method:'POST', body:'{}'});
+              if (post) post.pinned = !!res.pinned;
+              feedCache.clear();
+              toast(res.pinned ? 'Post pinned to top.' : 'Post unpinned.');
+              await refreshCurrentView(false);
+            } catch (err) { toast(err.message); }
+          });
+          sheet.querySelector('[data-menu-poll-close]')?.addEventListener('click', async () => {
+            close();
+            try {
+              const res = await api('/api/community/posts/' + encodeURIComponent(postId) + '/poll/toggle-close', {method:'POST', body:'{}'});
+              if (post && res.poll) post.poll = res.poll;
+              toast(res.closed ? 'Poll closed.' : 'Poll reopened.');
+              await refreshCurrentView(true);
+            } catch (err) { toast(err.message); }
+          });
           sheet.querySelector('[data-menu-share]')?.addEventListener('click', () => { close(); if (post) openShareSheet(post); });
           sheet.querySelector('[data-menu-report]')?.addEventListener('click', () => { close(); openReportSheet(postId); });
           sheet.querySelector('[data-menu-block]')?.addEventListener('click', () => {
@@ -1356,11 +1386,11 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           const created = await api('/api/community/posts', {method:'POST', body:JSON.stringify({caption, mediaUrl, mediaType, ...(mediaItems.length ? {mediaItems} : {}), groupId:selectedGroup, ...(selectedRecipe ? {recipeId:selectedRecipe.id} : {}), ...(poll ? {poll} : {})})});
           if (created.post) {
             const newPost = created.post; postCache.set(newPost._id, newPost);
-            if ((activeGroup === 'all' || newPost.groupId === activeGroup) && !activeQuery) {
+            if ((activeGroup === 'all' || newPost.groupId === activeGroup) && !activeQuery && feedSort === 'latest') {
               posts = [newPost, ...posts.filter(p => p._id !== newPost._id)];
               feedCache.set(feedKey(), {posts, next: nextCursor, at: Date.now()});
             }
-            feedCache.delete('all:');
+            feedCache.delete('all::latest');
             meInfo.points = (Number(meInfo.points) || 0) + 10;
             const cachedMe = profileCache.get('me');
             if (cachedMe) {
@@ -1383,12 +1413,15 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
     // --- Feed Cards ---
     const renderPoll = (postId, poll) => {
       if (!poll || !Array.isArray(poll.options) || !poll.options.length) return '';
-      const voted = !!poll.userVote, total = Number(poll.totalVotes) || 0;
+      const voted = !!poll.userVote, closed = !!poll.closed, showResults = voted || closed, total = Number(poll.totalVotes) || 0;
       const opts = poll.options.map(opt => {
-        const votes = Number(opt.votes) || 0, pct = voted && total > 0 ? Math.round((votes / total) * 100) : 0, picked = poll.userVote === opt.id;
-        return `<button type="button" class="md-poll-opt${voted ? ' is-voted' : ''}${picked ? ' is-picked' : ''}" data-vote-post="${esc(postId)}" data-vote-opt="${esc(opt.id)}">${voted ? `<span class="md-poll-fill" style="width:${pct}%"></span>` : ''}<span>${esc(opt.text)}</span>${voted ? `<span class="md-poll-pct">${pct}% · ${votes}</span>` : ''}</button>`;
+        const votes = Number(opt.votes) || 0, pct = showResults && total > 0 ? Math.round((votes / total) * 100) : 0, picked = poll.userVote === opt.id;
+        return `<button type="button" class="md-poll-opt${showResults ? ' is-voted' : ''}${picked ? ' is-picked' : ''}" data-vote-post="${esc(postId)}" data-vote-opt="${esc(opt.id)}"${closed ? ' disabled' : ''}>${showResults ? `<span class="md-poll-fill" style="width:${pct}%"></span>` : ''}<span>${esc(opt.text)}</span>${showResults ? `<span class="md-poll-pct">${pct}% · ${votes}</span>` : ''}</button>`;
       }).join('');
-      return `<div class="md-poll-box" data-poll-box="${esc(postId)}">${poll.question ? `<p class="md-poll-q">${esc(poll.question)}</p>` : ''}${opts}<p class="md-poll-meta">${voted ? `${total} ${total === 1 ? 'response' : 'responses'}` : `Vote to see the ${total} ${total === 1 ? 'response' : 'responses'}`}</p></div>`;
+      const meta = closed
+        ? `Poll closed · ${total} ${total === 1 ? 'response' : 'responses'}`
+        : voted ? `${total} ${total === 1 ? 'response' : 'responses'} · Tap another option to change` : `Vote to see the ${total} ${total === 1 ? 'response' : 'responses'}`;
+      return `<div class="md-poll-box" data-poll-box="${esc(postId)}">${poll.question ? `<p class="md-poll-q">${esc(poll.question)}</p>` : ''}${opts}<p class="md-poll-meta">${meta}</p></div>`;
     };
 
     const renderCaption = (postId, rawCaption) => {
@@ -1432,6 +1465,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       const g = groupById(p.groupId || 'general');
       const views = Number(p.viewCount) || 0, viewsText = views > 0 ? ` · ${formatCount(views)} views` : '';
       return `<article class="md-community-post" data-post-card="${id}">`
+        + (p.pinned ? `<div class="md-pin-badge">${ICONS.pin.replace(/width="18" height="18"/,'width="12" height="12"')} Pinned</div>` : '')
         + `<header class="md-post-author"><button class="md-post-avatar" data-open-profile="${owner}" type="button" aria-label="View ${esc(authorRaw)} profile">${avatarContent(authorRaw, p.author?.avatar)}</button><div class="md-post-byline"><div class="md-byline-top"><button class="md-author-btn" data-open-profile="${owner}" type="button">${esc(authorRaw)}</button>${p.author?.isAdmin ? '<span class="md-admin-badge">Admin</span>' : ''}<span class="md-post-time">· ${esc(relativeTime(p.createdAt))}${p.editedAt ? ' · edited' : ''}</span></div><button class="md-post-group" data-filter-group="${esc(g.id)}" type="button">${esc(g.emoji)} ${esc(g.name)}</button></div><button class="md-post-menu" data-post-menu="${id}" type="button" aria-label="Post options">⋮</button></header>`
         + renderCaption(p._id, p.caption || '')
         + renderMedia(p, authorRaw)
@@ -1507,10 +1541,13 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       if (!skipFetch && cached && !posts.length) { posts = cached.posts; nextCursor = cached.next; }
       screen.innerHTML = `<section class="md-community">
         <div id="md-top-loader" class="md-top-loader"${silent ? '' : ' hidden'}></div>
+        <div class="md-ptr" id="md-ptr"><span class="md-spinner is-sm" aria-hidden="true"></span><span>Refreshing feed…</span></div>
         <header class="md-community-head"><h1>Community</h1><button type="button" class="md-icon-btn" id="community-search-btn" aria-label="Search">${ICONS.search}</button></header>
         <div class="md-community-subbar">
           <button type="button" class="md-pill-btn${activeG ? ' is-active' : ''}" id="community-explore-groups">${ICONS.groups} <span>${activeG ? esc(activeG.emoji + ' ' + activeG.name) : 'Explore Groups'}</span></button>
           ${activeG ? '<button type="button" class="md-pill-btn is-clear" id="community-clear-group" aria-label="Show all groups">×</button>' : ''}
+          <button type="button" class="md-pill-btn${feedSort === 'latest' ? ' is-active' : ''}" id="community-sort-latest">Latest</button>
+          <button type="button" class="md-pill-btn${feedSort === 'popular' ? ' is-active' : ''}" id="community-sort-popular">Popular</button>
           ${activeQuery ? `<button type="button" class="md-pill-btn is-active" id="community-clear-q">“${esc(activeQuery)}” ×</button>` : ''}
         </div>
         <div id="community-feed" class="md-community-feed">${posts.length && (skipFetch || cached) ? posts.map(p => postCard(p, {showTopComment: true})).join('') : skeletonFeedHtml(2)}</div>
@@ -1521,6 +1558,8 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         </div>
       </section>`;
       screen.querySelector('#community-search-btn')?.addEventListener('click', openSearchSheet);
+      screen.querySelector('#community-sort-latest')?.addEventListener('click', () => { feedSort = 'latest'; const c = feedCache.get(feedKey()); posts = c ? c.posts : []; nextCursor = c ? c.next : null; render({silent: !!c}); });
+      screen.querySelector('#community-sort-popular')?.addEventListener('click', () => { feedSort = 'popular'; const c = feedCache.get(feedKey()); posts = c ? c.posts : []; nextCursor = c ? c.next : null; render({silent: !!c}); });
       screen.querySelector('#community-explore-groups')?.addEventListener('click', async () => {
         openGroupsSheet({mode:'filter', selected:activeGroup, onSelect:id => { activeGroup = id; const c = feedCache.get(feedKey()); posts = c ? c.posts : []; nextCursor = c ? c.next : null; render({silent: !!c}); }});
         try { const gData = await api('/api/community/groups'); if (gData.groups?.length) groups = gData.groups; } catch {}
@@ -1545,10 +1584,11 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
         if (append && nextCursor) params.set('cursor', nextCursor);
         if (activeGroup && activeGroup !== 'all') params.set('group', activeGroup);
         if (activeQuery) params.set('q', activeQuery);
+        if (feedSort === 'popular') params.set('sort', 'popular');
         const data = await api('/api/community/posts' + (params.toString() ? '?' + params.toString() : ''));
         posts = append ? posts.concat(data.posts || []) : (data.posts || []);
         nextCursor = data.next || null;
-        if (!append) { feedCache.set(feedKey(), {posts, next: nextCursor, at: Date.now()}); if (feedKey() === 'all:') writeSessionCache(); }
+        if (!append) { feedCache.set(feedKey(), {posts, next: nextCursor, at: Date.now()}); if (feedKey() === 'all::latest') writeSessionCache(); }
         renderFeedCards(target, more);
       } catch (error) {
         if (!append && !silent) target.innerHTML = '<div class="md-empty-card"><p>' + esc(error.message) + '</p></div>';
@@ -1679,7 +1719,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
             const listHtml = notifRows.length
               ? `<div class="md-notif-list">${notifRows.map(n => {
                   const unread = !n.readAt, actorName = n.actor?.name || 'A cook';
-                  const actionText = n.type === 'like' ? 'liked your post.' : 'commented on your post.';
+                  const actionText = n.type === 'like' ? 'liked your post.' : n.type === 'reply' ? 'replied to your comment.' : n.type === 'comment_like' ? 'liked your comment.' : 'commented on your post.';
                   const attr = `data-notif-id="${esc(n._id || '')}" data-notif-post="${esc(n.postId || '')}" data-notif-profile="${esc(n.actor?.id || '')}"`;
                   return `<button type="button" class="md-notif-item${unread ? ' is-unread' : ''}" ${attr}><span class="md-post-avatar sm">${avatarContent(actorName, n.actor?.avatar)}</span><span class="md-notif-body"><b>${esc(actorName)}</b> ${actionText}<small>${esc(relativeTime(n.createdAt))}</small></span>${unread ? '<span class="md-notif-dot" aria-label="Unread"></span>' : ''}</button>`;
                 }).join('')}</div>${notifNext ? '<button type="button" class="md-community-more" id="md-notif-more">Load more notifications</button>' : ''}<div style="padding:14px 16px"><button type="button" class="md-pill-btn" id="notifications-read"${unreadCount === 0 ? ' disabled' : ''}>${unreadCount === 0 ? 'All caught up' : 'Mark all as read'}</button></div>`
@@ -1779,6 +1819,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
     screen.addEventListener('click', async event => {
       const lb = event.target.closest('[data-lightbox]');
       if (lb) {
+        if (Date.now() - lastDoubleTapAt < 420) return;
         const grid = lb.closest('.md-media-grid');
         if (grid) {
           const allImgs = Array.from(grid.querySelectorAll('[data-lightbox]')).map(el => el.dataset.lightbox);
@@ -2025,7 +2066,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           unreadCount = typeof data.unreadCount === 'number' ? data.unreadCount : 0;
           if (Array.isArray(data.groups) && data.groups.length) groups = data.groups;
           if (data.me) meInfo = {...meInfo, ...data.me};
-          if (Array.isArray(data.posts)) { posts = data.posts; nextCursor = data.next || null; feedCache.set('all:', {posts, next: nextCursor, at: Date.now()}); writeSessionCache(); }
+          if (Array.isArray(data.posts)) { posts = data.posts; nextCursor = data.next || null; feedCache.set('all::latest', {posts, next: nextCursor, at: Date.now()}); writeSessionCache(); }
           sessionReady = true; return {signedIn: true, hasFeed: Array.isArray(data.posts)};
         }
       } catch {}
@@ -2036,7 +2077,7 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
       isAdmin = !!status.admin; unreadCount = typeof status.unreadCount === 'number' ? status.unreadCount : 0;
       if (Array.isArray(status.groups) && status.groups.length) groups = status.groups;
       if (status.me) meInfo = {...meInfo, ...status.me};
-      if (feed && Array.isArray(feed.posts)) { posts = feed.posts; nextCursor = feed.next || null; feedCache.set('all:', {posts, next: nextCursor, at: Date.now()}); }
+      if (feed && Array.isArray(feed.posts)) { posts = feed.posts; nextCursor = feed.next || null; feedCache.set('all::latest', {posts, next: nextCursor, at: Date.now()}); }
       sessionReady = true; return {signedIn: true, hasFeed: !!(feed && Array.isArray(feed.posts))};
     };
 
@@ -2130,6 +2171,57 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
     };
     new MutationObserver(() => enhanceMealdayViews()).observe(screen, {childList: true, subtree: true});
     enhanceMealdayViews();
+
+    // Double-tap like on post photos
+    const triggerDoubleTapLike = mediaWrap => {
+      const card = mediaWrap?.closest('[data-post-card]');
+      if (!card) return;
+      const burst = document.createElement('span');
+      burst.className = 'md-heart-burst';
+      burst.innerHTML = '<svg viewBox="0 0 24 24" width="84" height="84" fill="#fa5c20" stroke="#fff" stroke-width="1.2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+      mediaWrap.appendChild(burst);
+      setTimeout(() => burst.remove(), 760);
+      const likeBtn = card.querySelector('[data-like]');
+      if (likeBtn && !likeBtn.classList.contains('is-liked')) likeBtn.click();
+    };
+    let lastTapAt = 0, lastTapTarget = null, lastDoubleTapAt = 0;
+    screen.addEventListener('touchend', event => {
+      if (document.body.dataset.view !== 'community') return;
+      const img = event.target.closest('.md-post-media img, .md-media-grid img');
+      if (!img) return;
+      const now = Date.now();
+      if (lastTapTarget === img && now - lastTapAt < 290) {
+        lastTapAt = 0; lastTapTarget = null; lastDoubleTapAt = now;
+        triggerDoubleTapLike(img.closest('.md-post-media, .md-media-grid'));
+      } else { lastTapAt = now; lastTapTarget = img; }
+    }, {passive: true});
+    screen.addEventListener('dblclick', event => {
+      if (document.body.dataset.view !== 'community') return;
+      const img = event.target.closest('.md-post-media img, .md-media-grid img');
+      if (img) { lastDoubleTapAt = Date.now(); triggerDoubleTapLike(img.closest('.md-post-media, .md-media-grid')); }
+    });
+
+    // Pull-to-refresh on Community home feed
+    let ptrStartY = null, ptrPulling = false;
+    screen.addEventListener('touchstart', event => {
+      if (document.body.dataset.view !== 'community' || currentView.name !== 'home' || feedLoading) { ptrStartY = null; return; }
+      if (window.scrollY <= 0 && !activeComposer && !activeSheet) ptrStartY = event.touches?.[0]?.clientY ?? null;
+      else ptrStartY = null;
+    }, {passive: true});
+    screen.addEventListener('touchmove', event => {
+      if (ptrStartY === null || feedLoading) return;
+      const dy = (event.touches?.[0]?.clientY ?? ptrStartY) - ptrStartY;
+      const ptr = screen.querySelector('#md-ptr');
+      if (dy > 58 && window.scrollY <= 0) { ptrPulling = true; ptr?.classList.add('is-active'); }
+      else if (dy < 30) { ptrPulling = false; ptr?.classList.remove('is-active'); }
+    }, {passive: true});
+    screen.addEventListener('touchend', async () => {
+      if (!ptrPulling) { ptrStartY = null; return; }
+      ptrStartY = null; ptrPulling = false;
+      const ptr = screen.querySelector('#md-ptr');
+      try { await loadFeed(false, {silent: true}); }
+      finally { ptr?.classList.remove('is-active'); }
+    }, {passive: true});
 
     button.addEventListener('click', event => {
       event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation();
