@@ -2371,16 +2371,19 @@ button.md-nav-loading{animation:md-pulse .9s ease-in-out infinite}
           viewBtn.insertAdjacentElement('afterend', btn);
         });
       } else if (view === 'recipe') {
-        if (screen.querySelector('.md-recipe-share-bar')) return;
-        const m = /^#recipe\/([\w-]+)$/.exec(location.hash);
+        const m = /^#(?:recipe|ingredients)\/([\w-]+)$/.exec(location.hash);
         const rid = m?.[1]; if (!rid) return;
-        const anchor = screen.querySelector('.recipe-plan-entry') || screen.querySelector('.recipe-actions') || screen.querySelector('h1');
-        if (!anchor) return;
         const name = screen.querySelector('h1')?.textContent?.trim() || 'Mealday recipe';
-        const bar = document.createElement('div');
-        bar.className = 'md-recipe-share-bar';
-        bar.innerHTML = `<button type="button" data-share-cooked-id="${esc(rid)}" data-share-cooked-name="${esc(name)}">${ICONS.share} Share to Community</button>`;
-        anchor.insertAdjacentElement('afterend', bar);
+        const actionsBox = screen.querySelector('.recipe-actions');
+        if (actionsBox && !actionsBox.querySelector('.md-recipe-discuss-row')) {
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'md-recipe-discuss-row';
+          row.dataset.shareCookedId = rid;
+          row.dataset.shareCookedName = name;
+          row.innerHTML = `<span>${ICONS.comment} Discuss</span><i aria-hidden="true">›</i>`;
+          actionsBox.appendChild(row);
+        }
       }
     };
     new MutationObserver(() => enhanceMealdayViews()).observe(screen, {childList: true, subtree: true});
